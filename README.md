@@ -98,6 +98,7 @@ docs/                arquitetura, falhas, Pix, custódia, medição, usabilidade
 
 ## Documentação
 
+- [Entenda o projeto (sem jargão, para quem chegou agora)](docs/ENTENDA-O-PROJETO.md)
 - [Plano de excelência e status](docs/PLANO-DE-EXCELENCIA.md)
 - [Arquitetura e decisões](docs/ARQUITETURA.md)
 - [Testes de falha (matriz completa)](docs/TESTES-DE-FALHA.md)
@@ -106,7 +107,7 @@ docs/                arquitetura, falhas, Pix, custódia, medição, usabilidade
 - [Como medimos os 60 segundos](docs/MEDICAO-60S.md)
 - [Estudo de usabilidade (protocolo e resultados)](docs/ESTUDO-DE-USABILIDADE.md)
 - [Implantação (Vercel, Neon, Base Sepolia, CDP)](docs/IMPLANTACAO.md)
-- [Roteiro do vídeo pitch](docs/ROTEIRO-PITCH.md)
+- [Roteiro do vídeo pitch](docs/video/ROTEIRO-VIDEO.md) · [mockup da apresentação](docs/video/apresentacao.html)
 - [Declaração de uso de IA](docs/USO-DE-IA.md)
 
 ## Limites honestos
