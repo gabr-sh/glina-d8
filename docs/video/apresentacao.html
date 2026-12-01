@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Glina D-8 · Apresentação</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<style>
+  :root {
+    --cacau-950:#15110e; --cacau-900:#1f1915; --cacau-800:#352b24; --cacau-500:#7a6656; --cacau-300:#b9a898;
+    --creme-50:#fffbf5; --creme-200:#efe4d4; --pessego-300:#f2c9a5; --pessego-400:#e8b48a; --pessego-500:#d99a6c;
+    --sucesso:#5fbf8f; --erro:#e07a68;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; background: #0b0907; color: var(--creme-50); font-family: Inter, system-ui, sans-serif; overflow: hidden; }
+  h1, h2, .num { font-family: Archivo, Inter, sans-serif; }
+
+  /* Palco 1920x1080 escalado para caber na janela */
+  #palco { position: absolute; width: 1920px; height: 1080px; left: 50%; top: 50%; transform-origin: center; }
+  .cena { position: absolute; inset: 0; display: none; padding: 90px 110px; background: radial-gradient(1200px 700px at 80% 0%, #2a221c 0%, var(--cacau-950) 60%); }
+  .cena.ativa { display: block; }
+  .selo { position: absolute; top: 40px; left: 110px; font-size: 22px; letter-spacing: .12em; text-transform: uppercase; color: var(--pessego-400); font-weight: 600; }
+  .tempo { position: absolute; top: 40px; right: 110px; font-size: 22px; color: var(--cacau-300); font-variant-numeric: tabular-nums; }
+  .marca { position: absolute; bottom: 40px; left: 110px; font-size: 20px; color: var(--cacau-500); }
+  h1 { font-size: 112px; line-height: 1.02; font-weight: 800; letter-spacing: -.02em; }
+  h2 { font-size: 64px; line-height: 1.08; font-weight: 800; letter-spacing: -.01em; }
+  .destaque { color: var(--pessego-400); }
+  .sub { font-size: 36px; color: var(--cacau-300); margin-top: 28px; line-height: 1.35; }
+  .centro { height: 100%; display: flex; flex-direction: column; justify-content: center; }
+
+  /* Espaços de print */
+  .slots { display: flex; gap: 40px; height: 760px; margin-top: 60px; align-items: stretch; }
+  .slot { flex: 1; border-radius: 28px; overflow: hidden; background: var(--cacau-900); position: relative; display: flex; align-items: center; justify-content: center; }
+  .slot.celular { flex: 0 0 380px; border-radius: 44px; border: 10px solid #000; }
+  .slot img { width: 100%; height: 100%; object-fit: contain; }
+  .slot .vazio { position: absolute; inset: 0; border: 3px dashed var(--cacau-500); border-radius: inherit; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 30px; text-align: center; color: var(--cacau-300); font-size: 22px; }
+  .slot .vazio code { font-size: 20px; color: var(--pessego-300); background: #0006; padding: 4px 10px; border-radius: 8px; }
+  .slot.ok .vazio { display: none; }
+  .lado { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 26px; }
+  .passo { font-size: 34px; line-height: 1.3; display: flex; gap: 18px; }
+  .passo b { color: var(--pessego-400); font-family: Archivo, sans-serif; min-width: 40px; }
+
+  .riscado { font-size: 66px; font-weight: 800; font-family: Archivo, sans-serif; color: var(--cacau-300); position: relative; display: inline-block; margin: 10px 0; }
+  .riscado::after { content: ""; position: absolute; left: -10px; right: -10px; top: 52%; height: 8px; background: var(--erro); transform: rotate(-2deg); border-radius: 4px; }
+  .cronometro { position: absolute; top: 120px; right: 110px; font-family: Archivo, sans-serif; font-size: 72px; font-weight: 800; color: var(--sucesso); background: #000a; padding: 6px 26px; border-radius: 20px; font-variant-numeric: tabular-nums; }
+  .faixa { display: inline-block; margin-top: 18px; font-size: 24px; padding: 8px 18px; border-radius: 999px; background: #ffffff14; color: var(--creme-200); }
+  .numeros { display: grid; grid-template-columns: repeat(4, 1fr); gap: 30px; margin-top: 70px; }
+  .numeros div { background: var(--cacau-900); border-radius: 28px; padding: 40px 36px; }
+  .numeros .num { font-size: 96px; font-weight: 800; color: var(--pessego-400); line-height: 1; }
+  .numeros p { font-size: 26px; color: var(--cacau-300); margin-top: 14px; line-height: 1.3; }
+  .pendente { color: var(--pessego-300); outline: 3px dashed var(--pessego-500); outline-offset: 6px; border-radius: 6px; }
+  #qr { width: 380px; height: 380px; background: #fff; border-radius: 28px; padding: 26px; display: flex; align-items: center; justify-content: center; color: #333; font-size: 22px; }
+  #qr svg { width: 100%; height: 100%; }
+
+  /* Fala (N) */
+  #fala { position: fixed; left: 0; right: 0; bottom: 0; background: #000e; color: #fff; padding: 18px 28px 22px; font-size: 18px; line-height: 1.5; display: none; max-height: 40vh; overflow: auto; border-top: 2px solid var(--pessego-500); }
+  #fala.ver { display: block; }
+  #fala small { color: var(--pessego-300); display: block; margin-bottom: 6px; font-weight: 600; }
+
+  /* Visão geral (G) */
+  #geral { position: fixed; inset: 0; z-index: 6; background: #0b0907; overflow: auto; padding: 28px; display: none; }
+  #geral.ver { display: block; }
+  #geral h3 { font-family: Archivo, sans-serif; font-size: 22px; margin-bottom: 18px; color: var(--pessego-400); }
+  #grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+  .mini { cursor: pointer; border-radius: 12px; overflow: hidden; border: 2px solid transparent; background: var(--cacau-900); }
+  .mini:hover { border-color: var(--pessego-500); }
+  .mini .tela { aspect-ratio: 16/9; position: relative; overflow: hidden; }
+  .mini .tela > div { position: absolute; width: 1920px; height: 1080px; transform-origin: 0 0; pointer-events: none; }
+  .mini .tela .cena { display: block; }
+  .mini p { padding: 10px 12px; font-size: 14px; color: var(--cacau-300); }
+
+  #barra { position: fixed; left: 0; right: 0; top: 0; height: 5px; display: flex; gap: 2px; z-index: 5; }
+  #barra span { background: #ffffff22; }
+  #barra span.feito { background: var(--pessego-500); }
+  #ajuda { position: fixed; right: 14px; bottom: 10px; font-size: 13px; color: #fff8; z-index: 4; }
+  #fala.ver ~ #ajuda { display: none; }
+  @media print { #fala, #geral, #barra, #ajuda { display: none !important; } }
+</style>
+</head>
+<body>
+<div id="barra"></div>
+<div id="palco">
+
+  <section class="cena" data-tempo="0:00–0:12" data-fala="Como fazer alguém de 55 anos, que nunca usou cripto, investir no exterior com Pix e receber a cota em menos de um minuto?">
+    <span class="selo">Hacklab Glina 2026 · Desafio D-8</span>
+    <div class="centro">
+      <h1>Do Pix à cota<br>em <span class="destaque">60 segundos.</span></h1>
+      <p class="sub">Para quem tem 55 anos, usa iPhone e nunca usou cripto.</p>
+    </div>
+  </section>
+
+  <section class="cena" data-tempo="0:12–0:24" data-fala="Para a cota ser dela de verdade, ela precisa controlar uma conta. Mas hoje isso significa guardar doze palavras, pagar gás e instalar carteira. É aí que ela desiste.">
+    <span class="selo">O problema</span>
+    <div class="centro">
+      <h2>Para a cota ser sua de verdade, hoje você precisa de:</h2>
+      <div style="margin-top:40px">
+        <div><span class="riscado">guardar 12 palavras secretas</span></div>
+        <div><span class="riscado">pagar "taxa de gás"</span></div>
+        <div><span class="riscado">instalar uma carteira</span></div>
+      </div>
+      <p class="sub">É no primeiro passo que a pessoa desiste.</p>
+    </div>
+  </section>
+
+  <section class="cena" data-tempo="0:24–0:34" data-fala="Nossa resposta é a fricção assimétrica: a engrenagem é nossa, o volante é seu. A tecnologia fica invisível quando ajuda e aparece quando importa.">
+    <span class="selo">A ideia: fricção assimétrica</span>
+    <div class="centro">
+      <h1>A engrenagem é nossa.<br><span class="destaque">O volante é seu.</span></h1>
+      <p class="sub">Invisível quando ajuda. Visível quando importa.</p>
+    </div>
+  </section>
+
+  <section class="cena" data-tempo="0:34–1:14 · tempo real, sem cortes" data-fala="Toco em Experimentar. O rosto cria meu acesso, sem senha nem palavra secreta. Escolho mil reais e vejo exatamente quanto vou receber. Antes de assinar, leio em português o que estou autorizando e confirmo com o rosto. Pago o Pix… e pronto. [No palco: o webhook chega e os estados mudam.]">
+    <span class="selo">A jornada · tempo real, sem cortes</span>
+    <div class="cronometro">00:00</div>
+    <div class="slots">
+      <div class="slot celular" data-print="04a-inicio.png" data-dica="iPhone: tela inicial com a Lina"></div>
+      <div class="slot" data-print="04e-palco.png" data-dica="Computador: palco (banco fictício + estados do pedido)"></div>
+    </div>
+    <span class="marca">Começa no toque em "Experimentar agora" · termina quando a rede confirma</span>
+  </section>
+
+  <section class="cena" data-tempo="(referência da cena 4)" data-fala="Os quatro passos da jornada. Use esta cena na apresentação final ou como inserção rápida no vídeo.">
+    <span class="selo">Os 4 toques da compra</span>
+    <div class="slots">
+      <div class="slot celular" data-print="04a-inicio.png" data-dica="1 · Experimentar"></div>
+      <div class="slot celular" data-print="04b-valor.png" data-dica="2 · Valor e prévia"></div>
+      <div class="slot celular" data-print="04c-confirmar.png" data-dica="3 · Texto + Face ID"></div>
+      <div class="slot celular" data-print="04d-pix.png" data-dica="4 · Pix"></div>
+    </div>
+  </section>
+
+  <section class="cena" data-tempo="1:14–1:26" data-fala="XX segundos. O recibo diz o que paguei, quantas cotas recebi e onde conferir. Esse registro é público e qualquer pessoa pode verificar.">
+    <span class="selo">O recibo</span>
+    <div class="slots">
+      <div class="slot celular" data-print="05a-recibo.png" data-dica="iPhone: recibo com a duração"></div>
+      <div class="lado">
+        <h2><span class="num destaque pendente">XX s</span><br>do toque à cota.</h2>
+        <div class="passo"><b>✓</b>O que foi pago e quantas cotas</div>
+        <div class="passo"><b>✓</b>Onde conferir: registro público</div>
+        <div class="passo"><b>✓</b>Nada de senha, 12 palavras ou taxa extra</div>
+      </div>
+      <div class="slot" data-print="05b-registro.png" data-dica="Página pública da transação"></div>
+    </div>
+  </section>
+
+  <section class="cena" data-tempo="1:26–1:52 · pode ser 2× com selo" data-fala="A banca pode tentar quebrar. Mando o mesmo pagamento duas vezes: o sistema emite uma vez só. Derrubo a rede: o app avisa que o dinheiro está protegido e termina sozinho quando ela volta. Nenhuma falha vira sucesso silencioso.">
+    <span class="selo">Tente quebrar</span>
+    <div class="slots">
+      <div class="slot" data-print="06a-caos.png" data-dica="Painel 'Tente quebrar'"></div>
+      <div class="lado" style="flex:0 0 560px">
+        <h2>Nenhuma falha vira <span class="destaque">sucesso silencioso.</span></h2>
+        <div class="passo"><b>2×</b>Mesmo Pix duas vezes → uma emissão</div>
+        <div class="passo"><b>⚡</b>Rede caiu → dinheiro protegido, termina sozinho</div>
+        <div class="passo"><b>✗</b>Pix falso, vencido ou com valor errado → recusado</div>
+      </div>
+      <div class="slot celular" data-print="06c-rede-caiu.png" data-dica="iPhone: 'dinheiro protegido'"></div>
+    </div>
+  </section>
+
+  <section class="cena" data-tempo="1:52–2:20 · corte na carência" data-fala="No resgate é o contrário: a tecnologia aparece de propósito. A Lina explica o que estou autorizando. Só eu posso resgatar; nem a Glina consegue. E o dinheiro só sai depois que a custódia confere o registro público, em seis verificações.">
+    <span class="selo">O resgate: a decisão é sua</span>
+    <div class="slots">
+      <div class="slot celular" data-print="07a-lina.png" data-dica="A Lina interrompe"></div>
+      <div class="slot celular" data-print="07b-texto-resgate.png" data-dica="Texto do resgate + Face ID"></div>
+      <div class="lado">
+        <h2>Só você resgata.<br><span class="destaque">Nem a Glina consegue.</span></h2>
+        <p class="sub" style="margin-top:0">O dinheiro só sai depois que a custódia confere o registro público.</p>
+        <span class="faixa">Carência de 2 min na demo · 30 dias no produto</span>
+      </div>
+      <div class="slot celular" data-print="07c-custodia.png" data-dica="Checklist da custódia"></div>
+    </div>
+  </section>
+
+  <section class="cena" data-tempo="2:20–2:38" data-fala="Testamos com cinco pessoas do perfil: X de 5 concluíram sem ajuda, com mediana de Y segundos. Onde elas travaram, mudamos. Por trás disso há 51 testes automatizados e zero emissões duplicadas.">
+    <span class="selo">Validação</span>
+    <h2 style="margin-top:40px">Testado com quem importa.</h2>
+    <div class="numeros">
+      <div><span class="num pendente">X/5</span><p>pessoas de 55+ concluíram sem ajuda</p></div>
+      <div><span class="num pendente">Y s</span><p>mediana da compra (p90: <span class="pendente">Z s</span>)</p></div>
+      <div><span class="num">51</span><p>testes automatizados: contrato, servidor e navegador</p></div>
+      <div><span class="num">0</span><p>emissões duplicadas em todos os testes de falha</p></div>
+    </div>
+  </section>
+
+  <section class="cena" data-tempo="(apoio da cena 8)" data-fala="Placar ao vivo: inserir por 2 a 3 segundos depois dos números.">
+    <span class="selo">Placar ao vivo</span>
+    <div class="slots">
+      <div class="slot" data-print="08a-placar.png" data-dica="Placar: mediana, p90, % ≤ 60 s, duplicadas = 0"></div>
+      <div class="slot" data-print="08b-estudo.png" data-dica="Opcional: teste com pessoa (só com autorização)"></div>
+    </div>
+  </section>
+
+  <section class="cena" data-tempo="2:38–2:50" data-fala="O mesmo motor serve para qualquer ativo da Glina. Aponte a câmera e faça você mesmo: do Pix à cota em menos de 60 segundos.">
+    <span class="selo">Faça você mesmo</span>
+    <div class="centro" style="flex-direction:row; align-items:center; justify-content:space-between">
+      <div>
+        <h1 style="font-size:96px">Aponte a câmera.<br><span class="destaque">Do Pix à cota<br>em 60 segundos.</span></h1>
+        <p class="sub">glina-d8.vercel.app · o mesmo motor serve para qualquer ativo da Glina</p>
+      </div>
+      <div id="qr">QR (precisa de internet)</div>
+    </div>
+  </section>
+
+</div>
+
+<div id="fala"></div>
+<div id="geral"><h3>Visão geral · clique numa cena</h3><div id="grade"></div></div>
+<div id="ajuda">← → cenas · N fala · G visão geral · F tela cheia</div>
+
+<script>
+  const URL_DEMO = 'https://glina-d8.vercel.app';
+  const cenas = [...document.querySelectorAll('#palco .cena')];
+  let atual = 0;
+  try { atual = Math.min(cenas.length - 1, Number(localStorage.getItem('glina-cena')) || 0); } catch {}
+
+  // Espaços de print: mostra prints/<arquivo> se existir, senão a instrução.
+  document.querySelectorAll('.slot').forEach((s) => {
+    const arq = s.dataset.print;
+    s.innerHTML = `<div class="vazio"><span>${s.dataset.dica}</span><code>prints/${arq}</code></div>`;
+    const img = new Image();
+    img.onload = () => { s.prepend(img); s.classList.add('ok'); };
+    img.src = 'prints/' + arq;
+  });
+
+  // QR do link da demo
+  try {
+    const q = qrcode(0, 'M'); q.addData(URL_DEMO); q.make();
+    document.getElementById('qr').innerHTML = q.createSvgTag({ margin: 0, scalable: true });
+  } catch {}
+
+  // Cronômetro de enfeite (no vídeo real, use o do app)
+  const cron = document.querySelector('.cronometro');
+  let t0 = performance.now();
+
+  const barra = document.getElementById('barra');
+  barra.innerHTML = cenas.map(() => '<span style="flex:1"></span>').join('');
+
+  function escalar() {
+    const p = document.getElementById('palco');
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    p.style.transform = `translate(-50%, -50%) scale(${k})`;
+  }
+  function mostrar(i) {
+    atual = Math.max(0, Math.min(cenas.length - 1, i));
+    cenas.forEach((c, j) => c.classList.toggle('ativa', j === atual));
+    [...barra.children].forEach((b, j) => b.classList.toggle('feito', j <= atual));
+    const c = cenas[atual];
+    document.getElementById('fala').innerHTML = `<small>Cena ${atual + 1}/${cenas.length} · ${c.dataset.tempo}</small>${c.dataset.fala}`;
+    t0 = performance.now();
+    try { localStorage.setItem('glina-cena', atual); } catch {}
+  }
+  function montarGeral() {
+    const g = document.getElementById('grade');
+    g.innerHTML = '';
+    cenas.forEach((c, i) => {
+      const m = document.createElement('div');
+      m.className = 'mini';
+      m.innerHTML = `<div class="tela"><div>${c.outerHTML}</div></div><p><b>${i + 1}.</b> ${c.querySelector('.selo')?.textContent || ''} · ${c.dataset.tempo}</p>`;
+      m.onclick = () => { mostrar(i); document.getElementById('geral').classList.remove('ver'); };
+      g.appendChild(m);
+      requestAnimationFrame(() => {
+        const tela = m.querySelector('.tela');
+        tela.firstElementChild.style.transform = `scale(${tela.clientWidth / 1920})`;
+      });
+    });
+  }
+
+  addEventListener('resize', escalar);
+  addEventListener('keydown', (e) => {
+    if (['ArrowRight', 'PageDown', ' '].includes(e.key)) mostrar(atual + 1);
+    else if (['ArrowLeft', 'PageUp'].includes(e.key)) mostrar(atual - 1);
+    else if (e.key.toLowerCase() === 'n') document.getElementById('fala').classList.toggle('ver');
+    else if (e.key.toLowerCase() === 'g') { const g = document.getElementById('geral'); if (!g.classList.toggle('ver')) return; montarGeral(); }
+    else if (e.key.toLowerCase() === 'f') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  });
+  document.getElementById('palco').addEventListener('click', () => mostrar(atual + 1));
+  setInterval(() => {
+    const s = Math.floor((performance.now() - t0) / 1000);
+    if (cron) cron.textContent = `00:${String(Math.min(s, 59)).padStart(2, '0')}`;
+  }, 250);
+
+  escalar();
+  mostrar(atual);
+</script>
+</body>
+</html>
