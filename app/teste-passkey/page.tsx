@@ -207,8 +207,7 @@ export default function TestePasskey() {
       </section>
 
       <h2 style={{ fontSize: 16, marginTop: 24 }}>Registro</h2>
-      <pre style={{ background: '#F1EFE8', padding: 12, borderRadius: 10, fontSize: 12, whiteSpace: 'pre-wrap' }}>
-        {log.length ? log.join('\n') : 'Nada ainda.'}
+       <pre style={{ background: '#F1EFE8', color: '#2C2C2A', padding: 12, borderRadius: 10, fontSize: 12, whiteSpace: 'pre-wrap' }}>        {log.length ? log.join('\n') : 'Nada ainda.'}
       </pre>
 
       <details style={{ fontSize: 12, color: '#5F5E5A', marginTop: 12 }}>
