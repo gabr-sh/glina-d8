@@ -1,0 +1,173 @@
+// Testes de ponta a ponta no navegador. O "Face ID" é um autenticador virtual do Chromium
+// (WebAuthn real, com verificação de usuário), então o caminho testado é o mesmo do iPhone.
+
+import { test, expect, type Page } from '@playwright/test';
+import { encontrarJargao } from '../../lib/jargao';
+
+async function ligarFaceIdVirtual(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: {
+      protocol: 'ctap2',
+      transport: 'internal',
+      hasResidentKey: true,
+      hasUserVerification: true,
+      isUserVerified: true,
+      automaticPresenceSimulation: true,
+    },
+  });
+}
+
+/** Texto visível da tela, excluindo a camada "Detalhes técnicos". */
+async function semJargao(page: Page, onde: string) {
+  const texto = await page.evaluate(() => {
+    const clone = document.body.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll('[data-camada-tecnica], script, style').forEach((e) => e.remove());
+    return clone.innerText;
+  });
+  expect(encontrarJargao(texto), `jargão na tela "${onde}"`).toEqual([]);
+}
+
+async function definirCaos(page: Page, sessao: string, caos: object) {
+  const r = await page.request.put(`/api/painel/${sessao}/caos`, { data: caos });
+  expect(r.ok()).toBeTruthy();
+}
+
+async function comprar(page: Page, sessao: string, opcoes: { verificarJargao?: boolean } = {}) {
+  const v = opcoes.verificarJargao ?? false;
+  await page.goto(`/app?s=${sessao}`);
+  const experimentar = page.getByTestId('experimentar');
+  // Espera a tela inicial (novo acesso) ou a de valor (acesso já existente) aparecer.
+  await expect(experimentar.or(page.getByTestId('valor'))).toBeVisible();
+  if (await experimentar.isVisible()) {
+    if (v) await semJargao(page, 'início');
+    await experimentar.click();
+  }
+  await expect(page.getByTestId('valor')).toBeVisible();
+  if (v) await semJargao(page, 'valor');
+  await page.getByTestId('continuar-valor').click();
+
+  await expect(page.getByTestId('texto-consentimento')).toContainText('Eu autorizo a compra de');
+  if (v) await semJargao(page, 'confirmação');
+  await page.getByTestId('confirmar').click();
+
+  await expect(page.getByTestId('abrir-banco')).toBeVisible();
+  if (v) await semJargao(page, 'pix');
+  await page.getByTestId('abrir-banco').click();
+  await page.getByRole('button', { name: 'Pagar agora' }).click();
+}
+
+test('jornada completa com Face ID: Pix → cotas → recibo em menos de 60 s, sem jargão', async ({ page }) => {
+  await ligarFaceIdVirtual(page);
+  await comprar(page, 'E2EFELIZ', { verificarJargao: true });
+
+  await expect(page.getByTestId('recibo')).toBeVisible({ timeout: 30_000 });
+  await semJargao(page, 'recibo');
+  await expect(page.getByText('Registradas em seu nome')).toBeVisible();
+  const duracao = Number((await page.getByTestId('duracao').innerText()).replace(/[^\d,]/g, '').replace(',', '.'));
+  expect(duracao).toBeGreaterThan(0);
+  expect(duracao).toBeLessThan(60);
+
+  // Recibo público e registro público abrem.
+  await page.getByRole('link', { name: 'Guardar recibo' }).click();
+  await expect(page.getByRole('heading', { name: 'Recibo de investimento' })).toBeVisible();
+  await expect(page.getByText('Cotas registradas em seu nome')).toBeVisible();
+});
+
+test('resgate: a Lina explica, o investidor autoriza com Face ID, a custódia confere e paga', async ({ page }) => {
+  await ligarFaceIdVirtual(page);
+  await comprar(page, 'E2ERESG');
+  await expect(page.getByTestId('recibo')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('link', { name: 'Ver minhas cotas' }).click();
+
+  await expect(page.getByTestId('minhas-cotas')).toBeVisible();
+  await semJargao(page, 'minhas cotas');
+  await page.getByTestId('resgatar').click();
+  await expect(page.getByTestId('lina-explica')).toContainText('Esta decisão é só sua');
+  await semJargao(page, 'lina explica');
+  await page.getByTestId('entendi').click();
+  await page.getByTestId('continuar-resgate').click();
+  await expect(page.getByTestId('texto-resgate')).toContainText('Só eu posso dar esta ordem');
+  await semJargao(page, 'autorizar resgate');
+  await page.getByTestId('autorizar-resgate').click();
+  await expect(page.getByText('Resgate concluído')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Pagamento liberado uma única vez')).toBeVisible();
+});
+
+test('caos: webhook duplicado → uma única emissão, e o placar registra o bloqueio', async ({ page }) => {
+  await ligarFaceIdVirtual(page);
+  const antes = await (await page.request.get('/api/placar')).json();
+  await definirCaos(page, 'E2EDUP', { banco: { duplicarWebhook: true } });
+  await comprar(page, 'E2EDUP');
+  await expect(page.getByTestId('recibo')).toBeVisible({ timeout: 30_000 });
+  const painel = await (await page.request.get('/api/painel/E2EDUP')).json();
+  const resultados = painel.entregas.map((e: { resultado: string }) => e.resultado).sort();
+  expect(resultados).toEqual(['processado', 'repetido']);
+  const depois = await (await page.request.get('/api/placar')).json();
+  expect(depois.webhooksRepetidosBloqueados).toBe(antes.webhooksRepetidosBloqueados + 1);
+  expect(depois.emissoesDuplicadas).toBe(0);
+});
+
+test('caos: rede indisponível → mensagem de proteção (nunca sucesso); ao voltar, conclui sozinho', async ({ page }) => {
+  await ligarFaceIdVirtual(page);
+  await definirCaos(page, 'E2EREDE', { rede: { indisponivel: true } });
+  await comprar(page, 'E2EREDE');
+  await expect(page.getByText('Seu dinheiro está protegido')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId('recibo')).toHaveCount(0);
+  await semJargao(page, 'emissão pendente');
+
+  await definirCaos(page, 'E2EREDE', { rede: { indisponivel: false } });
+  await expect(page.getByTestId('recibo')).toBeVisible({ timeout: 30_000 });
+});
+
+test('caos: pagamento recusado pelo banco → nenhum sucesso', async ({ page }) => {
+  await ligarFaceIdVirtual(page);
+  await definirCaos(page, 'E2ERECUSA', { banco: { recusarPagamento: true } });
+  await comprar(page, 'E2ERECUSA');
+  await expect(page.getByText('O banco recusou o pagamento')).toBeVisible();
+  await expect(page.getByTestId('recibo')).toHaveCount(0);
+});
+
+test('caos: valor divergente → devolução explicada, nenhuma cota', async ({ page }) => {
+  await ligarFaceIdVirtual(page);
+  await definirCaos(page, 'E2EVALOR', { banco: { valorDivergente: true } });
+  await comprar(page, 'E2EVALOR');
+  await expect(page.getByTestId('falha')).toContainText('Devolvemos o Pix', { timeout: 30_000 });
+  await semJargao(page, 'falha');
+});
+
+test('webhook forjado enviado direto ao endpoint → 401', async ({ request }) => {
+  const corpo = JSON.stringify({ pix: [{ endToEndId: 'E1', txid: 'DEMOxxxxxxxxxxxxxxxxxxxxxxxxxx', valor: '1000.00', horario: new Date().toISOString() }] });
+  const r = await request.post('/api/webhooks/pix', {
+    data: corpo,
+    headers: { 'content-type': 'application/json', 'x-pix-assinatura': `t=${Math.floor(Date.now() / 1000)},v1=${'00'.repeat(32)}` },
+  });
+  expect(r.status()).toBe(401);
+});
+
+test('sem biometria disponível → caminho de demonstração explícito', async ({ page }) => {
+  // Sem autenticador virtual: a criação da passkey falha e oferecemos o modo de demonstração.
+  await page.goto('/app?s=E2ESEMBIO');
+  await page.getByTestId('experimentar').click();
+  await page.getByTestId('sem-biometria').click({ timeout: 30_000 });
+  await expect(page.getByTestId('valor')).toBeVisible();
+});
+
+test('navegador do Instagram → tela "Abrir no Safari"', async ({ browser }) => {
+  const ctx = await browser.newContext({
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 350.0',
+  });
+  const page = await ctx.newPage();
+  await page.goto('/app');
+  await expect(page.getByRole('heading', { name: /Abra no Safari/ })).toBeVisible();
+  await ctx.close();
+});
+
+test('página do projeto mostra QR, painel ao vivo e placar', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: 'QR Code para abrir a jornada no celular' })).toBeVisible();
+  await expect(page.getByTestId('painel-caos')).toBeVisible();
+  await expect(page.getByText('Medido, não prometido')).toBeVisible();
+});

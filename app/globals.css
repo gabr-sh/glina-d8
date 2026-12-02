@@ -1,26 +1,149 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* Identidade inspirada no material oficial do Hacklab Glina: marrom profundo, creme e pêssego.
+   O app do investidor usa a versão clara (leitura confortável para a persona de 55+);
+   a página do projeto e o painel usam a versão escura do palco. */
+
+@theme {
+  --color-cacau-950: #15110e;
+  --color-cacau-900: #1f1915;
+  --color-cacau-850: #2a221c;
+  --color-cacau-800: #352b24;
+  --color-cacau-700: #4a3c31;
+  --color-cacau-500: #7a6656;
+  --color-cacau-300: #b9a898;
+  --color-creme-50: #fffbf5;
+  --color-creme-100: #f8f1e7;
+  --color-creme-200: #efe4d4;
+  --color-creme-300: #e3d3bd;
+  --color-pessego-300: #f2c9a5;
+  --color-pessego-400: #e8b48a;
+  --color-pessego-500: #d99a6c;
+  --color-pessego-700: #9c5f35;
+  --color-tinta: #2b2420;
+  --color-tinta-suave: #5e5048;
+  --color-sucesso: #2f7d5b;
+  --color-sucesso-claro: #e3f2ea;
+  --color-alerta: #a4541f;
+  --color-alerta-claro: #fbeadb;
+  --color-erro: #a33a2b;
+  --color-erro-claro: #f9e1dc;
+  --font-sans: var(--fonte-texto), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--fonte-titulo), var(--fonte-texto), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-creme-100);
+  color: var(--color-tinta);
+  font-family: var(--font-sans);
+}
+
+.palco {
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(232, 180, 138, 0.12), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(232, 180, 138, 0.08), transparent 60%),
+    var(--color-cacau-900);
+  color: var(--color-creme-100);
+}
+
+.cartao-palco {
+  background: rgba(255, 251, 245, 0.04);
+  border: 1px solid rgba(255, 251, 245, 0.09);
+  border-radius: 18px;
+}
+
+.botao-principal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 60px;
+  padding: 14px 20px;
+  border-radius: 16px;
+  background: var(--color-tinta);
+  color: var(--color-creme-50);
+  font-size: 19px;
+  font-weight: 650;
+  transition: transform 0.08s ease, opacity 0.2s;
+}
+.botao-principal:active {
+  transform: scale(0.985);
+}
+.botao-principal:disabled {
+  opacity: 0.55;
+}
+.botao-secundario {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  padding: 12px 20px;
+  border-radius: 16px;
+  border: 1.5px solid var(--color-creme-300);
+  background: var(--color-creme-50);
+  color: var(--color-tinta);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.foco:focus-visible,
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 3px solid var(--color-pessego-500);
+  outline-offset: 2px;
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.surgir {
+  animation: surgir 0.35s ease both;
+}
+
+@keyframes pulso {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.pulso {
+  animation: pulso 1.2s ease-in-out infinite;
+}
+
+@keyframes folha {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+.folha {
+  animation: folha 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surgir,
+  .pulso,
+  .folha {
+    animation: none;
+  }
 }

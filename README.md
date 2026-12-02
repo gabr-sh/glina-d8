@@ -1,36 +1,121 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Do Pix à cota em 60 segundos
 
-## Getting Started
+> **A engrenagem é nossa. O volante é seu.**
+> Hacklab Glina 2026 · Desafio 08 · nível difícil
 
-First, run the development server:
+**Demo:** https://glina-d8.vercel.app — abra no computador, aponte a câmera do celular para o QR e faça a jornada. A tela do computador mostra, ao vivo, o banco fictício, a máquina de estados e o painel de caos.
+**Vídeo (jornada cronometrada + pitch):** _link no envio_ · Dados, pagamentos e cotas **fictícios**, rede de teste.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+---
+
+## O problema, numa frase
+
+Para a cota ser de verdade do investidor, ele precisa controlar uma conta e assinar. Mas a pessoa de 55 anos, com iPhone, que nunca usou cripto, desiste no primeiro "guarde estas 12 palavras".
+
+## A nossa resposta: fricção assimétrica
+
+**Invisível quando ajuda. Visível quando importa.**
+
+| Compra: a tecnologia some | Resgate: a decisão aparece de propósito |
+|---|---|
+| Entra com o rosto (passkey). Sem senha, sem lista de palavras. | A Lina interrompe e explica, em português, o que está sendo autorizado. |
+| A passkey é dona de uma **conta inteligente** que já tem endereço antes de existir na rede. | Só a conta do investidor consegue pedir o resgate: a Glina não tem como fazer por ele. |
+| **Uma** confirmação com Face ID sobre o texto exato do pedido, verificada no servidor. | A taxa de rede é patrocinada; a assinatura é dele. |
+| Pix → webhook autenticado e **idempotente** → aprovação + emissão numa transação. | A **custódia** só paga depois de validar o registro público, item por item, com trilha de auditoria. |
+| Recibo com cronômetro e link para conferir no registro público. | Carência visível ("faltam 1 min 32 s"); intervenção só por ordem regulatória, sempre pública. |
+
+## O que dá para testar agora
+
+1. **A jornada no próprio celular** (QR na página inicial): Face ID → valor → prévia de custos → confirmação → Pix no Banco Fictício → recibo. Medimos do primeiro toque até o recibo.
+2. **O painel "Tente quebrar"**: ligue webhook duplicado, fora de ordem, forjado, valor divergente, pagamento recusado, cobrança vencendo em 20 s, rede indisponível, queda depois do envio ou transação rejeitada. Faça uma compra e veja a defesa acontecer.
+3. **O resgate**: em *Minhas cotas*, depois da carência (2 min na demo; 30 dias no texto do produto).
+4. **O exemplo do guia, à risca**: ligue "Exemplo do guia" no painel → R$ 100 viram 10 cotas; repetir o evento não emite mais 10.
+
+Sem Face ID no computador? O app oferece usar o celular (QR do próprio navegador) ou um **modo sem biometria**, identificado como demonstração.
+
+## Garantias, cada uma com teste
+
+| Exigência | Como garantimos | Onde está o teste |
+|---|---|---|
+| O mesmo pagamento nunca emite duas vezes | `endToEndId` é chave primária; trava por cobrança (`pg_advisory_xact_lock`); reivindicação atômica do pedido; **o contrato recusa o mesmo `pagamentoId`** | `tests/unit/jornada-e-falhas.test.ts`, `contracts/test/CotaGlina.ts` |
+| Duas confirmações simultâneas / 10 em rajada | Uma emissão, um recibo lógico | "duas confirmações simultâneas…", "dez entregas simultâneas…" |
+| Repetir depois de reiniciar o servidor | Nada depende de memória: o banco é a fonte da verdade | "repete o webhook depois de reiniciar o servidor" |
+| Rede caiu depois do envio | Hash salvo antes da confirmação (outbox) → reconcilia antes de tentar de novo | "emissão enviada e a rede caiu…" |
+| Webhook falso, vencido, valor incorreto, rede indisponível, transação rejeitada | Cada caso tem estado próprio; **nenhum vira sucesso silencioso** | `docs/TESTES-DE-FALHA.md` |
+| Sem termos técnicos | Linter anti-jargão no build + teste de navegador que lê o texto renderizado | `scripts/linter-jargao.mjs`, `tests/e2e/jornada.spec.ts` |
+| Mensagem em português antes de qualquer assinatura | O desafio assinado é `SHA-256(texto exibido ‖ número único do servidor)` | `lib/autenticacao.ts` |
+
+Resultado atual: **8 testes de contrato, 33 de backend e 10 de navegador passando** (CI em `.github/workflows/ci.yml`).
+
+## Arquitetura em 30 segundos
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor P as Investidor (iPhone)
+    participant A as App Glina (Next.js)
+    participant DB as Postgres
+    participant B as Banco Fictício (PSP)
+    participant R as Rede (CotaGlina)
+    P->>A: Face ID cria a passkey (dona da conta inteligente)
+    P->>A: valor → prévia → confirma o texto com Face ID
+    A->>A: verifica a assinatura sobre o texto exato
+    A->>DB: pedido AGUARDANDO_PAGAMENTO + cobrança (txid)
+    P->>B: paga o Pix
+    B->>A: webhook assinado (HMAC) com endToEndId
+    A->>DB: endToEndId único + trava por txid → PAGO
+    A-->>B: 200 imediato
+    A->>R: (after) reconcilia → multicall(aprovarConta, emitir)
+    R-->>A: confirmado → CONCLUIDO
+    A->>P: recibo + cronômetro + link do registro público
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Detalhes: [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Rodando localmente
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```bash
+npm install
+npm run dev            # http://localhost:3000  (banco PGlite em .data/, rede simulada)
+npm run verificar      # lint + anti-jargão + tipos + backend + contrato
+npm run build && npm run test:e2e   # navegador com Face ID virtual
+```
 
-## Learn More
+Sem nenhuma chave, tudo roda: banco Postgres embutido (PGlite) e **rede simulada** que espelha as regras do contrato. Com as variáveis de [`docs/IMPLANTACAO.md`](docs/IMPLANTACAO.md), o mesmo código usa Neon e a **Base Sepolia**.
 
-To learn more about Next.js, take a look at the following resources:
+## Mapa do repositório
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```
+app/                 páginas e rotas de API (Next.js 16)
+  app/               jornada do investidor (compra, minhas cotas, perda de acesso)
+  api/webhooks/pix   webhook Pix · api/banco/pagar  banco fictício · api/painel  painel e caos
+components/          Lina, jornada, palco (página do projeto)
+lib/                 domínio: estados, pix, dinheiro, autenticação, rede, serviços
+contracts/           CotaGlina.sol + testes Hardhat + script de publicação
+tests/unit|e2e       Vitest (PGlite real) e Playwright (autenticador virtual)
+docs/                arquitetura, falhas, Pix, custódia, medição, usabilidade, IA
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Documentação
 
-## Deploy on Vercel
+- [Entenda o projeto (sem jargão, para quem chegou agora)](docs/ENTENDA-O-PROJETO.md)
+- [Plano de excelência e status](docs/PLANO-DE-EXCELENCIA.md)
+- [Arquitetura e decisões](docs/ARQUITETURA.md)
+- [Testes de falha (matriz completa)](docs/TESTES-DE-FALHA.md)
+- [Pix simulado e autenticação do webhook](docs/PIX-SIMULADO.md)
+- [Custódia, perda de acesso e o que é atômico](docs/CUSTODIA-E-ACESSO.md)
+- [Como medimos os 60 segundos](docs/MEDICAO-60S.md)
+- [Estudo de usabilidade (protocolo e resultados)](docs/ESTUDO-DE-USABILIDADE.md)
+- [Implantação (Vercel, Neon, Base Sepolia, CDP)](docs/IMPLANTACAO.md)
+- [Roteiro do vídeo pitch](docs/video/ROTEIRO-VIDEO.md) · [mockup da apresentação](docs/video/apresentacao.html)
+- [Declaração de uso de IA](docs/USO-DE-IA.md)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Limites honestos
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Pix e rede não compartilham uma transação.** O que é atômico está delimitado em [`docs/CUSTODIA-E-ACESSO.md`](docs/CUSTODIA-E-ACESSO.md); o resto é reconciliado.
+- **Recuperação sem a conta Apple** (guardiões), limite diário e liquidação atômica ficaram fora do escopo por prazo. Explicamos isso na própria tela "E se eu perder o celular?".
+- KYC, banco, PSP e custódia são **simulados**. O QR Pix é propositalmente inválido.
+
+## Equipe
+
+Gabriel Borges e dupla · Hacklab Glina 2026.
