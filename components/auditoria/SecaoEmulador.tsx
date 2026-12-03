@@ -8,7 +8,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Diagrama } from './Diagrama';
 import { marcosDaJornada, passosAoVivo, TELA_APP } from './arquitetura';
-import { FALHAS } from './falhas';
 import { BotaoControle, CabecalhoSecao, Celular, Cronometro, Marcos, Registro } from './pecas';
 import type { AoVivo } from './useAoVivo';
 
@@ -16,6 +15,11 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const [expandido, setExpandido] = useState(false);
   const [foco, setFoco] = useState(false);
   const [recarga, setRecarga] = useState(0);
+  const [reiniciando, setReiniciando] = useState(false);
+  /** Quando o iframe atual foi montado e se o app já deu sinal de vida desde então. */
+  const [montadoEm, setMontadoEm] = useState(() => Date.now());
+  const [semResposta, setSemResposta] = useState(false);
+  const chaveIframe = `${vivo.sessao}-${vivo.geracao}-${recarga}`;
 
   const passos = useMemo(() => passosAoVivo(vivo.painel, vivo.telas), [vivo.painel, vivo.telas]);
   const marcos = marcosDaJornada(vivo.painel, vivo.telas);
@@ -32,6 +36,28 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
     };
   }, [expandido]);
 
+  // Cada iframe novo tem 15 s para avisar a primeira tela; se não avisar, o celular oferece tentar de novo.
+  const respondeu = vivo.telas.some((t) => t.em >= montadoEm - 1000);
+  useEffect(() => {
+    const t0 = Date.now();
+     
+    setMontadoEm(t0);
+    setSemResposta(false);
+    const t = setTimeout(() => setSemResposta(true), 15_000);
+    return () => clearTimeout(t);
+  }, [chaveIframe]);
+
+  /** Zera tudo: sessão nova, diagrama, registro e cronômetro do zero, e um acesso novo no app. */
+  async function reiniciarSimulacao() {
+    if (reiniciando) return;
+    setReiniciando(true);
+    try {
+      await vivo.recomecarDoZero();
+    } finally {
+      setReiniciando(false);
+    }
+  }
+
   const larguraCelular = expandido ? 'min(400px, calc((100dvh - 120px) * 0.469 + 22px))' : 'min(340px, 86vw)';
 
   return (
@@ -44,30 +70,9 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
       <div className={`grade-emulador ${expandido ? 'expandida' : ''} ${foco ? 'foco' : ''}`} data-testid="emulador">
         {/* Barra de controles */}
         <div className="area-barra flex flex-wrap items-center gap-2">
-          <BotaoControle onClick={vivo.reiniciar} titulo="Nova sessão: diagrama, registro e cronômetro do zero">
-            ↻ Reiniciar
+          <BotaoControle onClick={reiniciarSimulacao} titulo="Sessão nova e acesso novo: diagrama, registro e cronômetro do zero">
+            {reiniciando ? '… reiniciando' : '↻ Reiniciar simulação'}
           </BotaoControle>
-          <BotaoControle onClick={vivo.recomecarDoZero} titulo="Sai do acesso neste navegador para ver a criação da passkey de novo">
-            ⟲ Usuário novo
-          </BotaoControle>
-          <BotaoControle onClick={() => setRecarga((r) => r + 1)}>⟳ Recarregar app</BotaoControle>
-          <BotaoControle href={vivo.linkApp || '/app'}>↗ Outra aba</BotaoControle>
-          <label className="flex items-center gap-2 px-3 py-1.5 text-[13.5px] text-creme-100 ring-1 ring-white/15">
-            <span className="text-cacau-300">Falha:</span>
-            <select
-              value={vivo.falhaAtiva?.id ?? ''}
-              onChange={(e) => vivo.ligarFalha(FALHAS.find((f) => f.id === e.target.value))}
-              className="bg-cacau-900 py-0.5 text-creme-50 outline-none"
-              aria-label="Ligar uma falha nesta sessão"
-            >
-              <option value="">nenhuma</option>
-              {FALHAS.filter((f) => f.caos).map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.titulo}
-                </option>
-              ))}
-            </select>
-          </label>
           <span className="ml-auto flex gap-2">
             {expandido && (
               <BotaoControle onClick={() => setFoco((v) => !v)} ativo={foco}>
@@ -89,9 +94,20 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
             {telaAtual && TELA_APP[telaAtual.tela]?.detalhe && <div className="text-[12.5px] text-cacau-300">{TELA_APP[telaAtual.tela]?.detalhe}</div>}
           </div>
           <Marcos marcos={marcos} compacto={expandido} />
-          {vivo.falhaAtiva && (
-            <p className="border-l-2 border-[#D9B07A] pl-3 text-[13px] text-[#D9B07A]">
+          {vivo.falhaAtiva ? (
+            <div className="border-l-2 border-[#D9B07A] pl-3 text-[13px] text-[#D9B07A]">
               Falha ligada: <b>{vivo.falhaAtiva.titulo}</b>. Faça uma compra e veja o diagrama reagir.
+              <button type="button" onClick={() => vivo.ligarFalha()} className="mt-1 block text-creme-100 underline">
+                Desligar a falha
+              </button>
+            </div>
+          ) : (
+            <p className="text-[12.5px] text-cacau-500">
+              Para ver o sistema se defender, escolha uma falha em{' '}
+              <a href="#falhas" className="text-pessego-300 underline">
+                Tente quebrar
+              </a>{' '}
+              e toque em “Fazer de verdade”.
             </p>
           )}
         </div>
@@ -99,15 +115,30 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
         {/* Celular */}
         <div className="area-celular flex justify-center">
           <Celular largura={larguraCelular}>
-            {vivo.sessao ? (
+            {vivo.sessao && !reiniciando ? (
               <iframe
-                key={`${vivo.sessao}-${vivo.geracao}-${recarga}`}
+                key={chaveIframe}
                 src={`/app?s=${vivo.sessao}`}
                 title="App Glina rodando no celular emulado"
                 className="absolute inset-0 h-full w-full border-0"
                 allow="publickey-credentials-get *; publickey-credentials-create *; clipboard-write"
               />
             ) : null}
+            {(reiniciando || (semResposta && !respondeu)) && (
+              <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-creme-100 px-6 text-center text-tinta">
+                {reiniciando ? (
+                  <p className="text-[15px]">Reiniciando a simulação…</p>
+                ) : (
+                  <>
+                    <p className="text-[16px] font-semibold">O app não respondeu.</p>
+                    <p className="text-[13px] text-tinta-suave">Pode ser a conexão. Tente abrir de novo.</p>
+                    <button type="button" onClick={() => setRecarga((r) => r + 1)} className="rounded-full bg-cacau-900 px-5 py-2.5 text-[14px] font-semibold text-creme-100">
+                      Tentar de novo
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </Celular>
         </div>
 
