@@ -3,7 +3,7 @@ import type { Consulta } from '../db';
 import type { Ctx } from './contexto';
 import { ErroNegocio } from './contexto';
 import type { Usuario } from './usuarios';
-import { calcularPrevia, CENARIOS, ErroValor, formatarCotas, formatarReais, type Parametros, type Previa } from '../dinheiro';
+import { calcularPrevia, CENARIOS, ErroValor, formatarCotas, formatarReais, textoDuracao, type Parametros, type Previa } from '../dinheiro';
 import { criarDesafio, consumirDesafio, verificarAssinatura, novoId, type AssinaturaCliente } from '../autenticacao';
 import { transicionarPedido, registrarEvento, type EstadoPedido, MENSAGEM_ESTADO, ESTADOS_FINAIS } from '../estados';
 import { gerarTxid, copiaEColaDemo, montarCobranca } from '../pix';
@@ -43,11 +43,16 @@ export type Pedido = {
 const codigoHumano = () =>
   'GL-' + Array.from(randomBytes(5), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
 
-export function textoConsentimento(codigo: string, previa: Previa) {
+/**
+ * O texto exato que a pessoa lê e assina. A carência faz parte dele: é uma condição da compra,
+ * então precisa estar no que foi autorizado, não só na tela.
+ */
+export function textoConsentimento(codigo: string, previa: Previa, carenciaSegundos = config.carenciaSegundos) {
   return (
     `Eu autorizo a compra de ${formatarCotas(previa.cotasMicro)} cotas do Fundo Global Glina (demonstração) ` +
     `por ${formatarReais(previa.valorCentavos)}, pagos via Pix. ` +
-    `As cotas ficarão registradas em meu nome e só eu poderei pedir o resgate. ` +
+    `As cotas ficarão registradas em meu nome e só eu poderei pedir o resgate, ` +
+    `a partir de 30 dias depois da compra (nesta demonstração, ${textoDuracao(carenciaSegundos)}). ` +
     `Pedido ${codigo}.`
   );
 }
@@ -139,6 +144,31 @@ export async function confirmarConsentimento(
   });
 }
 
+/**
+ * "Desistir (nada foi cobrado)": encerra a cobrança na hora, em vez de deixá-la viva até vencer.
+ * Se um Pix chegar depois, o webhook trata como pagamento após o vencimento e devolve.
+ */
+export async function desistirDoPix(ctx: Ctx, p: { usuario: Usuario; pedidoId: string }) {
+  const pedido = await buscarPedido(ctx.db, p.pedidoId);
+  if (!pedido || pedido.usuario_id !== p.usuario.id) throw new ErroNegocio('Pedido não encontrado.', 404, 'nao_encontrado');
+  if (pedido.estado === 'AGUARDANDO_PAGAMENTO') {
+    await transicionarPedido(ctx.db, pedido.id, 'AGUARDANDO_PAGAMENTO', 'EXPIRADO', { erro: 'desistiu' }, { motivo: 'a pessoa desistiu antes de pagar' });
+  }
+  return (await buscarPedido(ctx.db, pedido.id))!;
+}
+
+/** Pix ainda aberto deste investidor (para o Início oferecer "continuar pagamento"). */
+export async function pixPendente(ctx: Ctx, usuario: Usuario) {
+  const r = await ctx.db.query<Pedido>(
+    `SELECT * FROM pedidos WHERE usuario_id = $1 AND estado = 'AGUARDANDO_PAGAMENTO' ORDER BY criado_em DESC LIMIT 1`,
+    [usuario.id],
+  );
+  const pedido = r[0];
+  if (!pedido) return null;
+  if (await expirarSeVencido(ctx.db, pedido)) return null;
+  return pedido;
+}
+
 /** Expira cobranças vencidas (chamado na consulta de status e no webhook). */
 export async function expirarSeVencido(q: Consulta, pedido: Pedido) {
   if (pedido.estado === 'AGUARDANDO_PAGAMENTO' && pedido.cobranca_expira_em && new Date(pedido.cobranca_expira_em) < new Date()) {
@@ -180,6 +210,7 @@ export function visaoPedido(pedido: Pedido, linkTransacao: (tx: string) => strin
       : null,
     pagoEm: pedido.pago_em,
     concluidoEm: pedido.concluido_em,
+    inicioJornada: pedido.inicio_jornada_cliente,
     duracaoJornadaMs: fim ? fim - inicio : null,
     devolucao: pedido.devolucao,
     detalhes: {

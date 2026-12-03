@@ -11,6 +11,7 @@ import { LogoGlina } from '@/components/linha';
 import { HachurasDePontos } from '@/components/Particulas';
 import type { ConfigCaos } from '@/lib/caos';
 import { formatarCotas, formatarReais } from '@/lib/dinheiro';
+import { Estudo } from './Estudo';
 
 const REPO = 'https://github.com/gabr-sh/glina-d8';
 
@@ -207,7 +208,7 @@ export function Palco() {
             </h1>
             <p className="mt-5 max-w-[560px] text-[18px] leading-relaxed text-creme-200">
               Pague com Pix e receba cotas de um fundo global em menos de um minuto, entrando com o rosto. Sem senha, sem lista de palavras, sem
-              termos técnicos. Na hora de resgatar, a decisão aparece de propósito — e só você pode tomá-la.
+              termos técnicos. Na hora de resgatar, a decisão aparece de propósito, e só você pode tomá-la.
             </p>
             <div className="mt-6 flex flex-wrap gap-3 text-[14px]">
               <span className="border border-white/15 px-3 py-1.5 text-creme-200">Passkey + conta inteligente</span>
@@ -340,30 +341,25 @@ export function Palco() {
 
             {/* Caos */}
             <div className="cartao-palco p-5" data-testid="painel-caos">
-              <div className="flex items-center justify-between">
+              <div className="flex min-h-[24px] items-center justify-between">
                 <h3 className="text-[15px] font-bold text-creme-50">Tente quebrar</h3>
                 {caosAtivos.length > 0 && <span className="bg-[#C9704F]/15 px-2 py-0.5 text-[12px] text-[#E39A80]">{caosAtivos.length} ativo(s)</span>}
               </div>
               <p className="mt-1 text-[13px] text-cacau-300">Ligue uma falha por vez e faça uma compra. Vale só para esta sessão.</p>
-              {caosAtivos.length > 1 && (
-                <p className="mt-3 border-t border-[#D9B07A]/50 pt-2 text-[13px] text-[#D9B07A]">
-                  Há {caosAtivos.length} falhas ligadas: uma pode esconder o efeito da outra. Para ver cada defesa, teste uma de cada vez.
-                </p>
-              )}
-              {caosAtivos.length > 0 && (
-                <button
-                  onClick={() =>
-                    mudarCaos((x) => {
-                      for (const c of CAOS_BANCO) x.banco[c.chave] = false;
-                      for (const c of CAOS_REDE) x.rede[c.chave] = false;
-                    })
-                  }
-                  className="mt-3 w-full border border-white/20 px-3 py-2 text-[14px] text-creme-100 hover:bg-white/5"
-                  data-testid="desligar-caos"
-                >
-                  Desligar tudo
-                </button>
-              )}
+              {/* O botão fica sempre no lugar (desligado quando não há falhas): ligar a primeira falha não empurra a lista. */}
+              <button
+                onClick={() =>
+                  mudarCaos((x) => {
+                    for (const c of CAOS_BANCO) x.banco[c.chave] = false;
+                    for (const c of CAOS_REDE) x.rede[c.chave] = false;
+                  })
+                }
+                disabled={caosAtivos.length === 0}
+                className="mt-3 w-full border border-white/20 px-3 py-2 text-[14px] text-creme-100 hover:bg-white/5 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
+                data-testid="desligar-caos"
+              >
+                {caosAtivos.length === 0 ? 'Nenhuma falha ligada' : 'Desligar tudo'}
+              </button>
               <GrupoCaos titulo="Banco (Pix)">
                 {CAOS_BANCO.map((c) => (
                   <Alavanca key={c.chave} titulo={c.titulo} defesa={c.defesa} ligado={!!painel?.caos.banco[c.chave]} aoMudar={(v) => mudarCaos((x) => (x.banco[c.chave] = v))} />
@@ -374,6 +370,11 @@ export function Palco() {
                   <Alavanca key={c.chave} titulo={c.titulo} defesa={c.defesa} ligado={!!painel?.caos.rede[c.chave]} aoMudar={(v) => mudarCaos((x) => (x.rede[c.chave] = v))} />
                 ))}
               </GrupoCaos>
+              {caosAtivos.length > 1 && (
+                <p className="mt-3 border-t border-[#D9B07A]/50 pt-2 text-[13px] text-[#D9B07A]">
+                  Há {caosAtivos.length} falhas ligadas: uma pode esconder o efeito da outra. Para ver cada defesa, teste uma de cada vez.
+                </p>
+              )}
               <GrupoCaos titulo="Parâmetros">
                 <label className="flex items-center justify-between gap-3 py-1.5 text-[14px] text-creme-100">
                   <span>
@@ -449,13 +450,15 @@ export function Palco() {
           )}
         </section>
 
+        <Estudo />
+
         {/* COMO FUNCIONA */}
         <section id="como-funciona" className="mt-14 grid gap-4 md:grid-cols-2">
           <div className="cartao-palco p-6">
             <p className="l-editorial text-[#A9C6A1]">Invisível quando ajuda · compra</p>
             <ul className="mt-4 space-y-3 text-[15px] leading-snug text-creme-200">
               <li>
-                <b className="text-creme-50">Entrar com o rosto.</b> A passkey é criada no aparelho e vira a dona de uma conta inteligente que já tem endereço
+                <b className="text-creme-50">Entrar com o rosto ou a digital.</b> A passkey é criada no aparelho e vira a dona de uma conta inteligente que já tem endereço
                 antes de existir na rede.
               </li>
               <li>

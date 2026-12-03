@@ -17,7 +17,7 @@ import {
 } from './ajuda';
 import { receberWebhookPix } from '@/lib/servicos/webhook';
 import { processarEmissao } from '@/lib/servicos/emissao';
-import { confirmarConsentimento, criarPedido } from '@/lib/servicos/pedidos';
+import { confirmarConsentimento, criarPedido, desistirDoPix, pixPendente } from '@/lib/servicos/pedidos';
 import { assinarWebhook } from '@/lib/pix';
 import { config } from '@/lib/config';
 import { RedeSimulada, ErroRedeIndisponivel } from '@/lib/rede';
@@ -57,6 +57,27 @@ describe('jornada feliz', () => {
     expect(segunda.corpo.resultados?.[0]).toMatchObject({ resultado: 'repetido', estado: 'CONCLUIDO' });
     await ctx.drenar();
     expect(await emissoesNaRede(ctx, pedido.pagamento_id_rede!)).toBe(1);
+  });
+
+  it('o texto assinado inclui a carência do resgate', async () => {
+    const ctx = await novoCtx();
+    const inv = await novoInvestidor(ctx);
+    const criado = await criarPedido(ctx, { usuario: inv.usuario, valorCentavos: 100_000, sessao: null, inicioJornada: null });
+    expect(criado.texto).toMatch(/a partir de 30 dias depois da compra \(nesta demonstração, /);
+  });
+
+  it('desistir do Pix encerra a cobrança na hora, e um Pix que chegue depois é devolvido', async () => {
+    const ctx = await novoCtx();
+    const inv = await novoInvestidor(ctx);
+    const { pedido } = await pedidoComCobranca(ctx, inv);
+    expect((await pixPendente(ctx, inv.usuario))?.id).toBe(pedido.id);
+    await desistirDoPix(ctx, { usuario: inv.usuario, pedidoId: pedido.id });
+    expect(await estado(ctx, pedido.id)).toBe('EXPIRADO');
+    expect(await pixPendente(ctx, inv.usuario)).toBeNull();
+    const r = await pagarCobranca(ctx, pedido.txid!, entregaDireta(ctx));
+    expect(r.entregas[0].resposta).toMatchObject({ resultados: [{ resultado: 'vencido' }] });
+    await ctx.drenar();
+    expect(await emissoesNaRede(ctx, pedido.pagamento_id_rede!)).toBe(0);
   });
 
   it('confirmar o consentimento duas vezes devolve a mesma cobrança', async () => {

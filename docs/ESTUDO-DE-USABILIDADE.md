@@ -35,7 +35,16 @@ Rodada 1 (quarta, 2 pessoas): protótipo. Rodada 2 (quinta, 3 pessoas): versão 
 - Erros e fracassos (relatar abertamente): _…_
 - O que mudou entre as rodadas: _…_
 
+## Publicar no palco ("Testado com pessoas")
+
+A página do projeto tem uma seção que mostra cada participante: o vídeo da jornada, o perfil, o resultado e as respostas às três perguntas, com o link para o recibo daquela compra. Ela fica escondida enquanto não houver participantes.
+
+1. **Gravação.** No iPhone da pessoa, gravação de tela com o microfone ligado (Central de Controle → tocar e segurar o botão de gravar → Microfone → Iniciar Gravação), começando antes de abrir o link. Em paralelo, um segundo celular filma por cima do ombro (mãos e tela, sem rosto).
+2. **Edição.** A gravação de tela é a imagem principal; as mãos ficam numa janela no canto. Sincronize pelo primeiro toque, corte pausas longas e acelere as esperas com o aviso "trecho acelerado". O cronômetro do app continua mostrando o tempo real. Duração final: 30 a 60 s.
+3. **Hospedagem.** YouTube "não listado" (o edital aceita; nunca "privado").
+4. **Dados.** Copie o modelo de `data/estudo.exemplo.json` para `data/estudo.json`, um bloco por pessoa: código (P1, P2…), primeiro nome só com autorização, idade, celular, perfil, rodada, tempo da compra (o do recibo), se terminou sem ajuda, onde travou e o que mudou depois, as três respostas entre aspas, o link do vídeo e o identificador do pedido (`ped_…`, que aparece no endereço do recibo). Mostre também quem travou: um estudo em que todos acertam tudo parece encenado.
+
 ## Modelo de autorização (LGPD)
 
-> Eu, ____________________, autorizo a equipe do projeto "Do Pix à cota em 60 segundos" (Hacklab Glina 2026) a gravar a tela do celular e minha voz durante este teste e a usar trechos **sem meu nome** no vídeo de apresentação e na documentação do projeto. Posso retirar esta autorização a qualquer momento.
+> Eu, ____________________, autorizo a equipe do projeto "Do Pix à cota em 60 segundos" (Hacklab Glina 2026) a gravar a tela do celular, minhas mãos e minha voz durante este teste e a publicar trechos no vídeo de apresentação, na página do projeto e na documentação. ( ) Podem usar meu primeiro nome. ( ) Prefiro aparecer só como "P1, P2…". Meu rosto não será publicado. Posso retirar esta autorização a qualquer momento.
 > Data: ___/___/2026 · Assinatura: ____________________

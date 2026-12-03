@@ -9,8 +9,15 @@ export type Usuario = {
   tipo_assinante: 'passkey' | 'local';
   endereco: string;
   kyc_aprovado: boolean;
+  /** Quando a pessoa autorizou o Pix por biometria no banco (consentimento único do Open Finance, simulado). */
+  banco_conectado_em: Date | null;
   criado_em: Date;
 };
+
+/** "Conectar seu banco": registra o consentimento único. Idempotente. */
+export async function conectarBanco(q: Consulta, usuarioId: string) {
+  await q.query('UPDATE usuarios SET banco_conectado_em = COALESCE(banco_conectado_em, now()) WHERE id = $1', [usuarioId]);
+}
 
 /**
  * Registra a passkey recém-criada (ou a chave local). Idempotente por credencial.

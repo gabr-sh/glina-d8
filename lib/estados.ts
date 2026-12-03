@@ -93,7 +93,7 @@ export const MENSAGEM_ESTADO: Record<EstadoPedido, string> = {
   AGUARDANDO_PAGAMENTO: 'Aguardando o Pix',
   PAGO: 'Pix recebido',
   EMITINDO: 'Registrando suas cotas',
-  EMISSAO_PENDENTE: 'Registro demorando um pouco mais — seu dinheiro está protegido',
+  EMISSAO_PENDENTE: 'Registro demorando um pouco mais. Seu dinheiro está protegido.',
   CONCLUIDO: 'Cotas registradas em seu nome',
   EXPIRADO: 'O Pix não foi confirmado a tempo. Nada foi cobrado.',
   VALOR_DIVERGENTE: 'O valor pago foi diferente do combinado. Devolvemos o Pix.',

@@ -152,4 +152,6 @@ CREATE TABLE IF NOT EXISTS caos (
   config JSONB NOT NULL,
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS banco_conectado_em TIMESTAMPTZ;
 `;

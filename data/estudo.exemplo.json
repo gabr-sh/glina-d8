@@ -1,0 +1,25 @@
+{
+  "participantes": [
+    {
+      "codigo": "P1",
+      "nome": "Vanessa",
+      "idade": 57,
+      "celular": "iPhone 13",
+      "perfil": "nunca investiu no exterior · nunca usou cripto",
+      "intimidadeComBanco": 3,
+      "rodada": 1,
+      "tempoSegundos": 48.2,
+      "semAjuda": true,
+      "travou": "",
+      "mudanca": "",
+      "respostas": {
+        "oQueTemAgora": "Tenho umas cotas de um fundo lá fora.",
+        "quemPodeMexer": "Só eu, com o meu rosto.",
+        "palavraQueNaoEntendeu": "Nenhuma."
+      },
+      "video": "https://youtube.com/shorts/XXXXXXXXXXX",
+      "pedido": "ped_xxxxxxxxxxxxxxxx",
+      "codigoPedido": "GL-XXXXX"
+    }
+  ]
+}

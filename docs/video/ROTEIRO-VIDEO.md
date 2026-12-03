@@ -26,7 +26,7 @@ O mockup visual deste roteiro está em [`apresentacao.html`](apresentacao.html):
 ## 2. Formato técnico
 
 - **Resolução:** 1920×1080 (16:9), 30 fps, em MP4.
-- **Montagem da cena da jornada:** à esquerda, o iPhone em pé, gravado pela gravação de tela nativa do iOS; à direita, o palco no computador, gravado com OBS ou com Win+Alt+R. Os dois clipes são sincronizados por um "clap", que é tocar "Criar meu acesso com Face ID" no momento em que o palco já está gravando.
+- **Montagem da cena da jornada:** à esquerda, o iPhone em pé, gravado pela gravação de tela nativa do iOS; à direita, o palco no computador, gravado com OBS ou com Win+Alt+R. Os dois clipes são sincronizados por um "clap", que é tocar "Criar meu acesso" no momento em que o palco já está gravando.
 - **Edição:** CapCut (grátis) ou DaVinci Resolve. As cartelas de texto saem do próprio `apresentacao.html` em tela cheia (F11), com print ou gravação.
 - **Áudio:** fone com microfone, num cômodo silencioso. Gravem a narração **depois**, por cima da edição. É mais fácil acertar o tempo assim.
 - **Ritmo da fala:** o roteiro abaixo tem cerca de 380 palavras, o que dá uns 2:40 em ritmo calmo.
@@ -70,7 +70,7 @@ O mockup visual deste roteiro está em [`apresentacao.html`](apresentacao.html):
 - 📸 `06a-caos.png`, `06b-duplicado.png`, `06c-rede-caiu.png`
 
 ### Cena 7: Resgate, a decisão consciente (1:52–2:20)
-- 🎥 iPhone em Minhas cotas → Resgatar. A Lina interrompe, aparece o texto em português e o Face ID, e depois o checklist da custódia.
+- 🎥 iPhone no Início → Resgatar. A Lina interrompe, aparece o texto em português e o Face ID, e depois o checklist da custódia.
 - 📝 "Carência de 2 min na demo (30 dias no produto real) · corte"
 - 🗣 "No resgate é o contrário: a tecnologia aparece de propósito. A Lina explica o que estou autorizando. Só eu posso resgatar; nem a Glina consegue. E o dinheiro só sai depois que a custódia confere o registro público, em seis verificações."
 - 📸 `07a-lina.png`, `07b-texto-resgate.png`, `07c-custodia.png`

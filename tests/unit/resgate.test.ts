@@ -47,6 +47,18 @@ describe('resgate com custódia verificada', () => {
     expect(await ctx.db.query('SELECT * FROM custodia_pagamentos WHERE resgate_id = $1', [r.id])).toHaveLength(0);
   });
 
+  it('consultas simultâneas não duplicam a conferência: 6 verificações na trilha, um pagamento', async () => {
+    const { ctx, inv } = await investidorComCotas();
+    const r = await iniciarResgate(ctx, { usuario: inv.usuario, cotasMicro: 2_000_000, sessao: null });
+    await ctx.rede.registrarResgateSimulado!({ resgateId: idDeRede(r.id) as Hex, cotista: inv.usuario.endereco as Hex, quantidade: 2_000_000n });
+    await ctx.db.query("UPDATE resgates SET estado = 'AUTORIZADO' WHERE id = $1", [r.id]);
+    // A tela consulta a cada segundo: três conferências disparadas ao mesmo tempo.
+    await Promise.all([verificarECustodiar(ctx, r.id), verificarECustodiar(ctx, r.id), verificarECustodiar(ctx, r.id)]);
+    const trilha = await ctx.db.query('SELECT * FROM custodia_auditoria WHERE resgate_id = $1', [r.id]);
+    expect(trilha).toHaveLength(6);
+    expect(await ctx.db.query('SELECT * FROM custodia_pagamentos WHERE resgate_id = $1', [r.id])).toHaveLength(1);
+  });
+
   it('não resgata mais do que tem', async () => {
     const { ctx, inv } = await investidorComCotas();
     await expect(iniciarResgate(ctx, { usuario: inv.usuario, cotasMicro: 999_000_000, sessao: null })).rejects.toThrow(/não tem/);
