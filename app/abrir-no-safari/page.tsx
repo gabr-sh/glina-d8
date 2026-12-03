@@ -18,25 +18,31 @@ function Conteudo() {
   }, [volta]);
   const iphone = typeof navigator !== 'undefined' && /iPhone|iPad/i.test(navigator.userAgent);
   return (
-    <div className="mx-auto flex min-h-dvh max-w-[460px] flex-col px-5 py-8">
+    <div className="mx-auto flex min-h-dvh max-w-[460px] flex-col px-[22px] py-8">
       <div className="flex justify-center">
-        <Lina pose="explicando" tamanho={130} />
+        <Lina pose="explicando" tamanho={170} />
       </div>
-      <h1 className="mt-2 font-display text-[28px] font-extrabold leading-tight">Abra no {iphone ? 'Safari' : 'seu navegador'}</h1>
-      <p className="mt-3 text-[17px] leading-snug text-tinta-suave">
+      <h1 className="l-titulo mt-2">Abra no {iphone ? 'Safari' : 'seu navegador'}</h1>
+      <p className="l-texto mt-3 text-[17px]">
         Você abriu o link pelo navegador do {app}, que não deixa usar o Face ID em sites. É rapidinho:
       </p>
-      <ol className="mt-5 space-y-3 text-[17px]">
-        <li>
-          1. Toque nos <b>três pontinhos</b> (⋯) no canto da tela
+      <ol className="mt-5 border-t-[1.5px] border-tinta text-[17px]">
+        <li className="flex gap-3 border-b border-cacau-300 py-3">
+          <span className="w-4 font-display font-semibold">1</span>
+          <span>
+            Toque nos <b>três pontinhos</b> (⋯) no canto da tela
+          </span>
         </li>
-        <li>
-          2. Escolha <b>{iphone ? 'Abrir no Safari' : 'Abrir no navegador'}</b>
+        <li className="flex gap-3 border-b border-cacau-300 py-3">
+          <span className="w-4 font-display font-semibold">2</span>
+          <span>
+            Escolha <b>{iphone ? 'Abrir no Safari' : 'Abrir no navegador'}</b>
+          </span>
         </li>
       </ol>
       <p className="mt-6 text-[15px] text-tinta-suave">Ou copie o endereço e cole no {iphone ? 'Safari' : 'navegador'}:</p>
       <button
-        className="botao-secundario mt-2 font-mono text-[14px]"
+        className="botao-secundario mt-2 break-all font-mono text-[14px]"
         onClick={() =>
           navigator.clipboard
             ?.writeText(url)

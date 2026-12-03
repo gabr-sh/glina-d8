@@ -7,8 +7,9 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import type { Hex, Address } from 'viem';
-import { Lina, FalaDaLina } from '@/components/Lina';
+import { Lina, AvatarLina, FalaDaLina } from '@/components/Lina';
 import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
+import { BarrasCotas, Numero } from '@/components/linha';
 import { Moldura, Titulo, Aviso, Linha, Carregando, Passo } from './pecas';
 import { assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cliente/acesso';
 import { formatarReais, MICRO } from '@/lib/dinheiro';
@@ -38,7 +39,9 @@ type VisaoResgate = {
   id: string;
   codigo: string;
   estado: string;
+  cotasMicro: number;
   valorEstimadoCentavos: number;
+  pagoEm: string | null;
   detalhes: { transacao: string | null; linkTransacao: string | null; auditoria: { verificacao: string; aprovado: boolean; detalhe: string }[] };
 };
 
@@ -61,6 +64,8 @@ export function MinhasCotas() {
   const [fracao, setFracao] = useState<1 | 0.5>(1);
   const [resgate, setResgate] = useState<ResgateIniciado | null>(null);
   const [visao, setVisao] = useState<VisaoResgate | null>(null);
+  /** Resgate mostrado na tela de acompanhamento: o que acabou de ser assinado ou um antigo da lista. */
+  const [acompanhado, setAcompanhado] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
@@ -119,6 +124,7 @@ export function MinhasCotas() {
         const assinatura = await assinar(resgate.desafio.desafio);
         await postar(`/api/resgates/${resgate.id}/autorizar`, { desafioId: resgate.desafio.id, assinatura });
       }
+      setAcompanhado(resgate.id);
       setEtapa('acompanhando');
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'A autorização não foi concluída. Nada saiu do seu nome. Toque de novo quando quiser.');
@@ -128,19 +134,48 @@ export function MinhasCotas() {
   }
 
   useEffect(() => {
-    if (etapa !== 'acompanhando' || !resgate) return;
-    const t = setInterval(async () => {
-      const r = await fetch(`/api/resgates/${resgate.id}`, { cache: 'no-store' });
-      if (r.ok) setVisao(await r.json());
-    }, 900);
-    return () => clearInterval(t);
-  }, [etapa, resgate]);
+    if (etapa !== 'acompanhando' || !acompanhado) return;
+    let vivo = true;
+    const consultar = async () => {
+      try {
+        const r = await fetch(`/api/resgates/${acompanhado}`, { cache: 'no-store' });
+        if (r.ok && vivo) setVisao(await r.json());
+      } catch {
+        /* sem conexão: tenta no próximo ciclo */
+      }
+    };
+    consultar();
+    const t = setInterval(consultar, 900);
+    return () => {
+      vivo = false;
+      clearInterval(t);
+    };
+  }, [etapa, acompanhado]);
+
+  function abrirResgate(id: string) {
+    setVisao(null);
+    setAcompanhado(id);
+    setEtapa('acompanhando');
+  }
+
+  function voltarParaPosicao() {
+    setEtapa('posicao');
+    setResgate(null);
+    setVisao(null);
+    setAcompanhado(null);
+    carregar();
+  }
 
   if (semSessao) {
     return (
-      <Moldura>
-        <FalaDaLina pose="pensando">Para ver suas cotas, entre primeiro.</FalaDaLina>
-        <Link href="/app" className="botao-principal mt-6">
+      <Moldura avatar="pensando">
+        <Titulo>
+          Para ver suas cotas,
+          <br />
+          <span className="tom">entre primeiro.</span>
+        </Titulo>
+        <FalaDaLina pose="pensando">Seu acesso fica no seu celular. É só confirmar com o rosto.</FalaDaLina>
+        <Link href="/app" className="botao-principal mt-8">
           Entrar
         </Link>
       </Moldura>
@@ -150,35 +185,41 @@ export function MinhasCotas() {
     return (
       <Moldura>
         <div className="flex flex-1 items-center justify-center">
-          <Lina pose="prancheta" tamanho={110} className="pulso" />
+          <Lina pose="prancheta" tamanho={150} className="pulso" />
         </div>
       </Moldura>
     );
   }
 
+  const cotasTotais = pos.cotasMicro / MICRO;
+
   if (etapa === 'lina') {
     return (
       <Moldura voltar={() => setEtapa('posicao')}>
         <div className="surgir flex flex-1 flex-col" data-testid="lina-explica">
-          <div className="flex justify-center">
-            <Lina pose="explicando" tamanho={130} />
+          <div className="mb-2 flex justify-center">
+            <Lina pose="alerta" tamanho={170} />
           </div>
-          <Titulo>Antes de continuar, deixa eu te explicar uma coisa.</Titulo>
-          <ol className="space-y-4 text-[17px] leading-snug">
-            <li className="flex gap-3">
-              <span className="font-display text-[22px] font-extrabold text-pessego-500">1</span>
+          <Titulo rotulo="Antes de resgatar">
+            Deixa eu te
+            <br />
+            <span className="tom">explicar uma coisa.</span>
+          </Titulo>
+          <ol className="border-t-[1.5px] border-tinta text-[17px] leading-snug">
+            <li className="flex gap-3 border-b border-cacau-300 py-3">
+              <span className="w-4 shrink-0 font-display font-semibold">1</span>
               <span>
                 <b>Esta decisão é só sua.</b> Ninguém — nem a Glina — consegue resgatar suas cotas por você.
               </span>
             </li>
-            <li className="flex gap-3">
-              <span className="font-display text-[22px] font-extrabold text-pessego-500">2</span>
+            <li className="flex gap-3 border-b border-cacau-300 py-3">
+              <span className="w-4 shrink-0 font-display font-semibold">2</span>
               <span>
                 Ao confirmar, as cotas <b>deixam de ser suas</b> e fica um registro público do seu pedido, que qualquer pessoa pode conferir.
               </span>
             </li>
-            <li className="flex gap-3">
-              <span className="font-display text-[22px] font-extrabold text-pessego-500">3</span>
+            <li className="flex gap-3 border-b border-cacau-300 py-3">
+              <span className="w-4 shrink-0 font-display font-semibold">3</span>
               <span>
                 O banco que guarda o dinheiro <b>confere esse registro</b> antes de mandar o Pix de volta para você.
               </span>
@@ -200,22 +241,34 @@ export function MinhasCotas() {
   if (etapa === 'quantidade') {
     const cotasMicro = fracao === 1 ? pos.cotasMicro : Math.floor(pos.cotasMicro / 2);
     return (
-      <Moldura voltar={() => setEtapa('lina')}>
+      <Moldura voltar={() => setEtapa('lina')} avatar="alerta">
         <div className="surgir flex flex-1 flex-col">
-          <Titulo sub={`Você tem ${pos.cotas} cotas.`}>Quanto você quer resgatar?</Titulo>
+          <Titulo sub={`Você tem ${pos.cotas} cotas.`}>
+            Quanto você
+            <br />
+            <span className="tom">quer resgatar?</span>
+          </Titulo>
           <div className="grid grid-cols-2 gap-3">
             {([1, 0.5] as const).map((f) => (
               <button
                 key={f}
                 onClick={() => setFracao(f)}
-                className={`rounded-2xl px-4 py-5 text-left ring-1 ${fracao === f ? 'bg-tinta text-creme-50 ring-tinta' : 'bg-creme-50 ring-creme-300'}`}
+                aria-pressed={fracao === f}
+                className={`border-[1.5px] px-4 py-4 text-left ${fracao === f ? 'border-tinta bg-tinta text-creme-100' : 'border-cacau-300 text-tinta'}`}
               >
-                <div className="text-[15px] opacity-80">{f === 1 ? 'Tudo' : 'Metade'}</div>
-                <div className="font-display text-[24px] font-bold">
-                  {((f === 1 ? pos.cotasMicro : Math.floor(pos.cotasMicro / 2)) / MICRO).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}
+                <div className="l-rotulo opacity-80">{f === 1 ? 'Tudo' : 'Metade'}</div>
+                <div className="mt-1 font-numero text-[28px] font-medium tabular-nums">
+                  {((f === 1 ? pos.cotasMicro : Math.floor(pos.cotasMicro / 2)) / MICRO).toLocaleString('pt-BR', {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
                 </div>
               </button>
             ))}
+          </div>
+          <div className="mt-6">
+            <BarrasCotas cotas={cotasTotais} altura={40} espessura={2} cor="#CFC7B8" corDestaque="#241F1B" destacar={cotasMicro / MICRO} legendaCor="#5C5650" />
+            <p className="mt-2 text-[14px] text-tinta-suave">Cada linha, uma cota. As escuras são as que você vai resgatar.</p>
           </div>
           {erro && (
             <div className="mt-4">
@@ -232,54 +285,120 @@ export function MinhasCotas() {
     );
   }
 
+  // A decisão consciente: aqui a tecnologia aparece de propósito, em português e em destaque.
   if (etapa === 'autorizar' && resgate) {
+    const resgatar = resgate.cotas;
+    const resgatarNumero = Number(resgatar.replace(/\./g, '').replace(',', '.'));
     return (
-      <Moldura voltar={() => setEtapa('quantidade')}>
-        <div className="surgir flex flex-1 flex-col">
-          <Titulo sub={`Valor estimado: ${resgate.valorEstimado}`}>Confirme o resgate</Titulo>
-          <section className="rounded-2xl border-2 border-pessego-400 bg-creme-50 p-4">
-            <h2 className="mb-2 text-[14px] font-bold uppercase tracking-wide text-pessego-700">O que você está autorizando</h2>
-            <p className="text-[17px] leading-snug" data-testid="texto-resgate">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col">
+        <div className="px-[22px] pb-5" style={{ paddingTop: 'max(18px, env(safe-area-inset-top))' }}>
+          <div className="flex items-center justify-between">
+            <AvatarLina pose="alerta" />
+            <button onClick={() => setEtapa('quantidade')} className="py-2 font-display text-[16px] font-medium" aria-label="Voltar">
+              ← Voltar
+            </button>
+          </div>
+          <div className="l-rotulo mt-4">Suas cotas</div>
+          <Numero texto={pos.cotas} tamanho={56} />
+          <div className="mt-3">
+            <BarrasCotas cotas={cotasTotais} altura={28} espessura={2} cor="#8F8578" corDestaque="#241F1B" destacar={resgatarNumero} legendaCor="#5C5650" />
+          </div>
+        </div>
+        <div className="l-coral surgir flex flex-1 flex-col gap-3 bg-erro px-[22px] pt-5 text-[#FFF3EC]" style={{ paddingBottom: 'max(22px, env(safe-area-inset-bottom))' }}>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center border-[1.5px] border-[#FFF3EC] font-display font-semibold" aria-hidden>
+                !
+              </span>
+              <h1 className="l-rotulo text-[14px]">Esta decisão é sua</h1>
+            </div>
+            <button className="text-[16px] underline underline-offset-4" onClick={() => setEtapa('posicao')}>
+              Agora não
+            </button>
+          </div>
+          <div>
+            <div className="text-[18px]">Resgatar</div>
+            <div className="flex items-baseline">
+              <Numero texto={resgatar} tamanho={68} />
+              <span className="ml-2 font-display text-[24px]">cotas</span>
+            </div>
+            <div className="text-[18px]">
+              Você recebe cerca de <b>{resgate.valorEstimado}</b>
+            </div>
+            <div className="mt-1 text-[14px] opacity-85">O câmbio do dia pode mudar o valor final.</div>
+          </div>
+          <ol className="text-[16px] leading-snug">
+            {['As cotas saem da sua conta.', 'O dinheiro vai para o seu banco (simulação).', 'Depois de assinado, não dá para desfazer.'].map((t, i) => (
+              <li key={t} className={`flex gap-3 border-t border-[#D88D72] py-2.5 ${i === 2 ? 'border-b' : ''}`}>
+                <span className="w-4 shrink-0 font-display font-semibold">{i + 1}</span>
+                <span>{t}</span>
+              </li>
+            ))}
+          </ol>
+          <section className="border-[1.5px] border-[#FFF3EC]/70 p-3.5">
+            <h2 className="l-rotulo mb-1.5 text-[12px] opacity-85">O texto que você assina</h2>
+            <p className="text-[16px] leading-snug" data-testid="texto-resgate">
               {resgate.texto}
             </p>
           </section>
           {erro && (
-            <div className="mt-4">
-              <Aviso tom="erro">{erro}</Aviso>
+            <div role="alert" className="bg-[#FFF3EC] px-4 py-3 text-[16px] leading-snug text-erro">
+              {erro}
             </div>
           )}
-          <div className="mt-auto pt-6">
-            <button className="botao-principal" onClick={autorizar} disabled={ocupado} data-testid="autorizar-resgate">
-              {ocupado ? <Carregando texto="Aguardando sua confirmação…" /> : 'Autorizar com rosto ou digital'}
-            </button>
-            <p className="mt-2 text-center text-[13px] text-cacau-500">A taxa da rede é por nossa conta.</p>
-          </div>
+          <div className="flex-1" />
+          <button className="botao-principal coral" onClick={autorizar} disabled={ocupado} data-testid="autorizar-resgate">
+            {ocupado ? <Carregando texto="Aguardando sua confirmação…" /> : 'Assinar com Face ID'}
+          </button>
+          <p className="text-center text-[14px] opacity-85">Você não paga nada para assinar.</p>
         </div>
-      </Moldura>
+      </div>
     );
   }
 
-  if (etapa === 'acompanhando' && resgate) {
+  if (etapa === 'acompanhando' && acompanhado) {
     const feitas = new Map((visao?.detalhes.auditoria ?? []).map((a) => [a.verificacao, a.aprovado]));
     const pago = visao?.estado === 'PAGO';
     const recusado = visao?.estado === 'RECUSADO';
     return (
-      <Moldura>
+      <Moldura avatar={pago ? 'comemorando' : 'prancheta'}>
         <div className="surgir flex flex-1 flex-col" data-testid="resgate-acompanhando">
-          {pago ? (
-            <div className="flex items-center gap-3">
-              <Lina pose="comemorando" tamanho={84} />
-              <div>
-                <div className="text-[15px] font-semibold text-sucesso">Resgate concluído</div>
-                <h1 className="font-display text-[24px] font-extrabold leading-tight">
-                  Pix de {formatarReais(visao!.valorEstimadoCentavos)} a caminho
-                </h1>
-              </div>
+          {pago && visao ? (
+            <div className="mb-6">
+              <div className="l-rotulo text-sucesso">Resgate concluído</div>
+              <h1 className="l-titulo mt-2">
+                Pix de {formatarReais(visao.valorEstimadoCentavos)}
+                <br />
+                <span className="tom">a caminho.</span>
+              </h1>
             </div>
           ) : (
-            <Titulo sub="O banco que guarda o dinheiro confere cada ponto antes de pagar.">Conferindo seu pedido…</Titulo>
+            <Titulo sub="O banco que guarda o dinheiro confere cada ponto antes de pagar.">
+              Conferindo
+              <br />
+              <span className="tom">seu pedido…</span>
+            </Titulo>
           )}
-          <ol className="mt-4 rounded-2xl bg-creme-50 px-4 py-2 ring-1 ring-creme-300">
+          {visao && (
+            <div className="border-t-[1.5px] border-tinta">
+              <Linha rotulo="Pedido" valor={visao.codigo} />
+              <Linha rotulo="Cotas resgatadas" valor={(visao.cotasMicro / MICRO).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} />
+              <Linha rotulo="Valor" valor={formatarReais(visao.valorEstimadoCentavos)} />
+              {visao.pagoEm && <Linha rotulo="Pago em" valor={new Date(visao.pagoEm).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} />}
+              {visao.detalhes.linkTransacao && (
+                <Linha
+                  rotulo="Onde conferir"
+                  valor={
+                    <a className="l-link" href={visao.detalhes.linkTransacao} target="_blank" rel="noreferrer">
+                      Registro público ›
+                    </a>
+                  }
+                />
+              )}
+            </div>
+          )}
+          <h2 className="l-rotulo mb-1 mt-6 text-tinta-suave">A conferência do banco</h2>
+          <ol className="border-t-[1.5px] border-tinta">
             {Object.entries(VERIFICACOES).map(([chave, rotulo]) => (
               <Passo key={chave} estado={feitas.get(chave) ? 'feito' : feitas.has(chave) ? 'depois' : 'agora'}>
                 {rotulo}
@@ -288,7 +407,7 @@ export function MinhasCotas() {
           </ol>
           {recusado && (
             <div className="mt-4">
-              <Aviso tom="erro">A conferência encontrou um problema e o pagamento não foi liberado. Nossa equipe foi avisada.</Aviso>
+              <Aviso tom="erro">A conferência encontrou um problema e o pagamento não foi liberado. Nada saiu do seu nome.</Aviso>
             </div>
           )}
           {visao && (
@@ -299,26 +418,12 @@ export function MinhasCotas() {
                     {a.detalhe}
                   </LinhaTecnica>
                 ))}
-                {visao.detalhes.linkTransacao && (
-                  <LinhaTecnica rotulo="Registro do pedido">
-                    <a className="underline" href={visao.detalhes.linkTransacao} target="_blank" rel="noreferrer">
-                      {visao.detalhes.transacao}
-                    </a>
-                  </LinhaTecnica>
-                )}
+                {visao.detalhes.transacao && <LinhaTecnica rotulo="Registro do pedido">{visao.detalhes.transacao}</LinhaTecnica>}
               </CamadaTecnica>
             </div>
           )}
           <div className="mt-auto pt-6">
-            <button
-              className="botao-principal"
-              onClick={() => {
-                setEtapa('posicao');
-                setResgate(null);
-                setVisao(null);
-                carregar();
-              }}
-            >
+            <button className="botao-principal" onClick={voltarParaPosicao}>
               Voltar para minhas cotas
             </button>
           </div>
@@ -328,16 +433,25 @@ export function MinhasCotas() {
   }
 
   // posição
+  const situacaoResgate = (estado: string) => (estado === 'PAGO' ? 'pago' : estado === 'RECUSADO' ? 'recusado' : 'em andamento');
   return (
-    <Moldura>
+    <Moldura avatar="rosto">
       <div className="surgir flex flex-1 flex-col" data-testid="minhas-cotas">
-        <Titulo>Minhas cotas</Titulo>
-        <div className="rounded-3xl bg-tinta px-5 py-5 text-creme-50">
-          <div className="text-[14px] text-pessego-300">Fundo Global Glina (demonstração)</div>
-          <div className="mt-1 font-display text-[40px] font-extrabold tabular-nums">{pos.cotas}</div>
-          <div className="text-[16px] text-creme-200">cotas · cerca de {pos.valorEstimado}</div>
-          <div className="mt-3 text-[13px] text-creme-300">Registradas em seu nome. Só você pode resgatar.</div>
-        </div>
+        <span className="l-rotulo">Suas cotas</span>
+        <Numero texto={pos.cotas} tamanho={64} />
+        <span className="mt-1 text-[16px] text-tinta-suave">Valem cerca de {pos.valorEstimado} hoje · Fundo Global Glina (demonstração)</span>
+        {pos.cotasMicro > 0 && (
+          <>
+            <div className="l-regua mt-5">
+              <span className="l-rotulo">Resgate</span>
+              <span className="text-[16px] font-bold tabular-nums">{faltaMs > 0 ? `libera em ${formatarTempo(faltaMs)}` : 'liberado'}</span>
+            </div>
+            <div className="mt-3">
+              <BarrasCotas cotas={cotasTotais} altura={34} espessura={2} cor="#241F1B" legendaCor="#5C5650" />
+              <p className="mt-1.5 text-[14px] text-tinta-suave">Cada linha, uma cota. Registradas em seu nome.</p>
+            </div>
+          </>
+        )}
 
         {pos.cotasMicro > 0 && faltaMs > 0 && (
           <div className="mt-4" data-testid="carencia">
@@ -348,47 +462,44 @@ export function MinhasCotas() {
           </div>
         )}
 
-        <div className="mt-4 rounded-2xl bg-creme-50 p-4 ring-1 ring-creme-300">
-          <h2 className="mb-1 text-[16px] font-bold">Quem pode mexer nas minhas cotas?</h2>
-          <p className="text-[15px] leading-snug text-tinta-suave">
+        <section className="mt-6 border-t-[1.5px] border-tinta pt-3">
+          <h2 className="l-rotulo mb-1.5">Quem pode mexer nas minhas cotas?</h2>
+          <p className="text-[16px] leading-snug text-tinta-suave">
             Só você, com o seu rosto ou digital. A Glina não consegue mover suas cotas. Ela só pode pausar o fundo se um órgão regulador mandar — e
             isso fica registrado publicamente.
           </p>
-          <Link href="/app/acesso" className="mt-2 inline-block text-[15px] font-semibold text-pessego-700 underline">
+          <Link href="/app/acesso" className="l-link mt-2 inline-block text-[16px]">
             E se eu perder o celular?
           </Link>
-        </div>
+        </section>
 
         {pos.compras.length > 0 && (
-          <div className="mt-4">
-            <h2 className="mb-1 text-[15px] font-bold text-tinta-suave">Compras</h2>
-            <div className="rounded-2xl bg-creme-50 px-4 py-1 ring-1 ring-creme-300">
+          <section className="mt-6">
+            <h2 className="l-rotulo mb-1 text-tinta-suave">Compras</h2>
+            <div className="border-t-[1.5px] border-tinta">
               {pos.compras.map((c) => (
                 <Link key={c.id} href={`/recibo/${c.id}`} className="block">
-                  <Linha rotulo={`${c.codigo} · ${new Date(c.em).toLocaleDateString('pt-BR')}`} valor={`${c.cotas} cotas`} />
+                  <Linha rotulo={`${c.codigo} · ${new Date(c.em).toLocaleDateString('pt-BR')}`} valor={`${c.cotas} cotas ›`} />
                 </Link>
               ))}
             </div>
-          </div>
+          </section>
         )}
         {pos.resgates.length > 0 && (
-          <div className="mt-4">
-            <h2 className="mb-1 text-[15px] font-bold text-tinta-suave">Resgates</h2>
-            <div className="rounded-2xl bg-creme-50 px-4 py-1 ring-1 ring-creme-300">
+          <section className="mt-6">
+            <h2 className="l-rotulo mb-1 text-tinta-suave">Resgates</h2>
+            <div className="border-t-[1.5px] border-tinta">
               {pos.resgates.map((r) => (
-                <Linha key={r.id} rotulo={`${r.codigo} · ${r.estado === 'PAGO' ? 'pago' : r.estado === 'RECUSADO' ? 'recusado' : 'em andamento'}`} valor={r.valor} />
+                <button key={r.id} className="block w-full text-left" onClick={() => abrirResgate(r.id)}>
+                  <Linha rotulo={`${r.codigo} · ${situacaoResgate(r.estado)}`} valor={`${r.valor} ›`} />
+                </button>
               ))}
             </div>
-          </div>
+          </section>
         )}
 
         <div className="mt-auto space-y-3 pt-6">
-          <button
-            className="botao-principal"
-            disabled={pos.cotasMicro <= 0 || faltaMs > 0}
-            onClick={() => setEtapa('lina')}
-            data-testid="resgatar"
-          >
+          <button className="botao-principal" disabled={pos.cotasMicro <= 0 || faltaMs > 0} onClick={() => setEtapa('lina')} data-testid="resgatar">
             Resgatar
           </button>
           <Link href={`/app${sessao ? `?s=${sessao}` : ''}`} className="botao-secundario">

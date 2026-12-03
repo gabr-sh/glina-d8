@@ -9,7 +9,7 @@ O mockup visual deste roteiro está em [`apresentacao.html`](apresentacao.html):
 | **Até 3 minutos** | Regulamento | Meta de 2:50, com 10 s de folga. Passou de 3:00, corta. |
 | **Link público** (pode ser não listado, nunca privado) | Checklist eliminatório | YouTube **não listado**. Teste o link numa aba anônima antes de enviar. |
 | **Jornada cronometrada em vídeo** | Enunciado | Cena 4 em **tempo real, sem cortes**, com o cronômetro do app e o do palco visíveis. |
-| **Início e fim da medição definidos**, para o vídeo ser verificável | Guia | Falar e escrever na tela: "começa no toque em *Experimentar agora* e termina quando a rede confirma" (ver `docs/MEDICAO-60S.md`). |
+| **Início e fim da medição definidos**, para o vídeo ser verificável | Guia | Falar e escrever na tela: "começa no toque em *Criar meu acesso* e termina quando a rede confirma" (a abertura e os slides ficam fora) (ver `docs/MEDICAO-60S.md`). |
 | Mostrar **onde a tecnologia fica invisível e onde há decisão consciente** (assinar um resgate) | Enunciado | Cena 4 (invisível) contra cena 7 (resgate consciente). É a "fricção assimétrica". |
 | Recibo com o que foi pago, quantas cotas e **onde conferir** | Enunciado | Cenas 5 e 6: recibo e registro público na Base Sepolia. |
 | Testes de falha (não confirmado, rede indisponível, webhook repetido) | Enunciado | Cena 6 (painel "Tente quebrar"); o resto fica no repositório. |
@@ -26,7 +26,7 @@ O mockup visual deste roteiro está em [`apresentacao.html`](apresentacao.html):
 ## 2. Formato técnico
 
 - **Resolução:** 1920×1080 (16:9), 30 fps, em MP4.
-- **Montagem da cena da jornada:** à esquerda, o iPhone em pé, gravado pela gravação de tela nativa do iOS; à direita, o palco no computador, gravado com OBS ou com Win+Alt+R. Os dois clipes são sincronizados por um "clap", que é tocar "Experimentar agora" no momento em que o palco já está gravando.
+- **Montagem da cena da jornada:** à esquerda, o iPhone em pé, gravado pela gravação de tela nativa do iOS; à direita, o palco no computador, gravado com OBS ou com Win+Alt+R. Os dois clipes são sincronizados por um "clap", que é tocar "Criar meu acesso com Face ID" no momento em que o palco já está gravando.
 - **Edição:** CapCut (grátis) ou DaVinci Resolve. As cartelas de texto saem do próprio `apresentacao.html` em tela cheia (F11), com print ou gravação.
 - **Áudio:** fone com microfone, num cômodo silencioso. Gravem a narração **depois**, por cima da edição. É mais fácil acertar o tempo assim.
 - **Ritmo da fala:** o roteiro abaixo tem cerca de 380 palavras, o que dá uns 2:40 em ritmo calmo.
@@ -52,7 +52,7 @@ O mockup visual deste roteiro está em [`apresentacao.html`](apresentacao.html):
 - 🎥 Tela dividida: iPhone à esquerda e palco à direita, com o cronômetro grande na tela.
 - 📝 "Tempo real · sem cortes · começa no toque e termina na confirmação da rede"
 - 🗣 Fala curta, acompanhando a ação:
-  - "Toco em Experimentar. O rosto cria meu acesso. Não tem senha nem palavra secreta."
+  - "Três telas de boas-vindas explicam o essencial. O cronômetro começa agora: toco em Criar meu acesso e o rosto cria meu acesso. Não tem senha nem palavra secreta."
   - "Escolho mil reais e vejo exatamente quanto vou receber, com o câmbio e as taxas."
   - "Antes de assinar, leio em português o que estou autorizando e confirmo com o rosto."
   - "Pago o Pix…" (à direita, o webhook chega e os estados mudam) "…e pronto."
@@ -91,7 +91,7 @@ Salve em `docs/video/prints/`, em PNG. Para os prints do iPhone, use botão late
 
 | Arquivo | O que capturar |
 |---|---|
-| `04a-inicio.png` | iPhone: tela inicial com a Lina e "Experimentar agora" |
+| `04a-inicio.png` | iPhone: abertura (logo da Glina e "Experimentar agora") e o slide 1 com a Lina |
 | `04b-valor.png` | iPhone: valor de R$ 1.000 com a prévia de custos |
 | `04c-confirmar.png` | iPhone: texto em português antes do Face ID |
 | `04d-pix.png` | iPhone: cobrança Pix (QR de demonstração) |

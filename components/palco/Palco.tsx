@@ -7,6 +7,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Qr } from '@/components/Qr';
 import { Lina } from '@/components/Lina';
+import { LogoGlina } from '@/components/linha';
+import { HachurasDePontos } from '@/components/Particulas';
 import type { ConfigCaos } from '@/lib/caos';
 import { formatarCotas, formatarReais } from '@/lib/dinheiro';
 
@@ -65,14 +67,14 @@ const NOME_ESTADO: Record<string, string> = {
 };
 
 const RESULTADO: Record<string, { rotulo: string; cor: string }> = {
-  processado: { rotulo: 'processado', cor: 'bg-emerald-400/15 text-emerald-300' },
-  repetido: { rotulo: 'repetido · bloqueado', cor: 'bg-amber-400/15 text-amber-300' },
-  assinatura_invalida: { rotulo: 'forjado · recusado (401)', cor: 'bg-rose-400/15 text-rose-300' },
-  valor_divergente: { rotulo: 'valor divergente · devolvido', cor: 'bg-rose-400/15 text-rose-300' },
-  vencido: { rotulo: 'após vencimento · devolvido', cor: 'bg-rose-400/15 text-rose-300' },
-  pagamento_extra: { rotulo: 'Pix extra · devolvido', cor: 'bg-amber-400/15 text-amber-300' },
-  cobranca_desconhecida: { rotulo: 'cobrança desconhecida', cor: 'bg-rose-400/15 text-rose-300' },
-  formato_invalido: { rotulo: 'formato inválido', cor: 'bg-rose-400/15 text-rose-300' },
+  processado: { rotulo: 'processado', cor: 'bg-[#7FA37A]/15 text-[#A9C6A1]' },
+  repetido: { rotulo: 'repetido · bloqueado', cor: 'bg-[#C9A06A]/15 text-[#D9B07A]' },
+  assinatura_invalida: { rotulo: 'forjado · recusado (401)', cor: 'bg-[#C9704F]/15 text-[#E39A80]' },
+  valor_divergente: { rotulo: 'valor divergente · devolvido', cor: 'bg-[#C9704F]/15 text-[#E39A80]' },
+  vencido: { rotulo: 'após vencimento · devolvido', cor: 'bg-[#C9704F]/15 text-[#E39A80]' },
+  pagamento_extra: { rotulo: 'Pix extra · devolvido', cor: 'bg-[#C9A06A]/15 text-[#D9B07A]' },
+  cobranca_desconhecida: { rotulo: 'cobrança desconhecida', cor: 'bg-[#C9704F]/15 text-[#E39A80]' },
+  formato_invalido: { rotulo: 'formato inválido', cor: 'bg-[#C9704F]/15 text-[#E39A80]' },
 };
 
 const CAOS_BANCO: { chave: keyof ConfigCaos['banco']; titulo: string; defesa: string }[] = [
@@ -88,6 +90,10 @@ const CAOS_REDE: { chave: keyof ConfigCaos['rede']; titulo: string; defesa: stri
   { chave: 'quedaAposEnvio', titulo: 'Queda após o envio', defesa: 'Resposta se perde → reconcilia, não reemite' },
   { chave: 'rejeitar', titulo: 'Transação rejeitada', defesa: 'Falha explícita + devolução simulada' },
 ];
+
+// A mesma abóbada de hachuras da abertura do app, em escala menor.
+const ABOBADA = Array.from({ length: 56 }, (_, i) => Math.round(14 + 76 * (1 - Math.sin((Math.PI * i) / 55))));
+const CORES_ABOBADA = ABOBADA.map((_, i) => (i % 6 === 0 ? '#C9A48A' : '#8A6E4C'));
 
 function novoCodigo() {
   const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -168,8 +174,9 @@ export function Palco() {
       <div className="mx-auto max-w-[1240px] px-5 py-6 lg:px-8">
         <nav className="flex flex-wrap items-center justify-between gap-3 text-[14px]">
           <div className="flex items-center gap-3">
-            <span className="font-display text-[18px] font-extrabold text-creme-50">
-              Hacklab <span className="font-medium italic text-pessego-400">glina</span>
+            <span className="flex items-center gap-2.5">
+              <LogoGlina altura={24} cor="#C9A48A" />
+              <span className="font-display text-[15px] font-medium tracking-[0.08em] text-creme-200 uppercase">Hacklab</span>
             </span>
             <span className="text-cacau-300">Desafio 08 · Do Pix à cota em 60 segundos</span>
           </div>
@@ -189,8 +196,11 @@ export function Palco() {
         {/* HERO */}
         <section className="mt-10 grid items-center gap-10 lg:grid-cols-[1.25fr_1fr]">
           <div>
-            <p className="text-[13px] uppercase tracking-[0.2em] text-pessego-400">Fricção assimétrica</p>
-            <h1 className="mt-3 font-display text-[44px] font-extrabold leading-[1.02] tracking-tight text-creme-50 sm:text-[60px]">
+            <div className="mb-8 max-w-[560px]">
+              <HachurasDePontos alturas={ABOBADA} cores={CORES_ABOBADA} alinhar="start" altura={90} />
+            </div>
+            <p className="l-editorial text-pessego-400">Fricção assimétrica</p>
+            <h1 className="mt-3 font-display text-[42px] font-medium leading-[1.04] tracking-[-0.035em] text-creme-50 sm:text-[58px]">
               A engrenagem é nossa.
               <br />
               <span className="text-pessego-400">O volante é seu.</span>
@@ -200,17 +210,17 @@ export function Palco() {
               termos técnicos. Na hora de resgatar, a decisão aparece de propósito — e só você pode tomá-la.
             </p>
             <div className="mt-6 flex flex-wrap gap-3 text-[14px]">
-              <span className="rounded-full bg-white/5 px-3 py-1.5 text-creme-200 ring-1 ring-white/10">Passkey + conta inteligente</span>
-              <span className="rounded-full bg-white/5 px-3 py-1.5 text-creme-200 ring-1 ring-white/10">Webhook idempotente</span>
-              <span className="rounded-full bg-white/5 px-3 py-1.5 text-creme-200 ring-1 ring-white/10">Custódia verificada</span>
-              <span className="rounded-full bg-white/5 px-3 py-1.5 text-creme-200 ring-1 ring-white/10">{placar?.rede ?? '…'}</span>
+              <span className="border border-white/15 px-3 py-1.5 text-creme-200">Passkey + conta inteligente</span>
+              <span className="border border-white/15 px-3 py-1.5 text-creme-200">Webhook idempotente</span>
+              <span className="border border-white/15 px-3 py-1.5 text-creme-200">Custódia verificada</span>
+              <span className="border border-white/15 px-3 py-1.5 text-creme-200">{placar?.rede ?? '…'}</span>
             </div>
           </div>
 
           <div className="cartao-palco flex flex-col items-center p-6 text-center">
             <p className="text-[15px] font-semibold text-creme-50">Faça a jornada no seu celular</p>
             <p className="mt-1 text-[13px] text-cacau-300">Aponte a câmera. Esta tela acompanha ao vivo.</p>
-            <div className="mt-4 rounded-2xl bg-creme-50 p-3">
+            <div className="mt-4 bg-creme-100 p-3">
               {linkCelular ? <Qr texto={linkCelular} tamanho={210} rotulo="QR Code para abrir a jornada no celular" /> : <div className="h-[210px] w-[210px]" />}
             </div>
             <div className="mt-3 font-mono text-[13px] text-cacau-300">sessão {sessao ?? '……'}</div>
@@ -219,7 +229,7 @@ export function Palco() {
                 href={linkCelular || '/app'}
                 target="_blank"
                 rel="noreferrer"
-                className="flex-1 rounded-xl bg-pessego-400 px-4 py-3 text-[15px] font-bold text-cacau-950"
+                className="flex-1 bg-pessego-500 px-4 py-3 font-display text-[15px] font-semibold text-creme-50"
                 data-testid="abrir-neste-computador"
               >
                 Fazer neste computador ↗
@@ -235,7 +245,7 @@ export function Palco() {
                   setPainel(null);
                   setSessao(s);
                 }}
-                className="rounded-xl px-4 py-3 text-[14px] text-cacau-300 ring-1 ring-white/15 hover:text-creme-50"
+                className="px-4 py-3 text-[14px] text-cacau-300 ring-1 ring-white/15 hover:text-creme-50"
               >
                 Nova sessão
               </button>
@@ -247,11 +257,11 @@ export function Palco() {
         <section className="mt-12" aria-live="polite">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-[13px] uppercase tracking-[0.2em] text-pessego-400">Ao vivo · sessão {sessao}</p>
-              <h2 className="mt-1 font-display text-[28px] font-extrabold text-creme-50">O que acontece por trás</h2>
+              <p className="l-editorial text-pessego-400">Ao vivo · sessão {sessao}</p>
+              <h2 className="mt-1 font-display text-[28px] font-medium tracking-[-0.02em] text-creme-50">O que acontece por trás</h2>
             </div>
             {segundos != null && (
-              <div className={`rounded-2xl px-4 py-2 font-mono text-[28px] font-bold tabular-nums ${segundos <= 60 ? 'bg-emerald-400/10 text-emerald-300' : 'bg-amber-400/10 text-amber-300'}`}>
+              <div className={`border px-4 py-2 font-numero text-[28px] font-medium tabular-nums ${segundos <= 60 ? 'border-[#A9C6A1]/40 text-[#A9C6A1]' : 'border-[#D9B07A]/40 text-[#D9B07A]'}`}>
                 {segundos.toFixed(1).replace('.', ',')} s{atual?.concluidoEm ? ' ✓' : ''}
               </div>
             )}
@@ -280,7 +290,7 @@ export function Palco() {
                       return (
                         <li
                           key={e}
-                          className={`flex items-center gap-3 rounded-xl px-3 py-2 text-[14px] ${agoraAqui ? 'bg-pessego-400/15 text-pessego-300 ring-1 ring-pessego-400/40' : feito ? 'text-emerald-300' : desvio ? 'text-cacau-500' : 'text-cacau-300'}`}
+                          className={`flex items-center gap-3 px-3 py-2 text-[14px] ${agoraAqui ? 'bg-pessego-400/15 text-pessego-300 ring-1 ring-pessego-400/40' : feito ? 'text-[#A9C6A1]' : desvio ? 'text-cacau-500' : 'text-cacau-300'}`}
                         >
                           <span className="font-mono">{feito ? '✓' : agoraAqui ? '●' : '○'}</span>
                           {NOME_ESTADO[e]}
@@ -288,7 +298,7 @@ export function Palco() {
                       );
                     })}
                     {!FLUXO.includes(atual.estado) && (
-                      <li className="flex items-center gap-3 rounded-xl bg-rose-400/10 px-3 py-2 text-[14px] text-rose-300 ring-1 ring-rose-400/30">
+                      <li className="flex items-center gap-3 bg-[#C9704F]/10 px-3 py-2 text-[14px] text-[#E39A80] ring-1 ring-[#C9704F]/30">
                         <span className="font-mono">!</span>
                         {NOME_ESTADO[atual.estado]}
                         {atual.estado === 'EMISSAO_PENDENTE' && <span className="text-[12px] text-cacau-300">· tentativa {atual.tentativas}</span>}
@@ -300,7 +310,7 @@ export function Palco() {
                       {atual.emissaoTx}
                     </a>
                   )}
-                  {atual.erro && <p className="mt-3 break-words font-mono text-[11.5px] text-rose-300/80">{atual.erro}</p>}
+                  {atual.erro && <p className="mt-3 break-words font-mono text-[11.5px] text-[#E39A80]/80">{atual.erro}</p>}
                 </>
               )}
             </div>
@@ -314,9 +324,9 @@ export function Palco() {
                 {painel?.entregas.map((e) => {
                   const r = RESULTADO[e.resultado] ?? { rotulo: e.resultado, cor: 'bg-white/10 text-creme-200' };
                   return (
-                    <li key={e.id} className="rounded-xl bg-black/20 px-3 py-2">
+                    <li key={e.id} className="bg-black/20 px-3 py-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className={`rounded-md px-2 py-0.5 text-[12px] font-semibold ${r.cor}`}>{r.rotulo}</span>
+                        <span className={`px-2 py-0.5 text-[12px] font-semibold ${r.cor}`}>{r.rotulo}</span>
                         <span className="font-mono text-[11px] text-cacau-500">
                           HTTP {e.status_http} · {new Date(e.recebido_em).toLocaleTimeString('pt-BR')}
                         </span>
@@ -332,7 +342,7 @@ export function Palco() {
             <div className="cartao-palco p-5" data-testid="painel-caos">
               <div className="flex items-center justify-between">
                 <h3 className="text-[15px] font-bold text-creme-50">Tente quebrar</h3>
-                {caosAtivos.length > 0 && <span className="rounded-md bg-rose-400/15 px-2 py-0.5 text-[12px] text-rose-300">{caosAtivos.length} ativo(s)</span>}
+                {caosAtivos.length > 0 && <span className="bg-[#C9704F]/15 px-2 py-0.5 text-[12px] text-[#E39A80]">{caosAtivos.length} ativo(s)</span>}
               </div>
               <p className="mt-1 text-[13px] text-cacau-300">Ligue uma falha e faça uma compra. Vale para esta sessão.</p>
               <GrupoCaos titulo="Banco (Pix)">
@@ -353,7 +363,7 @@ export function Palco() {
                   </span>
                   <input
                     type="checkbox"
-                    className="h-5 w-5 accent-[#e8b48a]"
+                    className="h-5 w-5 accent-[#A0805A]"
                     checked={painel?.caos.cenario === 'exemplo-guia'}
                     onChange={(e) => mudarCaos((x) => (x.cenario = e.target.checked ? 'exemplo-guia' : 'catalogo-d2'))}
                   />
@@ -388,7 +398,7 @@ export function Palco() {
                 <h4 className="text-[13px] font-bold text-creme-50">Custódia · verificação do resgate</h4>
                 <ul className="mt-2 grid gap-1 font-mono text-[12px] sm:grid-cols-2">
                   {painel.auditoria.map((a, i) => (
-                    <li key={i} className={a.aprovado ? 'text-emerald-300' : 'text-rose-300'}>
+                    <li key={i} className={a.aprovado ? 'text-[#A9C6A1]' : 'text-[#E39A80]'}>
                       {a.aprovado ? '✓' : '✗'} {a.verificacao}
                     </li>
                   ))}
@@ -400,8 +410,8 @@ export function Palco() {
 
         {/* PLACAR */}
         <section className="mt-12">
-          <p className="text-[13px] uppercase tracking-[0.2em] text-pessego-400">Placar geral</p>
-          <h2 className="mt-1 font-display text-[28px] font-extrabold text-creme-50">Medido, não prometido</h2>
+          <p className="l-editorial text-pessego-400">Placar geral</p>
+          <h2 className="mt-1 font-display text-[28px] font-medium tracking-[-0.02em] text-creme-50">Medido, não prometido</h2>
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             <Numero rotulo="Jornadas concluídas" valor={placar?.jornadasConcluidas} />
             <Numero rotulo="Tempo mediano" valor={placar?.medianaSegundos != null ? `${placar.medianaSegundos.toFixed(1).replace('.', ',')} s` : '—'} />
@@ -416,14 +426,14 @@ export function Palco() {
             <Numero rotulo="Emissões duplicadas" valor={placar?.emissoesDuplicadas} destaque />
           </div>
           {placar?.bancoEfemero && (
-            <p className="mt-3 text-[12px] text-amber-300/80">Banco em memória neste ambiente: o placar zera quando o servidor reinicia.</p>
+            <p className="mt-3 text-[12px] text-[#D9B07A]/80">Banco em memória neste ambiente: o placar zera quando o servidor reinicia.</p>
           )}
         </section>
 
         {/* COMO FUNCIONA */}
         <section id="como-funciona" className="mt-14 grid gap-4 md:grid-cols-2">
           <div className="cartao-palco p-6">
-            <p className="text-[13px] uppercase tracking-[0.2em] text-emerald-300">Invisível quando ajuda · compra</p>
+            <p className="l-editorial text-[#A9C6A1]">Invisível quando ajuda · compra</p>
             <ul className="mt-4 space-y-3 text-[15px] leading-snug text-creme-200">
               <li>
                 <b className="text-creme-50">Entrar com o rosto.</b> A passkey é criada no aparelho e vira a dona de uma conta inteligente que já tem endereço
@@ -439,7 +449,7 @@ export function Palco() {
             </ul>
           </div>
           <div className="cartao-palco p-6">
-            <p className="text-[13px] uppercase tracking-[0.2em] text-pessego-400">Visível quando importa · resgate</p>
+            <p className="l-editorial text-pessego-400">Visível quando importa · resgate</p>
             <ul className="mt-4 space-y-3 text-[15px] leading-snug text-creme-200">
               <li>
                 <b className="text-creme-50">A Lina interrompe.</b> Explica que a decisão é só do investidor e o que acontece depois.
@@ -487,15 +497,15 @@ function Alavanca({ titulo, defesa, ligado, aoMudar }: { titulo: string; defesa:
         {titulo}
         <span className="block text-[12px] text-cacau-300">{defesa}</span>
       </span>
-      <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#e8b48a]" checked={ligado} onChange={(e) => aoMudar(e.target.checked)} />
+      <input type="checkbox" className="h-5 w-5 shrink-0 accent-[#A0805A]" checked={ligado} onChange={(e) => aoMudar(e.target.checked)} />
     </label>
   );
 }
 
 function Numero({ rotulo, valor, destaque }: { rotulo: string; valor: React.ReactNode; destaque?: boolean }) {
   return (
-    <div className={`cartao-palco p-4 ${destaque ? 'ring-1 ring-emerald-400/30' : ''}`}>
-      <div className={`font-display text-[30px] font-extrabold tabular-nums ${destaque ? 'text-emerald-300' : 'text-creme-50'}`}>{valor ?? '—'}</div>
+    <div className={`cartao-palco p-4 ${destaque ? 'ring-1 ring-[#7FA37A]/30' : ''}`}>
+      <div className={`l-numero text-[34px] ${destaque ? 'text-[#A9C6A1]' : 'text-creme-50'}`}>{valor ?? '—'}</div>
       <div className="text-[13px] text-cacau-300">{rotulo}</div>
     </div>
   );

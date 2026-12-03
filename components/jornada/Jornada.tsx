@@ -7,10 +7,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { Hex } from 'viem';
-import { Lina, FalaDaLina } from '@/components/Lina';
+import { Lina, AvatarLina, FalaDaLina } from '@/components/Lina';
 import { Qr } from '@/components/Qr';
 import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
-import { Moldura, Titulo, Aviso, Linha, Carregando, Passo, Cronometro } from './pecas';
+import { escalaCotas, linhasDasCotas, Hachuras, LogoGlina, Numero, ReguaSegundos, SimboloGlina, TresBarras } from '@/components/linha';
+import { HachurasDePontos } from '@/components/Particulas';
+import { Moldura, BaseEscura, Etapas, Titulo, Aviso, Linha, Carregando, Passo, Cronometro } from './pecas';
 import { BancoFicticio } from './BancoFicticio';
 import {
   assinar,
@@ -22,10 +24,21 @@ import {
   ErroApi,
 } from '@/lib/cliente/acesso';
 import { navegadorEmbutidoQueBloqueia } from '@/lib/cliente/navegador';
-import { formatarCotas, formatarReais, reaisParaCentavos } from '@/lib/dinheiro';
+import {
+  calcularPrevia,
+  formatarCambio,
+  formatarCotas,
+  formatarDolares,
+  formatarReais,
+  reaisParaCentavos,
+  MICRO,
+  VALOR_MAXIMO_CENTAVOS,
+  VALOR_MINIMO_CENTAVOS,
+  type Previa,
+} from '@/lib/dinheiro';
 import type { VisaoPedido } from '@/lib/servicos/pedidos';
 
-type Etapa = 'carregando' | 'inicio' | 'criando' | 'sem-biometria' | 'valor' | 'confirmar' | 'pix' | 'acompanhando' | 'recibo' | 'falha';
+type Etapa = 'carregando' | 'abertura' | 'slides' | 'inicio' | 'criando' | 'sem-biometria' | 'valor' | 'confirmar' | 'pix' | 'acompanhando' | 'recibo' | 'falha';
 
 type PedidoCriado = {
   id: string;
@@ -37,6 +50,7 @@ type PedidoCriado = {
 
 const CHAVE_INICIO = 'glina-inicio-jornada';
 const VALORES_RAPIDOS = [50_000, 100_000, 500_000];
+const ULTIMO_SLIDE = 2;
 
 export function Jornada() {
   const router = useRouter();
@@ -53,6 +67,9 @@ export function Jornada() {
   const [ocupado, setOcupado] = useState(false);
   const [bancoAberto, setBancoAberto] = useState(false);
   const [temBiometria, setTemBiometria] = useState<boolean | null>(null);
+  const [slide, setSlide] = useState(0);
+  const [carenciaSegundos, setCarenciaSegundos] = useState<number | null>(null);
+  const [copiado, setCopiado] = useState(false);
   const fimRef = useRef<number | null>(null);
 
   // Abertura: navegador embutido? já tem acesso?
@@ -69,15 +86,19 @@ export function Jornada() {
     } catch {
       /* ok */
     }
+    fetch('/api/config')
+      .then((r) => r.json())
+      .then((c: { carenciaSegundos?: number }) => setCarenciaSegundos(c.carenciaSegundos ?? null))
+      .catch(() => {});
     fetch('/api/sessao')
       .then((r) => r.json())
       .then((d: { usuario: unknown }) => {
         if (d.usuario) {
           setVoltouAgora(true);
           setEtapa('valor');
-        } else setEtapa('inicio');
+        } else setEtapa('abertura');
       })
-      .catch(() => setEtapa('inicio'));
+      .catch(() => setEtapa('abertura'));
   }, [router]);
 
   const comecarCronometro = useCallback(() => {
@@ -147,10 +168,10 @@ export function Jornada() {
     }
   }
 
-  async function continuarComValor() {
+  async function continuarComValor(novoInicio?: number) {
     setErro(null);
     setOcupado(true);
-    const t = inicio ?? comecarCronometro();
+    const t = novoInicio ?? inicio ?? comecarCronometro();
     try {
       const p = await postar<PedidoCriado>('/api/pedidos', {
         valorCentavos: reaisParaCentavos(valorTexto),
@@ -225,7 +246,17 @@ export function Jornada() {
     };
   }, [visao, etapa]);
 
+  /** Pix vencido: gera outro pedido com o mesmo valor, já com o cronômetro zerado. */
+  function gerarNovoPix() {
+    const t = comecarCronometro();
+    setCopiado(false);
+    setPedido(null);
+    setVisao(null);
+    continuarComValor(t);
+  }
+
   function recomecar() {
+    setCopiado(false);
     setPedido(null);
     setVisao(null);
     setErro(null);
@@ -239,37 +270,138 @@ export function Jornada() {
 
   if (etapa === 'carregando') {
     return (
-      <Moldura>
-        <div className="flex flex-1 items-center justify-center">
-          <Lina pose="ola" tamanho={120} className="pulso" />
+      <div className="flex min-h-dvh items-center justify-center">
+        <LogoGlina altura={44} className="pulso" />
+      </div>
+    );
+  }
+
+  // Abertura: marca da Glina e a abóbada de hachuras "escorrendo" do topo do bloco grafite.
+  if (etapa === 'abertura') {
+    const n = 48;
+    const alturas = Array.from({ length: n }, (_, i) => Math.round(26 + 124 * (1 - Math.sin((Math.PI * i) / (n - 1)))));
+    const cores = alturas.map((_, i) => (i % 6 === 0 ? '#C9A48A' : '#8A6E4C'));
+    return (
+      <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col">
+        <div className="flex flex-1 flex-col px-[26px]" style={{ paddingTop: 'max(28px, env(safe-area-inset-top))' }}>
+          <TresBarras />
+          <div className="min-h-10 flex-1" />
+          <span className="l-editorial">Do Pix à cota em 60 segundos</span>
+          <h1 className="mt-4">
+            <LogoGlina altura={112} />
+            <span className="sr-only">Glina</span>
+          </h1>
+          <span className="mb-8 mt-1 font-marca text-[42px] font-normal leading-[1.05] tracking-[-0.04em] text-[#6C6A66]">fundo global</span>
         </div>
-      </Moldura>
+        <div className="l-escuro flex flex-col gap-4 px-[26px]" style={{ paddingBottom: 'max(26px, env(safe-area-inset-bottom))' }}>
+          <HachurasDePontos alturas={alturas} cores={cores} alinhar="start" altura={150} />
+          <p className="text-[18px] leading-[1.45] text-creme-200">Seu investimento no exterior, do Pix ao recibo.</p>
+          <button
+            className="botao-principal claro"
+            onClick={() => {
+              setSlide(0);
+              setEtapa('slides');
+            }}
+            data-testid="abertura"
+          >
+            Experimentar agora
+          </button>
+          <button className="py-1 text-center text-[16px] text-creme-200 underline underline-offset-4" onClick={entrarDeNovo} disabled={ocupado}>
+            {ocupado ? 'Entrando…' : 'Já tenho acesso · Entrar'}
+          </button>
+          {erro && <p className="text-center text-[15px] text-pessego-300">{erro}</p>}
+          <span className="text-center text-[14px] text-[#ABA59A]">Simulação com dados fictícios</span>
+        </div>
+      </div>
+    );
+  }
+
+  // Três slides de boas-vindas. O cronômetro só começa depois, em "Criar meu acesso".
+  if (etapa === 'slides') {
+    const slides = [
+      {
+        titulo: 'Seu dinheiro',
+        tom: 'lá fora, fácil.',
+        texto: 'Invista num fundo no exterior pagando com Pix, em menos de 1 minuto.',
+      },
+      {
+        titulo: 'Você entra',
+        tom: 'com o seu rosto.',
+        texto: 'Sem senha para decorar. O seu celular é a chave.',
+      },
+      {
+        titulo: 'Só você move',
+        tom: 'suas cotas.',
+        texto: 'Comprar é rápido. Para resgatar, o app para, explica e você decide.',
+      },
+    ];
+    const s = slides[slide];
+    const ultimo = slide === ULTIMO_SLIDE;
+    return (
+      <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col" key={slide}>
+        <div className="flex flex-col px-6" style={{ paddingTop: 'max(24px, env(safe-area-inset-top))' }}>
+          <div className="flex items-center gap-3.5">
+            <span className="font-numero text-[14px] font-semibold tracking-[0.06em]">0{slide + 1} / 03</span>
+            <div className="grid flex-1 grid-cols-3 gap-1.5" aria-hidden>
+              {slides.map((_, i) => (
+                <div key={i} className={`h-[3px] ${i <= slide ? 'bg-tinta' : 'bg-cacau-300'}`} />
+              ))}
+            </div>
+            {ultimo ? (
+              <span className="w-11" />
+            ) : (
+              <button className="py-2.5 font-display text-[16px] font-medium" onClick={() => setEtapa('inicio')} data-testid="pular">
+                Pular
+              </button>
+            )}
+          </div>
+          <h1 className="l-titulo surgir mt-10 text-[38px]">
+            {s.titulo}
+            <br />
+            <span className="tom">{s.tom}</span>
+          </h1>
+          <p className="l-texto surgir mt-4">{s.texto}</p>
+        </div>
+        <div className="min-h-6 flex-1" />
+        <div className="l-escuro flex min-h-[420px] flex-col px-6 pt-6" style={{ paddingBottom: 'max(26px, env(safe-area-inset-bottom))' }}>
+          <div className="flex flex-1 flex-col items-center justify-end">
+            {slide === 0 && <SlideLina />}
+            {slide === 1 && <SlideRosto />}
+            {slide === 2 && <SlideCotas />}
+          </div>
+          <button
+            className="botao-principal claro mt-6"
+            onClick={() => (ultimo ? setEtapa('inicio') : setSlide(slide + 1))}
+            data-testid="proximo"
+          >
+            {ultimo ? 'Vamos começar' : 'Próximo'}
+          </button>
+        </div>
+      </div>
     );
   }
 
   if (etapa === 'inicio' || etapa === 'criando') {
     return (
-      <Moldura>
+      <Moldura cronometro={cronometro}>
         <div className="surgir flex flex-1 flex-col">
-          <div className="mt-4 flex justify-center">
-            <Lina pose="ola" tamanho={150} />
-          </div>
-          <Titulo sub="Invista em um fundo global usando Pix. Suas cotas ficam no seu nome, e só você decide quando resgatar.">
-            Seu dinheiro no mundo, em menos de um minuto.
+          <Etapas atual={1} />
+          <Titulo sub="O Face ID cria uma chave que fica só no seu celular. Sem senha para criar nem decorar.">
+            Primeiro, seu acesso.
+            <br />
+            <span className="tom">Leva 5 segundos.</span>
           </Titulo>
-          <ul className="mb-6 space-y-2 text-[16px] text-tinta-suave">
-            <li>✓ Sem senha para criar nem decorar</li>
-            <li>✓ Entra com o seu rosto ou digital</li>
-            <li>✓ Pagamento com Pix, como você já faz</li>
-          </ul>
+          <FalaDaLina pose="ola">
+            O iPhone vai perguntar se pode salvar uma <b>chave-senha</b>. É só tocar em <b>Continuar</b>.
+          </FalaDaLina>
           {erro && (
-            <div className="mb-4">
+            <div className="mt-5">
               <Aviso>{erro}</Aviso>
             </div>
           )}
-          <div className="mt-auto space-y-3">
+          <div className="mt-auto space-y-3 pt-8">
             <button className="botao-principal" onClick={() => experimentar()} disabled={etapa === 'criando'} data-testid="experimentar">
-              {etapa === 'criando' ? <Carregando texto="Confirme com seu rosto ou digital…" /> : 'Experimentar agora'}
+              {etapa === 'criando' ? <Carregando texto="Confirme com seu rosto…" /> : 'Criar meu acesso com Face ID'}
             </button>
             <button className="botao-secundario" onClick={entrarDeNovo} disabled={ocupado}>
               {ocupado ? 'Entrando…' : 'Já tenho acesso · Entrar'}
@@ -282,13 +414,16 @@ export function Jornada() {
 
   if (etapa === 'sem-biometria') {
     return (
-      <Moldura voltar={() => setEtapa('inicio')}>
+      <Moldura voltar={() => setEtapa('inicio')} cronometro={cronometro}>
         <div className="surgir flex flex-1 flex-col">
-          <FalaDaLina pose="pensando">
-            Este aparelho não liberou o reconhecimento de rosto ou digital agora. Tudo bem!
-          </FalaDaLina>
-          <div className="mt-6 space-y-4 text-[17px] leading-snug text-tinta-suave">
-            <p>Você pode continuar com um acesso guardado só neste navegador. Ele serve para conhecer a demonstração.</p>
+          <Titulo>
+            Este aparelho
+            <br />
+            <span className="tom">não liberou o rosto agora.</span>
+          </Titulo>
+          <FalaDaLina pose="pensando">Tudo bem! Dá para continuar de outro jeito.</FalaDaLina>
+          <div className="l-texto mt-6 space-y-4 text-[17px]">
+            <p>Você pode seguir com um acesso guardado só neste navegador. Ele serve para conhecer a demonstração.</p>
             <p>No celular, com Face ID, a experiência é a completa: abra este endereço no Safari ou no Chrome.</p>
           </div>
           {erro && (
@@ -301,7 +436,7 @@ export function Jornada() {
               {ocupado ? <Carregando texto="Preparando…" /> : 'Continuar sem biometria (demonstração)'}
             </button>
             <button className="botao-secundario" onClick={() => experimentar(true)}>
-              Usar rosto, digital ou o celular
+              Tentar com rosto ou digital
             </button>
           </div>
         </div>
@@ -311,74 +446,133 @@ export function Jornada() {
 
   if (etapa === 'valor') {
     const centavos = reaisParaCentavos(valorTexto);
+    const previa = previaLocal(centavos);
     return (
-      <Moldura cronometro={cronometro}>
+      <Moldura
+        cronometro={cronometro}
+        base={
+          <BaseEscura>
+            <span className="l-rotulo">Você recebe</span>
+            <div className="flex items-baseline">
+              <Numero texto={previa ? formatarCotas(previa.cotasMicro) : '—'} tamanho={68} />
+              <span className="ml-2 font-display text-[22px]">cotas</span>
+            </div>
+            <button
+              className="botao-principal claro mt-1"
+              onClick={() => continuarComValor()}
+              disabled={ocupado || !previa}
+              data-testid="continuar-valor"
+            >
+              {ocupado ? <Carregando texto="Preparando…" /> : 'Continuar'}
+            </button>
+            <span className="text-[14px] text-[#ABA59A]">Fundo Global Glina · simulação com dados fictícios</span>
+          </BaseEscura>
+        }
+      >
         <div className="surgir flex flex-1 flex-col">
-          {voltouAgora && <p className="mb-2 text-[16px] text-sucesso">Que bom te ver de novo.</p>}
-          <Titulo sub="Mínimo de R$ 100. Você vê todos os custos antes de confirmar.">Quanto você quer investir?</Titulo>
+          <Etapas atual={2} />
+          {voltouAgora && <p className="mb-3 text-[16px] text-sucesso">Que bom te ver de novo.</p>}
           <label className="block">
-            <span className="sr-only">Valor em reais</span>
-            <div className="flex items-baseline gap-2 rounded-2xl bg-creme-50 px-5 py-4 ring-1 ring-creme-300 focus-within:ring-2 focus-within:ring-pessego-500">
-              <span className="text-[24px] font-semibold text-tinta-suave">R$</span>
+            <span className="l-rotulo">Quanto você investe</span>
+            <div className="mt-1 flex items-baseline gap-1 border-b-[1.5px] border-tinta pb-1 focus-within:border-pessego-500">
+              <span className="l-numero text-[34px] text-tinta-suave">R$</span>
               <input
                 inputMode="decimal"
                 value={valorTexto}
                 onChange={(e) => setValorTexto(e.target.value.replace(/[^\d.,]/g, ''))}
-                className="w-full bg-transparent font-display text-[40px] font-bold tabular-nums text-tinta outline-none"
+                className="l-numero w-full min-w-0 bg-transparent text-[60px] text-tinta outline-none"
                 data-testid="valor"
                 aria-label="Valor em reais"
               />
             </div>
           </label>
-          <div className="mt-3 flex gap-2">
+          <span className="mt-2 text-[16px] text-tinta-suave">
+            Toque no valor para mudar. Mínimo {formatarReais(VALOR_MINIMO_CENTAVOS).replace(',00', '')}.
+          </span>
+          <div className="mt-4 grid grid-cols-3 gap-2">
             {VALORES_RAPIDOS.map((v) => (
               <button
                 key={v}
                 onClick={() => setValorTexto((v / 100).toLocaleString('pt-BR'))}
-                className={`flex-1 rounded-xl py-3 text-[16px] font-semibold ring-1 ${centavos === v ? 'bg-tinta text-creme-50 ring-tinta' : 'bg-creme-50 text-tinta ring-creme-300'}`}
+                className={`border-[1.5px] py-2.5 font-display text-[16px] font-medium ${
+                  centavos === v ? 'border-tinta bg-tinta text-creme-100' : 'border-cacau-300 text-tinta'
+                }`}
               >
                 {formatarReais(v).replace(',00', '')}
               </button>
             ))}
           </div>
+          {previa ? (
+            <>
+              <CaminhoDoDinheiro previa={previa} />
+              <div className="mt-5">
+                <FalaDaLina pose="rosto">Tudo o que sai do seu dinheiro está aqui. Sem cobrança escondida.</FalaDaLina>
+              </div>
+            </>
+          ) : (
+            <div className="mt-6">
+              <Aviso>
+                {centavos > VALOR_MAXIMO_CENTAVOS
+                  ? `O máximo por pessoa nesta demonstração é ${formatarReais(VALOR_MAXIMO_CENTAVOS).replace(',00', '')}. Escolha um valor menor.`
+                  : `Escolha um valor a partir de ${formatarReais(VALOR_MINIMO_CENTAVOS).replace(',00', '')} para ver quanto você recebe.`}
+              </Aviso>
+            </div>
+          )}
           {erro && (
             <div className="mt-4">
               <Aviso tom="erro">{erro}</Aviso>
             </div>
           )}
-          <div className="mt-auto pt-6">
-            <button className="botao-principal" onClick={continuarComValor} disabled={ocupado || centavos < 10_000} data-testid="continuar-valor">
-              {ocupado ? <Carregando texto="Calculando…" /> : 'Ver quanto vou receber'}
-            </button>
-          </div>
         </div>
       </Moldura>
     );
   }
 
   if (etapa === 'confirmar' && pedido) {
+    const valorPago = pedido.previa.linhas.find((l) => l.rotulo === 'Você paga')?.valor ?? formatarReais(reaisParaCentavos(valorTexto));
+    const itens = [
+      <>
+        Comprar <b>{pedido.previa.cotas} cotas</b> do Fundo Global Glina por <b>{valorPago}</b>.
+      </>,
+      <>As cotas ficam na sua conta. Só você pode movê-las.</>,
+      <>Resgate liberado após 30 dias{carenciaSegundos != null ? ` (nesta demonstração, ${textoDuracao(carenciaSegundos)})` : ''}.</>,
+    ];
     return (
       <Moldura cronometro={cronometro} voltar={() => setEtapa('valor')}>
         <div className="surgir flex flex-1 flex-col">
-          <Titulo>
-            Você recebe <span className="text-pessego-700">{pedido.previa.cotas} cotas</span>
+          <Titulo rotulo="Antes de pagar">
+            Confira o que você
+            <br />
+            <span className="tom">está autorizando.</span>
           </Titulo>
-          <div className="rounded-2xl bg-creme-50 px-4 py-2 ring-1 ring-creme-300">
-            {pedido.previa.linhas.map((l) => (
-              <Linha key={l.rotulo} rotulo={l.rotulo} valor={l.valor} />
+          <ol className="border-t-[1.5px] border-tinta">
+            {itens.map((t, i) => (
+              <li key={i} className="flex gap-3 border-b border-cacau-300 py-3 text-[17px] leading-snug">
+                <span className="w-4 shrink-0 font-display font-semibold">{i + 1}</span>
+                <span>{t}</span>
+              </li>
             ))}
-            <div className="border-t border-creme-200">
+          </ol>
+          <details className="group border-b border-cacau-300 py-3">
+            <summary className="cursor-pointer select-none text-[16px] font-bold">Ver todos os custos</summary>
+            <div className="mt-1">
+              {pedido.previa.linhas.map((l) => (
+                <Linha key={l.rotulo} rotulo={l.rotulo} valor={l.valor} />
+              ))}
               <Linha forte rotulo={`Cotas (${pedido.previa.valorCota} cada)`} valor={pedido.previa.cotas} />
             </div>
-          </div>
-          <section className="mt-5 rounded-2xl border-2 border-pessego-400 bg-creme-50 p-4" aria-labelledby="autorizacao">
-            <h2 id="autorizacao" className="mb-2 text-[14px] font-bold uppercase tracking-wide text-pessego-700">
-              O que você está autorizando
+          </details>
+          <section className="mt-5 border-[1.5px] border-tinta p-4" aria-labelledby="autorizacao">
+            <h2 id="autorizacao" className="l-rotulo mb-2 text-pessego-700">
+              O texto que você assina
             </h2>
             <p className="text-[17px] leading-snug text-tinta" data-testid="texto-consentimento">
               {pedido.texto}
             </p>
           </section>
+          <div className="mt-5">
+            <FalaDaLina pose="explicando">Essa confirmação fica guardada como prova de que foi você quem pediu.</FalaDaLina>
+          </div>
           {erro && (
             <div className="mt-4">
               <Aviso tom="erro">{erro}</Aviso>
@@ -386,9 +580,9 @@ export function Jornada() {
           )}
           <div className="mt-auto pt-6">
             <button className="botao-principal" onClick={confirmar} disabled={ocupado} data-testid="confirmar">
-              {ocupado ? <Carregando texto="Confirmando…" /> : 'Confirmar com rosto ou digital'}
+              {ocupado ? <Carregando texto="Confirmando…" /> : 'Confirmar com Face ID'}
             </button>
-            <p className="mt-2 text-center text-[13px] text-cacau-500">Sua confirmação vale só para este pedido.</p>
+            <p className="mt-2 text-center text-[14px] text-tinta-suave">Você só paga no próximo passo.</p>
           </div>
         </div>
       </Moldura>
@@ -399,22 +593,38 @@ export function Jornada() {
     return (
       <Moldura cronometro={cronometro}>
         <div className="surgir flex flex-1 flex-col">
-          <Titulo sub="Pague pelo app do seu banco. Assim que o Pix chegar, registramos suas cotas.">Agora é só o Pix</Titulo>
-          <div className="flex flex-col items-center rounded-2xl bg-creme-50 p-5 ring-1 ring-creme-300">
-            <Qr texto={visao.pix.copiaECola ?? ''} tamanho={180} rotulo="QR Code de demonstração" />
-            <div className="mt-3 font-display text-[30px] font-bold tabular-nums">{formatarReais(visao.valorCentavos)}</div>
+          <Etapas atual={3} />
+          <Titulo sub="Abra o app do seu banco, escolha Pix e cole o código.">
+            Pague com Pix
+            <br />
+            <span className="tom">{formatarReais(visao.valorCentavos)}</span>
+          </Titulo>
+          <div className="flex flex-col items-center border-[1.5px] border-tinta p-5">
+            <Qr texto={visao.pix.copiaECola ?? ''} tamanho={176} rotulo="QR Code de demonstração" />
             <ValidadeCobranca expiraEm={visao.pix.expiraEm} />
-            <p className="mt-2 text-center text-[12px] text-cacau-500">QR de demonstração: nenhum banco real consegue pagá-lo.</p>
+            <p className="mt-1 text-center text-[12.5px] text-tinta-suave">QR de demonstração: nenhum banco real consegue pagá-lo.</p>
+          </div>
+          <div className="mt-5">
+            <FalaDaLina pose="pensando">Assim que o banco avisar, eu sigo sozinha.</FalaDaLina>
           </div>
           <div className="mt-auto space-y-3 pt-6">
+            <span className="l-rotulo block text-center text-[11.5px] text-pessego-700">Simulação</span>
             <button className="botao-principal" onClick={() => setBancoAberto(true)} data-testid="abrir-banco">
-              Pagar no Banco Fictício
+              Pagar com o banco de teste
             </button>
             <button
               className="botao-secundario"
-              onClick={() => navigator.clipboard?.writeText(visao.pix?.copiaECola ?? '').catch(() => {})}
+              onClick={() =>
+                navigator.clipboard
+                  ?.writeText(visao.pix?.copiaECola ?? '')
+                  .then(() => setCopiado(true))
+                  .catch(() => {})
+              }
             >
-              Copiar código Pix
+              {copiado ? 'Código copiado ✓' : 'Copiar código Pix'}
+            </button>
+            <button className="block w-full py-1 text-center text-[15px] text-tinta-suave underline underline-offset-4" onClick={recomecar}>
+              Desistir (nada foi cobrado)
             </button>
           </div>
         </div>
@@ -428,20 +638,32 @@ export function Jornada() {
   if (etapa === 'acompanhando' && visao) {
     const e = visao.estado;
     const pago = ['PAGO', 'EMITINDO', 'EMISSAO_PENDENTE', 'CONCLUIDO'].includes(e);
+    const cotas = visao.cotasMicro / MICRO;
     return (
       <Moldura cronometro={cronometro}>
         <div className="surgir flex flex-1 flex-col">
-          <Titulo sub="Você pode deixar esta tela aberta. Leva só alguns segundos.">Quase lá…</Titulo>
-          <ol className="rounded-2xl bg-creme-50 px-4 py-2 ring-1 ring-creme-300" data-testid="progresso">
-            <Passo estado={pago ? 'feito' : 'agora'}>Pix recebido</Passo>
-            <Passo estado={e === 'CONCLUIDO' ? 'feito' : pago ? 'agora' : 'depois'}>Registrando as cotas em seu nome</Passo>
+          <Titulo sub={pago ? 'Agora estamos registrando suas cotas. Leva alguns segundos.' : 'Você pode deixar esta tela aberta.'}>
+            {pago ? 'Recebemos' : 'Quase'}
+            <br />
+            <span className="tom">{pago ? 'seu Pix.' : 'lá…'}</span>
+          </Titulo>
+          <div className="l-escuro -mx-[22px] px-[22px] py-5">
+            <div className="h-[120px]">{pago && <HachurasDePontos alturas={linhasDasCotas(cotas, 120)} cor="#F4F2ED" espessura={3} altura={120} duracaoMs={1500} />}</div>
+            <div className="mt-3 flex items-baseline justify-between gap-3 border-t-[1.5px] border-[#8A6E4C] pt-2.5">
+              <span className="l-rotulo text-[#ABA59A]">Cada linha que aparece é uma cota chegando</span>
+              {escalaCotas(cotas).porLinha > 1 && <span className="shrink-0 text-[13px] text-[#ABA59A]">1 linha = {escalaCotas(cotas).porLinha} cotas</span>}
+            </div>
+          </div>
+          <ol className="mt-5" data-testid="progresso">
+            <Passo estado={pago ? 'feito' : 'agora'}>Pagamento recebido</Passo>
+            <Passo estado={e === 'CONCLUIDO' ? 'feito' : pago ? 'agora' : 'depois'}>Registrando as cotas no seu nome</Passo>
             <Passo estado={e === 'CONCLUIDO' ? 'feito' : 'depois'}>Recibo pronto</Passo>
           </ol>
           {e === 'EMISSAO_PENDENTE' && (
             <div className="mt-5">
-              <FalaDaLina pose="alerta">
-                O registro está demorando mais que o normal. <b>Seu dinheiro está protegido</b> e vamos tentar de novo sozinhos — você não precisa
-                pagar outra vez.
+              <FalaDaLina pose="pensando">
+                <b>Seu dinheiro está protegido.</b> Recebemos o Pix, mas o registro está demorando. Seguimos tentando sozinhos — você não
+                precisa pagar de novo.
               </FalaDaLina>
             </div>
           )}
@@ -460,72 +682,121 @@ export function Jornada() {
 
   if (etapa === 'recibo' && visao) {
     const duracao = visao.duracaoJornadaMs ?? (inicio && fimRef.current ? fimRef.current - inicio : null);
+    const segundos = duracao != null ? duracao / 1000 : null;
+    const quando = visao.concluidoEm ? new Date(visao.concluidoEm) : null;
     return (
-      <Moldura>
-        <div className="surgir flex flex-1 flex-col" data-testid="recibo">
-          <div className="flex items-center gap-3">
-            <Lina pose="comemorando" tamanho={84} />
-            <div>
-              <div className="text-[15px] font-semibold text-sucesso">Pronto!</div>
-              <h1 className="font-display text-[26px] font-extrabold leading-tight">As cotas são suas.</h1>
-            </div>
+      <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col bg-creme-200" data-testid="recibo">
+        <div className="l-escuro flex items-center justify-between px-[22px] pb-4" style={{ paddingTop: 'max(18px, env(safe-area-inset-top))' }}>
+          <AvatarLina pose="comemorando" />
+          <span className="l-rotulo text-[14px]">Comprovante</span>
+          <SimboloGlina altura={30} cor="#C9A48A" />
+        </div>
+        <div className="surgir flex flex-col items-center gap-3 px-[22px] pb-6 pt-8 text-center">
+          <div className="flex h-16 w-16 items-center justify-center bg-cacau-900" aria-hidden>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#F4F2ED" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M5 12l4 4 10-10" />
+            </svg>
           </div>
-          {duracao != null && (
-            <div className="mt-4 rounded-2xl bg-tinta px-5 py-4 text-creme-50">
-              <div className="text-[13px] uppercase tracking-wide text-pessego-300">Do primeiro toque até aqui</div>
-              <div className="font-display text-[40px] font-extrabold tabular-nums" data-testid="duracao">
-                {(duracao / 1000).toFixed(1).replace('.', ',')} s
-              </div>
-            </div>
-          )}
-          <div className="mt-4 rounded-2xl bg-creme-50 px-4 py-2 ring-1 ring-creme-300">
-            <Linha rotulo="Pedido" valor={visao.codigo} />
-            <Linha rotulo="Você pagou" valor={formatarReais(visao.valorCentavos)} />
-            <Linha forte rotulo="Cotas recebidas" valor={formatarCotas(visao.cotasMicro)} />
-            <Linha rotulo="Situação" valor={<span className="font-semibold text-sucesso">Registradas em seu nome</span>} />
-            <Linha rotulo="Quando" valor={visao.concluidoEm ? new Date(visao.concluidoEm).toLocaleString('pt-BR') : '—'} />
-            <Linha rotulo="Pix" valor={<span className="font-mono text-[12px]">{visao.detalhes.endToEndId}</span>} />
-          </div>
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            {visao.detalhes.linkTransacao && (
-              <a className="botao-secundario text-center text-[15px]" href={visao.detalhes.linkTransacao} target="_blank" rel="noreferrer">
-                Conferir registro
-              </a>
+          <h1 className="sr-only">Pronto! As cotas são suas.</h1>
+          <Numero texto={`+${formatarCotas(visao.cotasMicro)}`} tamanho={68} />
+          <p className="text-[18px]">
+            cotas na sua conta
+            {segundos != null && (
+              <>
+                {' '}
+                · pronto em{' '}
+                <b data-testid="duracao" className="tabular-nums">
+                  {segundos.toFixed(1).replace('.', ',')} s
+                </b>
+              </>
             )}
-            <Link className="botao-secundario text-center text-[15px]" href={`/recibo/${visao.id}`}>
+          </p>
+        </div>
+        <div className="grid grid-cols-[112px_1fr] border-y-[1.5px] border-tinta">
+          <div className="flex flex-col items-center justify-center gap-2 border-r-[1.5px] border-tinta px-2 py-4">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#241F1B" strokeWidth="1.6" strokeLinejoin="round" aria-hidden>
+              <path d="M12 3l9 9-9 9-9-9z" />
+              <path d="M12 8l4 4-4 4-4-4z" />
+            </svg>
+            <span className="l-rotulo">Pix</span>
+            <Numero texto={formatarReais(visao.valorCentavos)} tamanho={19} />
+          </div>
+          <div className="flex flex-col">
+            <LinhaRecibo rotulo="Pedido" valor={visao.codigo} />
+            <LinhaRecibo rotulo="Data" valor={quando ? quando.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'} />
+            <LinhaRecibo rotulo="Hora" valor={quando ? quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '—'} />
+            <LinhaRecibo rotulo="Situação" valor={<span className="font-bold text-sucesso">Registradas em seu nome</span>} />
+            <LinhaRecibo
+              rotulo="Onde conferir"
+              valor={
+                <Link className="l-link" href={`/recibo/${visao.id}#registro`}>
+                  Registro público ›
+                </Link>
+              }
+              ultima
+            />
+          </div>
+        </div>
+        {segundos != null && (
+          <div className="px-[22px] pt-4">
+            <ReguaSegundos segundos={segundos} />
+            <p className="mt-1.5 text-[14px] text-tinta-suave">
+              Cada traço é um segundo. Meta: 60. Esta compra levou {segundos.toFixed(1).replace('.', ',')} s.
+            </p>
+          </div>
+        )}
+        <div className="px-[22px] pt-4">
+          <CamadaTecnica>
+            <LinhaTecnica rotulo="Rede">{visao.detalhes.rede}</LinhaTecnica>
+            <LinhaTecnica rotulo="Transação de emissão">{visao.detalhes.transacao}</LinhaTecnica>
+            <LinhaTecnica rotulo="Identificador do pagamento (bytes32)">{visao.detalhes.pagamentoId}</LinhaTecnica>
+            <LinhaTecnica rotulo="Identificador do Pix">{visao.detalhes.endToEndId}</LinhaTecnica>
+            <LinhaTecnica rotulo="Tentativas de emissão">{visao.detalhes.tentativas}</LinhaTecnica>
+          </CamadaTecnica>
+        </div>
+        <div className="flex-1" />
+        <div className="space-y-3 px-[22px] pt-6" style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}>
+          <p className="text-center text-[15px]">Só você move estas cotas.</p>
+          <Link className="botao-principal" href={`/app/cotas${sessao ? `?s=${sessao}` : ''}`}>
+            Ver minhas cotas
+          </Link>
+          <div className="grid grid-cols-2 gap-3">
+            <Link className="botao-secundario text-[15px]" href={`/recibo/${visao.id}`}>
               Guardar recibo
             </Link>
-          </div>
-          <div className="mt-4">
-            <CamadaTecnica>
-              <LinhaTecnica rotulo="Rede">{visao.detalhes.rede}</LinhaTecnica>
-              <LinhaTecnica rotulo="Transação de emissão">{visao.detalhes.transacao}</LinhaTecnica>
-              <LinhaTecnica rotulo="Identificador do pagamento (bytes32)">{visao.detalhes.pagamentoId}</LinhaTecnica>
-              <LinhaTecnica rotulo="Tentativas de emissão">{visao.detalhes.tentativas}</LinhaTecnica>
-            </CamadaTecnica>
-          </div>
-          <div className="mt-auto space-y-3 pt-6">
-            <Link className="botao-principal" href={`/app/cotas${sessao ? `?s=${sessao}` : ''}`}>
-              Ver minhas cotas
-            </Link>
-            <button className="botao-secundario" onClick={recomecar}>
+            <button className="botao-secundario text-[15px]" onClick={recomecar}>
               Investir de novo
             </button>
           </div>
         </div>
-      </Moldura>
+      </div>
     );
   }
 
   if (etapa === 'falha' && visao) {
+    const caso = FALHAS[visao.estado] ?? FALHA_GENERICA;
+    const acao =
+      caso.acao === 'novo-pix'
+        ? { texto: 'Gerar novo Pix', onClick: gerarNovoPix }
+        : caso.acao === 'inicio'
+          ? { texto: 'Voltar ao início', onClick: () => setEtapa('abertura') }
+          : { texto: 'Tentar de novo', onClick: recomecar };
     return (
-      <Moldura>
+      <Moldura avatar="pensando">
         <div className="surgir flex flex-1 flex-col" data-testid="falha">
-          <FalaDaLina pose="alerta">{visao.mensagem}</FalaDaLina>
-          <div className="mt-5 rounded-2xl bg-creme-50 px-4 py-2 ring-1 ring-creme-300">
+          <Titulo>
+            {caso.titulo}
+            <br />
+            <span className="tom">{caso.tom}</span>
+          </Titulo>
+          <FalaDaLina pose="pensando">
+            {visao.mensagem}
+            {caso.explicacao && <span className="mt-1 block text-tinta-suave">{caso.explicacao}</span>}
+          </FalaDaLina>
+          <div className="mt-5 border-t-[1.5px] border-tinta">
             <Linha rotulo="Pedido" valor={visao.codigo} />
             <Linha rotulo="Valor" valor={formatarReais(visao.valorCentavos)} />
-            <Linha rotulo="Cotas emitidas" valor="nenhuma" />
+            <Linha rotulo="Cotas registradas" valor="nenhuma" />
             {visao.devolucao && <Linha rotulo="Devolução do Pix" valor={<span className="font-mono text-[12px]">{visao.devolucao}</span>} />}
           </div>
           <div className="mt-4">
@@ -534,9 +805,14 @@ export function Jornada() {
               <LinhaTecnica rotulo="Motivo">{visao.detalhes.erro ?? '—'}</LinhaTecnica>
             </CamadaTecnica>
           </div>
+          {erro && (
+            <div className="mt-4">
+              <Aviso tom="erro">{erro}</Aviso>
+            </div>
+          )}
           <div className="mt-auto pt-6">
-            <button className="botao-principal" onClick={recomecar}>
-              Tentar de novo
+            <button className="botao-principal" onClick={acao.onClick} disabled={ocupado}>
+              {ocupado ? <Carregando texto="Preparando…" /> : acao.texto}
             </button>
           </div>
         </div>
@@ -546,10 +822,155 @@ export function Jornada() {
 
   return (
     <Moldura>
-      <button className="botao-principal" onClick={() => setEtapa('inicio')}>
+      <button className="botao-principal" onClick={() => setEtapa('abertura')}>
         Recomeçar
       </button>
     </Moldura>
+  );
+}
+
+type CasoDeFalha = { titulo: string; tom: string; explicacao?: string; acao: 'novo-pix' | 'tentar' | 'inicio' };
+
+// Um texto para cada falha (roteiro de textos). A mensagem principal vem do servidor; aqui ficam
+// o título, o que a pessoa pode fazer e a explicação curta da Lina.
+const FALHAS: Record<string, CasoDeFalha> = {
+  EXPIRADO: {
+    titulo: 'O Pix expirou.',
+    tom: 'Nada foi cobrado.',
+    explicacao: 'O código vale por alguns minutos. Gere outro quando quiser: o valor continua o mesmo.',
+    acao: 'novo-pix',
+  },
+  VALOR_DIVERGENTE: {
+    titulo: 'O valor pago foi diferente.',
+    tom: 'Devolvemos o Pix.',
+    explicacao: 'Para sua segurança, só registramos cotas quando o valor é exatamente o combinado.',
+    acao: 'tentar',
+  },
+  FALHA_EMISSAO: {
+    titulo: 'Não conseguimos registrar.',
+    tom: 'Devolvemos o Pix.',
+    explicacao: 'Seu dinheiro voltou para a sua conta e nenhuma cota ficou pela metade.',
+    acao: 'tentar',
+  },
+  RECUSADO: {
+    titulo: 'Não foi possível concluir.',
+    tom: 'Nada foi cobrado.',
+    explicacao: 'Isso acontece quando o cadastro não passa na verificação. Nenhum valor saiu da sua conta.',
+    acao: 'inicio',
+  },
+};
+const FALHA_GENERICA: CasoDeFalha = { titulo: 'Não deu certo', tom: 'desta vez.', acao: 'tentar' };
+
+/** Prévia calculada no próprio celular, com os mesmos parâmetros do servidor. Fora dos limites, null. */
+function previaLocal(centavos: number): Previa | null {
+  try {
+    return calcularPrevia(centavos);
+  } catch {
+    return null;
+  }
+}
+
+function textoDuracao(segundos: number) {
+  if (segundos <= 0) return 'imediato';
+  if (segundos < 120) return `${segundos} segundos`;
+  if (segundos < 7200) return `${Math.round(segundos / 60)} minutos`;
+  return `${Math.round(segundos / 3600)} horas`;
+}
+
+/** O caminho do dinheiro: quanto sobra a cada etapa, com hachuras proporcionais ao valor. */
+function CaminhoDoDinheiro({ previa }: { previa: Previa }) {
+  const p = previa.parametros;
+  const investidoEmReais = (previa.investidoCentavosUsd * p.cambioMilesimos) / 1000;
+  const etapas = [
+    { rotulo: 'Você paga', valor: formatarReais(previa.valorCentavos), parte: 1, nota: 'Pelo Pix, de uma vez.' },
+    {
+      rotulo: `Depois do IOF ${(p.iofBps / 100).toLocaleString('pt-BR')}%`,
+      valor: formatarReais(previa.liquidoCentavos),
+      parte: previa.liquidoCentavos / previa.valorCentavos,
+      nota: 'Imposto federal sobre o câmbio.',
+    },
+    {
+      rotulo: 'Em dólar, menos a taxa',
+      valor: formatarDolares(previa.investidoCentavosUsd),
+      parte: investidoEmReais / previa.valorCentavos,
+      nota: `Câmbio R$ ${formatarCambio(p.cambioMilesimos)} e taxa fixa de ${formatarDolares(p.taxaCentavosUsd).replace(',00', '')}.`,
+    },
+  ];
+  return (
+    <div className="mt-6 flex flex-col gap-3">
+      {etapas.map((e) => (
+        <div key={e.rotulo} className="flex flex-col gap-1.5">
+          <div className="l-regua">
+            <span className="l-rotulo">{e.rotulo}</span>
+            <Numero texto={e.valor} tamanho={24} />
+          </div>
+          <div className="flex justify-end">
+            <div style={{ width: `${Math.max(4, Math.min(1, e.parte) * 100)}%` }}>
+              <Hachuras alturas={Array.from({ length: Math.max(2, Math.round(Math.min(1, e.parte) * 48)) }, () => 24)} cor="#A0805A" />
+            </div>
+          </div>
+          <span className="text-[15px] text-tinta-suave">{e.nota}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function LinhaRecibo({ rotulo, valor, ultima }: { rotulo: string; valor: React.ReactNode; ultima?: boolean }) {
+  return (
+    <div className={`flex items-baseline justify-between gap-3 px-3.5 py-3 ${ultima ? '' : 'border-b border-cacau-300'}`}>
+      <span className="l-rotulo text-[12px]">{rotulo}</span>
+      <span className="text-right text-[15.5px]">{valor}</span>
+    </div>
+  );
+}
+
+function SlideLina() {
+  const base = Array.from({ length: 44 }, (_, i) => {
+    const d = Math.abs(i - 21.5) / 21.5;
+    return Math.round(54 - 40 * d * d);
+  });
+  return (
+    <>
+      <Lina pose="ola" tamanho={226} />
+      <Hachuras alturas={base} alinhar="start" altura={54} className="mt-2.5 w-full" animar origem="top" intervaloMs={12} />
+    </>
+  );
+}
+
+function SlideRosto() {
+  const scan = Array.from({ length: 24 }, (_, i) => Math.round(30 + 110 * Math.sin((Math.PI * (i + 0.5)) / 24)));
+  const canto = 'absolute h-[34px] w-[34px] border-creme-100';
+  return (
+    <div className="flex flex-col items-center gap-4">
+      <div className="relative h-[190px] w-[190px]">
+        <div className="absolute inset-[22px]">
+          <Hachuras alturas={scan} alinhar="center" altura={146} animar intervaloMs={30} />
+        </div>
+        <div className={`${canto} left-0 top-0 border-l-2 border-t-2`} />
+        <div className={`${canto} right-0 top-0 border-r-2 border-t-2`} />
+        <div className={`${canto} bottom-0 left-0 border-b-2 border-l-2`} />
+        <div className={`${canto} bottom-0 right-0 border-b-2 border-r-2`} />
+        <svg className="absolute left-[55px] top-[55px]" width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="#F4F2ED" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+          <path d="M9 9v1M15 9v1M12 9v4h-1M9 16c1.7 1.3 4.3 1.3 6 0" />
+        </svg>
+      </div>
+      <span className="l-rotulo text-[#ABA59A]">Face ID · biometria do seu celular</span>
+    </div>
+  );
+}
+
+function SlideCotas() {
+  const alturas = Array.from({ length: 19 }, (_, i) => (i < 18 ? 150 : 62));
+  return (
+    <div className="flex w-full flex-col gap-3.5">
+      <Hachuras alturas={alturas} cor="#F4F2ED" espessura={3} altura={150} animar intervaloMs={60} />
+      <div className="flex items-baseline justify-between border-t-[1.5px] border-[#8A6E4C] pt-2.5">
+        <span className="l-rotulo text-[#ABA59A]">Cada linha, uma cota</span>
+        <Numero texto="18,41" tamanho={26} />
+      </div>
+      <span className="text-[17px] leading-snug">A engrenagem é nossa. O volante é seu.</span>
+    </div>
   );
 }
 
@@ -563,8 +984,8 @@ function ValidadeCobranca({ expiraEm }: { expiraEm: string | Date | null }) {
   const s = Math.max(0, Math.round((new Date(expiraEm).getTime() - agora) / 1000));
   const m = Math.floor(s / 60);
   return (
-    <div className={`mt-1 text-[14px] ${s < 30 ? 'text-alerta' : 'text-tinta-suave'}`}>
-      {s === 0 ? 'Este Pix venceu' : `Vale por ${m > 0 ? `${m} min ` : ''}${s % 60} s`}
+    <div className={`mt-3 font-numero text-[15px] font-medium tabular-nums ${s < 30 ? 'text-alerta' : 'text-tinta'}`}>
+      {s === 0 ? 'Este Pix venceu' : `Aguardando pagamento · vale por ${m > 0 ? `${m} min ` : ''}${String(s % 60).padStart(2, '0')} s`}
     </div>
   );
 }

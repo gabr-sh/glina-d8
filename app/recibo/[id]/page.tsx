@@ -7,8 +7,10 @@ import { buscarPedido } from '@/lib/servicos/pedidos';
 import { obterRede } from '@/lib/rede';
 import { formatarCotas, formatarReais, formatarCambio, formatarDolares } from '@/lib/dinheiro';
 import { MENSAGEM_ESTADO } from '@/lib/estados';
-import { Lina } from '@/components/Lina';
+import { AvatarLina } from '@/components/Lina';
+import { LogoGlina, Numero } from '@/components/linha';
 import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
+import { CompartilharRecibo } from '@/components/CompartilharRecibo';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Glina · Recibo', robots: { index: false } };
@@ -24,47 +26,66 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
   const inicio = p.inicio_jornada_cliente ?? p.criado_em;
   const duracao = p.concluido_em ? (new Date(p.concluido_em).getTime() - new Date(inicio).getTime()) / 1000 : null;
   const linha = (r: string, v: React.ReactNode) => (
-    <div className="flex justify-between gap-4 border-b border-creme-200 py-2.5 text-[16px] last:border-0">
-      <span className="text-tinta-suave">{r}</span>
-      <span className="text-right font-medium tabular-nums">{v}</span>
+    <div className="flex items-baseline justify-between gap-4 border-b border-cacau-300 py-3 last:border-0">
+      <span className="l-rotulo text-[12.5px] text-tinta-suave">{r}</span>
+      <span className="text-right text-[16px] tabular-nums">{v}</span>
     </div>
   );
   return (
-    <div className="mx-auto min-h-dvh max-w-[520px] px-5 py-8">
-      <div className="rounded-3xl bg-creme-50 p-6 shadow-sm ring-1 ring-creme-300">
-        <div className="flex items-center justify-between">
-          <span className="font-display text-[22px] font-extrabold">
-            glina<span className="text-pessego-500">.</span>
-          </span>
-          <Lina pose={concluido ? 'comemorando' : 'prancheta'} tamanho={56} />
+    <div className="mx-auto min-h-dvh max-w-[520px] bg-creme-200">
+      <div className="l-escuro flex items-center justify-between px-6 pb-4 pt-6">
+        <LogoGlina altura={26} cor="#C9A48A" />
+        <span className="l-rotulo text-[13px]">Comprovante</span>
+        <AvatarLina pose={concluido ? 'comemorando' : 'prancheta'} />
+      </div>
+      <div className="px-6 pb-10 pt-7">
+        <h1 className="l-titulo text-[34px]">Recibo de investimento</h1>
+        <p className={`mt-2 text-[16px] font-bold ${concluido ? 'text-sucesso' : 'text-alerta'}`}>{MENSAGEM_ESTADO[p.estado]}</p>
+        <div className="mt-5 flex items-baseline gap-2">
+          <Numero texto={`+${formatarCotas(Number(p.cotas_micro))}`} tamanho={56} />
+          <span className="font-display text-[20px]">cotas</span>
         </div>
-        <h1 className="mt-3 font-display text-[24px] font-extrabold">Recibo de investimento</h1>
-        <p className={`mt-1 text-[16px] font-semibold ${concluido ? 'text-sucesso' : 'text-alerta'}`}>{MENSAGEM_ESTADO[p.estado]}</p>
-        <div className="mt-4">
+        <div className="mt-5 border-t-[1.5px] border-tinta">
           {linha('Pedido', p.codigo)}
           {linha('Valor pago via Pix', formatarReais(p.valor_centavos))}
-          {linha('Cotas', formatarCotas(Number(p.cotas_micro), 6))}
+          {linha('Cotas', formatarCotas(Number(p.cotas_micro)))}
           {linha('Fundo', 'Fundo Global Glina (demonstração)')}
           {linha('Câmbio usado', `R$ ${formatarCambio(p.parametros.cambioMilesimos)}`)}
           {linha('Valor da cota', formatarDolares(p.parametros.valorCotaCentavosUsd))}
-          {linha('Identificador do Pix', <span className="font-mono text-[12px]">{p.end_to_end_id ?? '—'}</span>)}
           {linha('Registrado em', p.concluido_em ? new Date(p.concluido_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—')}
           {duracao != null && linha('Tempo da jornada', `${duracao.toFixed(1).replace('.', ',')} s`)}
         </div>
-        {link && (
-          <a href={link} target="_blank" rel="noreferrer" className="botao-principal mt-5 text-[17px]">
-            Conferir no registro público
-          </a>
-        )}
-        <div className="mt-4">
+        <section id="registro" className="mt-7 border-[1.5px] border-tinta p-4">
+          <h2 className="l-rotulo">Onde conferir</h2>
+          <p className="mt-2 text-[16px] leading-snug">
+            Estas cotas estão num <b>registro público</b>: qualquer pessoa pode conferir que elas existem e estão no seu nome, e ninguém consegue
+            apagar ou alterar o registro depois.
+          </p>
+          {link ? (
+            <>
+              <a href={link} target="_blank" rel="noreferrer" className="botao-principal mt-4 text-[17px]">
+                Conferir no registro público
+              </a>
+              <p className="mt-2 text-[13.5px] text-tinta-suave">Abre uma página técnica, em inglês, mantida por outra empresa.</p>
+            </>
+          ) : (
+            <p className="mt-2 text-[15px] text-tinta-suave">O registro aparece aqui assim que as cotas forem registradas.</p>
+          )}
+        </section>
+        <div className="mt-5">
+          <CompartilharRecibo codigo={p.codigo} />
+        </div>
+        <div className="mt-5">
           <CamadaTecnica>
             <LinhaTecnica rotulo="Rede">{p.rede === 'base-sepolia' ? 'Base Sepolia (rede de teste, chainId 84532)' : 'Rede simulada (espelho do contrato)'}</LinhaTecnica>
             <LinhaTecnica rotulo="Transação de emissão">{p.emissao_tx ?? '—'}</LinhaTecnica>
+            <LinhaTecnica rotulo="Cotas (6 casas, como no contrato)">{formatarCotas(Number(p.cotas_micro), 6)}</LinhaTecnica>
             <LinhaTecnica rotulo="pagamentoId (keccak256 do txid)">{p.pagamento_id_rede ?? '—'}</LinhaTecnica>
+            <LinhaTecnica rotulo="Identificador do Pix (endToEndId)">{p.end_to_end_id ?? '—'}</LinhaTecnica>
             <LinhaTecnica rotulo="txid da cobrança">{p.txid ?? '—'}</LinhaTecnica>
           </CamadaTecnica>
         </div>
-        <p className="mt-5 text-center text-[12px] text-cacau-500">
+        <p className="mt-6 text-center text-[12px] text-cacau-500">
           Demonstração do Hacklab Glina 2026. Valores, pagamentos e cotas fictícios, sem valor financeiro.
         </p>
       </div>

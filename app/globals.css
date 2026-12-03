@@ -1,35 +1,39 @@
 @import "tailwindcss";
 
-/* Identidade inspirada no material oficial do Hacklab Glina: marrom profundo, creme e pêssego.
-   O app do investidor usa a versão clara (leitura confortável para a persona de 55+);
-   a página do projeto e o painel usam a versão escura do palco. */
+/* Identidade "Linha", na paleta da Glina (glina.tech): papel, osso, grafite e bronze.
+   Os nomes dos tokens vêm da primeira versão (cacau/creme/pêssego) e foram mantidos para não
+   mexer no palco; os valores agora são os da marca. */
 
 @theme {
-  --color-cacau-950: #15110e;
-  --color-cacau-900: #1f1915;
-  --color-cacau-850: #2a221c;
-  --color-cacau-800: #352b24;
-  --color-cacau-700: #4a3c31;
-  --color-cacau-500: #7a6656;
-  --color-cacau-300: #b9a898;
-  --color-creme-50: #fffbf5;
-  --color-creme-100: #f8f1e7;
-  --color-creme-200: #efe4d4;
-  --color-creme-300: #e3d3bd;
-  --color-pessego-300: #f2c9a5;
-  --color-pessego-400: #e8b48a;
-  --color-pessego-500: #d99a6c;
-  --color-pessego-700: #9c5f35;
-  --color-tinta: #2b2420;
-  --color-tinta-suave: #5e5048;
-  --color-sucesso: #2f7d5b;
-  --color-sucesso-claro: #e3f2ea;
-  --color-alerta: #a4541f;
-  --color-alerta-claro: #fbeadb;
-  --color-erro: #a33a2b;
-  --color-erro-claro: #f9e1dc;
+  --color-cacau-950: #1c1915;
+  --color-cacau-900: #2c2924;
+  --color-cacau-850: #34302a;
+  --color-cacau-800: #3e3933;
+  --color-cacau-700: #4a4541;
+  --color-cacau-500: #8f8578;
+  --color-cacau-300: #cfc7b8;
+  --color-creme-50: #fbfaf7;
+  --color-creme-100: #f4f2ed;
+  --color-creme-200: #eae6dc;
+  --color-creme-300: #d8d1c4;
+  --color-pessego-300: #c9a48a;
+  --color-pessego-400: #b8956e;
+  --color-pessego-500: #a0805a;
+  --color-pessego-700: #7e6443;
+  --color-tinta: #241f1b;
+  --color-tinta-suave: #5c5650;
+  --color-sucesso: #3e6b4f;
+  --color-sucesso-claro: #e1e8de;
+  --color-alerta: #8a5a2b;
+  --color-alerta-claro: #f1e6d6;
+  --color-erro: #b8502f;
+  --color-erro-claro: #f6e0d7;
   --font-sans: var(--fonte-texto), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--fonte-titulo), var(--fonte-texto), ui-sans-serif, system-ui, sans-serif;
+  /* Títulos, rótulos e botões em Poppins (a fonte da marca); Saira só nos números grandes. */
+  --font-display: var(--fonte-marca), ui-sans-serif, system-ui, sans-serif;
+  --font-numero: var(--fonte-titulo), ui-sans-serif, system-ui, sans-serif;
+  --font-marca: var(--fonte-marca), ui-sans-serif, system-ui, sans-serif;
+  --font-serifa: var(--fonte-serifa), Georgia, serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -45,38 +49,63 @@ body {
 
 .palco {
   background:
-    radial-gradient(1200px 600px at 80% -10%, rgba(232, 180, 138, 0.12), transparent 60%),
-    radial-gradient(900px 500px at -10% 110%, rgba(232, 180, 138, 0.08), transparent 60%),
+    radial-gradient(1200px 600px at 80% -10%, rgba(160, 128, 90, 0.14), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(160, 128, 90, 0.08), transparent 60%),
     var(--color-cacau-900);
   color: var(--color-creme-100);
 }
 
 .cartao-palco {
-  background: rgba(255, 251, 245, 0.04);
-  border: 1px solid rgba(255, 251, 245, 0.09);
-  border-radius: 18px;
+  background: rgba(244, 242, 237, 0.03);
+  border: 1px solid rgba(244, 242, 237, 0.14);
+  border-radius: 0;
 }
 
 .botao-principal {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 12px;
   width: 100%;
-  min-height: 60px;
-  padding: 14px 20px;
-  border-radius: 16px;
-  background: var(--color-tinta);
-  color: var(--color-creme-50);
-  font-size: 19px;
-  font-weight: 650;
+  min-height: 62px;
+  padding: 8px 8px 8px 24px;
+  border-radius: 31px;
+  background: var(--color-cacau-900);
+  color: var(--color-creme-100);
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-align: left;
   transition: transform 0.08s ease, opacity 0.2s;
+}
+/* O círculo bronze com a seta, assinatura dos botões da identidade Linha. */
+.botao-principal::after {
+  content: '';
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 23px;
+  background: var(--color-pessego-500)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23F4F2ED' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E")
+    center / 20px no-repeat;
+}
+.botao-principal.claro {
+  background: var(--color-creme-100);
+  color: var(--color-tinta);
+}
+.botao-principal.coral {
+  background: var(--color-tinta);
+  color: #fff3ec;
+}
+.botao-principal.coral::after {
+  background-color: var(--color-erro);
 }
 .botao-principal:active {
   transform: scale(0.985);
 }
 .botao-principal:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 .botao-secundario {
   display: flex;
@@ -85,12 +114,111 @@ body {
   width: 100%;
   min-height: 56px;
   padding: 12px 20px;
-  border-radius: 16px;
-  border: 1.5px solid var(--color-creme-300);
-  background: var(--color-creme-50);
+  border-radius: 28px;
+  border: 1.5px solid var(--color-tinta);
+  background: transparent;
   color: var(--color-tinta);
+  font-family: var(--font-display);
   font-size: 17px;
+  font-weight: 500;
+}
+.botao-secundario:disabled {
+  opacity: 0.5;
+}
+
+/* ───────── Linha: tipografia e peças ───────── */
+
+.l-rotulo {
+  font-family: var(--font-display);
+  font-size: 12.5px;
   font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+.l-editorial {
+  font-family: var(--font-serifa);
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--color-pessego-700);
+}
+.l-titulo {
+  font-family: var(--font-display);
+  font-size: 36px;
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  color: var(--color-tinta);
+}
+.l-titulo .tom {
+  color: #8a6e4c;
+}
+.l-texto {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--color-cacau-700);
+}
+.l-numero {
+  font-family: var(--font-numero);
+  font-weight: 400;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.l-numero .decimal {
+  font-weight: 300;
+  color: var(--color-cacau-500);
+}
+.l-escuro .l-numero .decimal {
+  color: #8a6e4c;
+}
+.l-coral .l-numero .decimal {
+  color: #f2c2ae;
+}
+.l-regua {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1.5px solid var(--color-tinta);
+  padding-bottom: 5px;
+}
+.l-fio {
+  border-bottom: 1px solid var(--color-cacau-300);
+}
+.l-escuro {
+  background: var(--color-cacau-900);
+  color: var(--color-creme-100);
+}
+.l-avatar {
+  width: 52px;
+  height: 52px;
+  border-radius: 26px;
+  background: var(--color-creme-200);
+  object-fit: cover;
+  object-position: 50% 6%;
+  flex-shrink: 0;
+}
+.l-link {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Hachuras que surgem uma a uma ("cada linha que aparece é uma cota chegando"). */
+@keyframes hachura {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+.hachura-surge {
+  transform-origin: bottom;
+  animation: hachura 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .foco:focus-visible,
@@ -143,7 +271,8 @@ input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .surgir,
   .pulso,
-  .folha {
+  .folha,
+  .hachura-surge {
     animation: none;
   }
 }
