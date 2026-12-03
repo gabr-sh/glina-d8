@@ -21,6 +21,7 @@ import {
   biometriaDisponivel,
   criarAcessoComBiometria,
   criarAcessoSemBiometria,
+  esquecerAcesso,
   entrar,
   postar,
   ErroApi,
@@ -40,7 +41,7 @@ import {
 } from '@/lib/dinheiro';
 import type { VisaoPedido } from '@/lib/servicos/pedidos';
 
-type Etapa = 'carregando' | 'abertura' | 'slides' | 'inicio' | 'criando' | 'sem-biometria' | 'valor' | 'confirmar' | 'pix' | 'acompanhando' | 'recibo' | 'falha';
+type Etapa = 'carregando' | 'abertura' | 'slides' | 'entrar' | 'inicio' | 'criando' | 'sem-biometria' | 'valor' | 'confirmar' | 'pix' | 'acompanhando' | 'recibo' | 'falha';
 
 type PedidoCriado = {
   id: string;
@@ -58,6 +59,9 @@ export function Jornada() {
   const router = useRouter();
   const params = useSearchParams();
   const sessao = params.get('s');
+  /** Veio do botão "Investir" da tela Início: compra nova, já com acesso confirmado. */
+  const veioDoInicio = params.get('investir') === '1';
+  const linkInicio = `/app/cotas${sessao ? `?s=${sessao}` : ''}`;
 
   const [etapa, setEtapa] = useState<Etapa>('carregando');
   const [inicio, setInicio] = useState<number | null>(null);
@@ -99,9 +103,12 @@ export function Jornada() {
       return;
     }
     biometriaDisponivel().then(setTemBiometria);
+    // O início salvo só serve para não perder a contagem se a página recarregar no meio da compra.
+    // Nunca reaproveita uma jornada antiga (mais de 10 min) nem a de quem está começando uma compra nova.
     try {
-      const salvo = sessionStorage.getItem(CHAVE_INICIO);
-      if (salvo) setInicio(Number(salvo));
+      const salvo = Number(sessionStorage.getItem(CHAVE_INICIO));
+      if (salvo && !veioDoInicio && Date.now() - salvo < 10 * 60_000) setInicio(salvo);
+      else sessionStorage.removeItem(CHAVE_INICIO);
     } catch {
       /* ok */
     }
@@ -112,15 +119,28 @@ export function Jornada() {
     fetch('/api/sessao')
       .then((r) => r.json())
       .then((d: { usuario: unknown }) => {
-        if (d.usuario) setVoltouAgora(true);
-        destinoInicial.current = d.usuario ? 'valor' : 'abertura';
+        if (d.usuario && veioDoInicio) {
+          // Compra nova a partir do Início: o cronômetro começa agora (o toque em "Investir").
+          const t = Date.now();
+          setInicio(t);
+          fimRef.current = null;
+          try {
+            sessionStorage.setItem(CHAVE_INICIO, String(t));
+          } catch {
+            /* ok */
+          }
+          destinoInicial.current = 'valor';
+        } else {
+          // Quem já tem acesso pula a apresentação, mas confirma o rosto de novo.
+          destinoInicial.current = d.usuario ? 'entrar' : 'abertura';
+        }
         seguirDaIntro();
       })
       .catch(() => {
         destinoInicial.current = 'abertura';
         seguirDaIntro();
       });
-  }, [router, seguirDaIntro]);
+  }, [router, seguirDaIntro, veioDoInicio]);
 
   const comecarCronometro = useCallback(() => {
     const t = Date.now();
@@ -182,7 +202,8 @@ export function Jornada() {
     try {
       await entrar();
       setVoltouAgora(true);
-      irPara('valor');
+      // Quem volta entra pelo Início; a compra (e o cronômetro) começa no toque em "Investir".
+      router.push(linkInicio);
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Não conseguimos confirmar seu acesso neste aparelho.');
     } finally {
@@ -256,6 +277,11 @@ export function Jornada() {
         if (v.estado !== 'AGUARDANDO_PAGAMENTO' && etapa === 'pix') irPara('acompanhando');
         if (v.estado === 'CONCLUIDO') {
           fimRef.current = Date.now();
+          try {
+            sessionStorage.removeItem(CHAVE_INICIO);
+          } catch {
+            /* ok */
+          }
           irPara('recibo');
         } else if (v.final) irPara('falha');
       } catch {
@@ -267,6 +293,21 @@ export function Jornada() {
       clearInterval(t);
     };
   }, [visao, etapa, irPara]);
+
+  /** "Não é você?": apaga o acesso deste navegador e recomeça como um usuário novo. */
+  async function usarOutroAcesso() {
+    setOcupado(true);
+    try {
+      await fetch('/api/sessao', { method: 'DELETE' });
+    } catch {
+      /* sem conexão: o acesso local é apagado mesmo assim */
+    }
+    esquecerAcesso();
+    setVoltouAgora(false);
+    setOcupado(false);
+    setSlide(0);
+    irPara('abertura', 'tras');
+  }
 
   /** Pix vencido: gera outro pedido com o mesmo valor, já com o cronômetro zerado. */
   function gerarNovoPix() {
@@ -283,6 +324,7 @@ export function Jornada() {
       setCopiado(false);
       setPedido(null);
       setVisao(null);
+      setVoltouAgora(true); // a tela Valor ganha "← Voltar" para o Início
       setEtapa('valor');
     }, 'tras');
   }
@@ -408,6 +450,34 @@ export function Jornada() {
     );
   }
 
+  // Quem já tem acesso: sem apresentação, só a confirmação do rosto.
+  if (etapa === 'entrar') {
+    return (
+      <Moldura>
+        <div className="surgir flex flex-1 flex-col">
+          <Titulo sub="Seu acesso continua guardado neste celular.">
+            Que bom te ver
+            <br />
+            <span className="tom">de novo.</span>
+          </Titulo>
+          {erro ? (
+            <FalaDaLina pose="pensando">{erro}</FalaDaLina>
+          ) : (
+            <FalaDaLina pose="ola">Confirme com o seu rosto para continuar.</FalaDaLina>
+          )}
+          <div className="mt-auto space-y-3 pt-8">
+            <button className="botao-principal" onClick={entrarDeNovo} disabled={ocupado} data-testid="entrar">
+              {ocupado ? <Carregando texto="Confirme com seu rosto…" /> : 'Entrar com Face ID'}
+            </button>
+            <button className="block w-full py-2 text-center text-[16px] text-tinta-suave underline underline-offset-4" onClick={usarOutroAcesso} disabled={ocupado}>
+              Não é você? Usar outro acesso
+            </button>
+          </div>
+        </div>
+      </Moldura>
+    );
+  }
+
   if (etapa === 'inicio' || etapa === 'criando') {
     return (
       <Moldura cronometro={cronometro}>
@@ -477,28 +547,38 @@ export function Jornada() {
     return (
       <Moldura
         cronometro={cronometro}
+        voltar={veioDoInicio || voltouAgora ? () => router.push(linkInicio) : undefined}
         base={
-          <BaseEscura>
-            <span className="l-rotulo">Você recebe</span>
-            <div className="flex items-baseline">
-              <Numero texto={previa ? formatarCotas(previa.cotasMicro) : '—'} tamanho={68} />
-              <span className="ml-2 font-display text-[22px]">cotas</span>
+          <BaseEscura fixa>
+            <div className="flex items-end justify-between gap-3">
+              <div>
+                <span className="l-rotulo">Você recebe</span>
+                <div className="flex items-baseline">
+                  <Numero texto={previa ? formatarCotas(previa.cotasMicro) : '—'} tamanho={46} />
+                  <span className="ml-2 font-display text-[19px]">cotas</span>
+                </div>
+              </div>
+              {previa && (
+                <span className="pb-1.5 text-right text-[13.5px] leading-snug text-[#ABA59A]">
+                  Cada cota vale
+                  <br />
+                  {formatarDolares(previa.parametros.valorCotaCentavosUsd).replace(',00', '')}
+                </span>
+              )}
             </div>
             <button
-              className="botao-principal claro mt-1"
+              className="botao-principal claro"
               onClick={() => continuarComValor()}
               disabled={ocupado || !previa}
               data-testid="continuar-valor"
             >
               {ocupado ? <Carregando texto="Preparando…" /> : 'Continuar'}
             </button>
-            <span className="text-[14px] text-[#ABA59A]">Fundo Global Glina · simulação com dados fictícios</span>
           </BaseEscura>
         }
       >
         <div className="surgir flex flex-1 flex-col">
           <Etapas atual={2} />
-          {voltouAgora && <p className="mb-3 text-[16px] text-sucesso">Que bom te ver de novo.</p>}
           <label className="block">
             <span className="l-rotulo">Quanto você investe</span>
             <div className="mt-1 flex items-baseline gap-1 border-b-[1.5px] border-tinta pb-1 focus-within:border-pessego-500">
@@ -530,12 +610,7 @@ export function Jornada() {
             ))}
           </div>
           {previa ? (
-            <>
-              <CaminhoDoDinheiro previa={previa} />
-              <div className="mt-5">
-                <FalaDaLina pose="rosto">Tudo o que sai do seu dinheiro está aqui. Sem cobrança escondida.</FalaDaLina>
-              </div>
-            </>
+            <CaminhoDoDinheiro previa={previa} />
           ) : (
             <div className="mt-6">
               <Aviso>
@@ -556,14 +631,6 @@ export function Jornada() {
   }
 
   if (etapa === 'confirmar' && pedido) {
-    const valorPago = pedido.previa.linhas.find((l) => l.rotulo === 'Você paga')?.valor ?? formatarReais(reaisParaCentavos(valorTexto));
-    const itens = [
-      <>
-        Comprar <b>{pedido.previa.cotas} cotas</b> do Fundo Global Glina por <b>{valorPago}</b>.
-      </>,
-      <>As cotas ficam na sua conta. Só você pode movê-las.</>,
-      <>Resgate liberado após 30 dias{carenciaSegundos != null ? ` (nesta demonstração, ${textoDuracao(carenciaSegundos)})` : ''}.</>,
-    ];
     return (
       <Moldura cronometro={cronometro} voltar={() => irPara('valor', 'tras')}>
         <div className="surgir flex flex-1 flex-col">
@@ -572,31 +639,18 @@ export function Jornada() {
             <br />
             <span className="tom">está autorizando.</span>
           </Titulo>
-          <ol className="border-t-[1.5px] border-tinta">
-            {itens.map((t, i) => (
-              <li key={i} className="flex gap-3 border-b border-cacau-300 py-3 text-[17px] leading-snug">
-                <span className="w-4 shrink-0 font-display font-semibold">{i + 1}</span>
-                <span>{t}</span>
-              </li>
-            ))}
-          </ol>
-          <details className="group border-b border-cacau-300 py-3">
-            <summary className="cursor-pointer select-none text-[16px] font-bold">Ver todos os custos</summary>
-            <div className="mt-1">
-              {pedido.previa.linhas.map((l) => (
-                <Linha key={l.rotulo} rotulo={l.rotulo} valor={l.valor} />
-              ))}
-              <Linha forte rotulo={`Cotas (${pedido.previa.valorCota} cada)`} valor={pedido.previa.cotas} />
-            </div>
-          </details>
-          <section className="mt-5 border-[1.5px] border-tinta p-4" aria-labelledby="autorizacao">
+          {/* O texto assinado é o centro da tela: é exatamente isso que a confirmação com o rosto autoriza. */}
+          <section className="border-[1.5px] border-tinta p-4" aria-labelledby="autorizacao">
             <h2 id="autorizacao" className="l-rotulo mb-2 text-pessego-700">
               O texto que você assina
             </h2>
-            <p className="text-[17px] leading-snug text-tinta" data-testid="texto-consentimento">
+            <p className="text-[19px] leading-snug text-tinta" data-testid="texto-consentimento">
               {pedido.texto}
             </p>
           </section>
+          <p className="mt-4 border-b border-cacau-300 pb-3 text-[16px] leading-snug">
+            Resgate liberado após 30 dias{carenciaSegundos != null ? ` (nesta demonstração, ${textoDuracao(carenciaSegundos)})` : ''}.
+          </p>
           <div className="mt-5">
             <FalaDaLina pose="explicando">Essa confirmação fica guardada como prova de que foi você quem pediu.</FalaDaLina>
           </div>
@@ -767,8 +821,10 @@ export function Jornada() {
         {segundos != null && (
           <div className="px-[22px] pt-4">
             <ReguaSegundos segundos={segundos} />
-            <p className="mt-1.5 text-[14px] text-tinta-suave">
-              Cada traço é um segundo. Meta: 60. Esta compra levou {segundos.toFixed(1).replace('.', ',')} s.
+            <p className={`mt-1.5 text-[14px] ${segundos > 60 ? 'text-erro' : 'text-tinta-suave'}`}>
+              {segundos > 60
+                ? `Passou da meta de 60 s em ${(segundos - 60).toFixed(1).replace('.', ',')} s. Cada traço é um segundo.`
+                : `Cada traço é um segundo. Meta: 60 s. Esta compra levou ${segundos.toFixed(1).replace('.', ',')} s.`}
             </p>
           </div>
         )}
@@ -784,8 +840,8 @@ export function Jornada() {
         <div className="flex-1" />
         <div className="space-y-3 px-[22px] pt-6" style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}>
           <p className="text-center text-[15px]">Só você move estas cotas.</p>
-          <Link className="botao-principal" href={`/app/cotas${sessao ? `?s=${sessao}` : ''}`}>
-            Ver minhas cotas
+          <Link className="botao-principal" href={linkInicio}>
+            Ir para o início
           </Link>
           <div className="grid grid-cols-2 gap-3">
             <Link className="botao-secundario text-[15px]" href={`/recibo/${visao.id}`}>
@@ -905,72 +961,121 @@ function textoDuracao(segundos: number) {
 }
 
 /**
- * O caminho do dinheiro: quanto sai em cada desconto e quanto vai para o fundo.
- * Embaixo, uma régua de 100 linhas (cada linha, 1% do que a pessoa paga) com os custos coloridos:
- * com valores pequenos a taxa fixa ocupa várias linhas; com valores grandes, quase nenhuma.
+ * O caminho do dinheiro. Na tela, o resumo que a pessoa precisa para decidir: quanto paga,
+ * quanto custa e quanto recebe, numa moeda só. A conta completa, na ordem real do cálculo
+ * (IOF em reais → conversão → taxa em dólar → cotas), fica em "Ver a conta passo a passo".
+ * A régua tem 100 linhas, cada uma 1% do que a pessoa paga, com os custos em destaque.
  */
 function CaminhoDoDinheiro({ previa }: { previa: Previa }) {
   const p = previa.parametros;
   const paraReais = (centavosUsd: number) => Math.round((centavosUsd * p.cambioMilesimos) / 1000);
   const taxaEmReais = paraReais(previa.taxaCentavosUsd);
   const fundoEmReais = paraReais(previa.investidoCentavosUsd);
+  const custos = previa.iofCentavos + taxaEmReais;
   const pct = (centavos: number) => (100 * centavos) / previa.valorCentavos;
   const pctIof = pct(previa.iofCentavos);
   const pctTaxa = pct(taxaEmReais);
   const linhasIof = previa.iofCentavos > 0 ? Math.max(1, Math.round(pctIof)) : 0;
   const linhasTaxa = taxaEmReais > 0 ? Math.max(1, Math.round(pctTaxa)) : 0;
   const linhasFundo = Math.max(0, 100 - linhasIof - linhasTaxa);
-  const COR = { fundo: '#241F1B', iof: '#A0805A', taxa: '#CFB79E' };
+  const COR = { fundo: '#241F1B', iof: '#A0805A', taxa: '#B8502F' };
   const cores = [
     ...Array.from({ length: linhasFundo }, () => COR.fundo),
     ...Array.from({ length: linhasIof }, () => COR.iof),
     ...Array.from({ length: linhasTaxa }, () => COR.taxa),
   ];
+  // Os custos ficam um pouco mais altos: separam visualmente o que vai para o fundo do que é cobrado.
+  const alturas = cores.map((c) => (c === COR.fundo ? 30 : 38));
   const porcento = (n: number) => `${n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
-  const linhas: { rotulo: string; valor: string; nota?: string; desconto?: boolean; forte?: boolean }[] = [
-    { rotulo: 'Você paga', valor: formatarReais(previa.valorCentavos), nota: 'Pelo Pix, de uma vez.' },
-    {
-      rotulo: `IOF (${(p.iofBps / 100).toLocaleString('pt-BR')}%)`,
-      valor: `− ${formatarReais(previa.iofCentavos)}`,
-      nota: 'Imposto federal sobre o câmbio.',
-      desconto: true,
-    },
-    {
-      rotulo: 'Taxa fixa',
-      valor: `− ${formatarDolares(previa.taxaCentavosUsd)}`,
-      nota: `Cerca de ${formatarReais(taxaEmReais)}. É a mesma em qualquer valor.`,
-      desconto: true,
-    },
-    {
-      rotulo: 'Vai para o fundo',
-      valor: formatarDolares(previa.investidoCentavosUsd),
-      nota: `Cerca de ${formatarReais(fundoEmReais)}, no câmbio de R$ ${formatarCambio(p.cambioMilesimos)} por dólar.`,
-      forte: true,
-    },
-  ];
+  const iofTexto = `${(p.iofBps / 100).toLocaleString('pt-BR')}%`;
+
   return (
     <div className="mt-6">
       <div className="border-t-[1.5px] border-tinta">
-        {linhas.map((l) => (
-          <div key={l.rotulo} className={`py-2.5 ${l.forte ? '' : 'border-b border-cacau-300'}`}>
-            <div className="flex items-baseline justify-between gap-4">
-              <span className={`l-rotulo ${l.desconto ? 'text-pessego-700' : ''}`}>{l.rotulo}</span>
-              <Numero texto={l.valor} tamanho={l.forte ? 28 : 22} className={l.desconto ? 'text-pessego-700' : ''} />
-            </div>
-            {l.nota && <div className="mt-0.5 text-[14.5px] text-tinta-suave">{l.nota}</div>}
+        <div className="flex items-baseline justify-between gap-4 border-b border-cacau-300 py-3">
+          <span className="l-rotulo">Você paga</span>
+          <Numero texto={formatarReais(previa.valorCentavos)} tamanho={24} />
+        </div>
+        <div className="border-b border-cacau-300 py-3">
+          <div className="flex items-baseline justify-between gap-4">
+            <span className="l-rotulo text-erro">Custos · {porcento(pctIof + pctTaxa)}</span>
+            <Numero texto={`− ${formatarReais(custos)}`} tamanho={24} className="text-erro" />
           </div>
-        ))}
-      </div>
-      <div className="mt-4">
-        <Hachuras alturas={cores.map(() => 30)} cores={cores} altura={30} />
-        <p className="mt-2 text-[14.5px] text-tinta-suave">Cada linha, 1% do que você paga.</p>
-        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[14.5px]">
-          <Legenda cor={COR.fundo} texto={`Fundo ${porcento(100 - pctIof - pctTaxa)}`} />
-          <Legenda cor={COR.iof} texto={`IOF ${porcento(pctIof)}`} />
-          <Legenda cor={COR.taxa} texto={`Taxa ${porcento(pctTaxa)}`} />
+          <div className="mt-1 text-[14.5px] leading-snug text-tinta-suave">
+            IOF {iofTexto}: {formatarReais(previa.iofCentavos)} · Tarifa da operação: {formatarReais(taxaEmReais)}
+          </div>
+        </div>
+        <div className="flex items-baseline justify-between gap-4 py-3">
+          <span className="l-rotulo">Vai para o fundo</span>
+          <Numero texto={`≈ ${formatarReais(fundoEmReais)}`} tamanho={28} />
         </div>
       </div>
+
+      <div className="mt-2">
+        <Hachuras alturas={alturas} cores={cores} espessura={2} altura={38} />
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px]">
+          <Legenda cor={COR.fundo} texto={`Fundo ${porcento(100 - pctIof - pctTaxa)}`} />
+          <Legenda cor={COR.iof} texto={`IOF ${porcento(pctIof)}`} />
+          <Legenda cor={COR.taxa} texto={`Tarifa ${porcento(pctTaxa)}`} />
+        </div>
+        <p className="mt-1 text-[14px] text-tinta-suave">Cada linha, 1% do que você paga.</p>
+      </div>
+
+      <details className="mt-4 border-t border-cacau-300 pt-3">
+        <summary className="cursor-pointer select-none text-[16px] font-medium">Ver a conta passo a passo</summary>
+        <ol className="mt-2">
+          <PassoConta sinal="" rotulo="Você paga" saldo={formatarReais(previa.valorCentavos)} />
+          <PassoConta sinal="−" rotulo={`IOF (${iofTexto})`} valor={formatarReais(previa.iofCentavos)} saldo={formatarReais(previa.liquidoCentavos)} />
+          <PassoConta
+            sinal="→"
+            rotulo={`Em dólar (R$ ${formatarCambio(p.cambioMilesimos)} por dólar)`}
+            saldo={formatarDolares(previa.dolaresCentavos)}
+          />
+          <PassoConta
+            sinal="−"
+            rotulo="Tarifa da operação"
+            nota="Valor fixo por compra, para enviar o dinheiro ao exterior e registrar suas cotas."
+            valor={formatarDolares(previa.taxaCentavosUsd)}
+            saldo={formatarDolares(previa.investidoCentavosUsd)}
+          />
+          <PassoConta
+            sinal="÷"
+            rotulo={`Cada cota vale ${formatarDolares(p.valorCotaCentavosUsd)}`}
+            saldo={`${formatarCotas(previa.cotasMicro)} cotas`}
+            ultimo
+          />
+        </ol>
+        <p className="mt-2 text-[13.5px] text-tinta-suave">Valores fictícios da simulação (catálogo do Hacklab).</p>
+      </details>
     </div>
+  );
+}
+
+function PassoConta({
+  sinal,
+  rotulo,
+  valor,
+  saldo,
+  nota,
+  ultimo,
+}: {
+  sinal: string;
+  rotulo: string;
+  valor?: string;
+  saldo: string;
+  nota?: string;
+  ultimo?: boolean;
+}) {
+  return (
+    <li className={`grid grid-cols-[18px_1fr_auto] gap-x-2 py-2.5 ${ultimo ? '' : 'border-b border-cacau-300'}`}>
+      <span className="font-numero text-[17px] text-pessego-700">{sinal}</span>
+      <span className="text-[15.5px] leading-snug">
+        {rotulo}
+        {valor && <span className="block font-numero text-[15px] text-pessego-700">{valor}</span>}
+        {nota && <span className="mt-0.5 block text-[13.5px] text-tinta-suave">{nota}</span>}
+      </span>
+      <span className="self-end font-numero text-[17px] font-medium tabular-nums">{saldo}</span>
+    </li>
   );
 }
 

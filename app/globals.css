@@ -28,7 +28,7 @@
   --color-alerta-claro: #f1e6d6;
   --color-erro: #b8502f;
   --color-erro-claro: #f6e0d7;
-  --font-sans: var(--fonte-texto), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--fonte-marca), ui-sans-serif, system-ui, sans-serif;
   /* Títulos, rótulos e botões em Poppins (a fonte da marca); Saira só nos números grandes. */
   --font-display: var(--fonte-marca), ui-sans-serif, system-ui, sans-serif;
   --font-numero: var(--fonte-titulo), ui-sans-serif, system-ui, sans-serif;
@@ -322,10 +322,7 @@ html[data-direcao='tras']::view-transition-new(root) {
   }
 }
 
-/* O palco é lido por avaliadores, em tela grande: Poppins no texto (sem o zero cortado da Atkinson). */
-.palco {
-  font-family: var(--font-display);
-}
+
 
 /* ───────── Intro do app (components/IntroGlina.tsx) ─────────
    Linha do tempo em % da duração (--intro, padrão 3,6 s):

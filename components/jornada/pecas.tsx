@@ -53,9 +53,12 @@ export function Moldura({
 }
 
 /** Bloco grafite de largura total, no pé da tela. */
-export function BaseEscura({ children }: { children: React.ReactNode }) {
+export function BaseEscura({ children, fixa }: { children: React.ReactNode; fixa?: boolean }) {
   return (
-    <div className="l-escuro flex flex-col gap-3 px-[22px] pt-5" style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}>
+    <div
+      className={`l-escuro flex flex-col gap-3 px-[22px] pt-4 ${fixa ? 'sticky bottom-0 z-10 shadow-[0_-8px_24px_rgba(36,31,27,0.18)]' : ''}`}
+      style={{ paddingBottom: 'max(18px, env(safe-area-inset-bottom))' }}
+    >
       {children}
     </div>
   );
