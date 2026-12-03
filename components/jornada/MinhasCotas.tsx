@@ -12,13 +12,15 @@ import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
 import { BarrasCotas, Numero } from '@/components/linha';
 import { Moldura, Titulo, Aviso, Linha, Carregando, Passo } from './pecas';
 import { transicionar, type Direcao } from './transicao';
-import { assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cliente/acesso';
-import { formatarReais, MICRO } from '@/lib/dinheiro';
+import { assinar, esquecerAcesso, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cliente/acesso';
+import { formatarCotas, formatarReais, MICRO, reaisParaCentavos } from '@/lib/dinheiro';
+import { LogoGlina } from '@/components/linha';
 
 type Posicao = {
   cotasMicro: number;
   cotas: string;
   valorEstimado: string;
+  valorEstimadoCentavos: number;
   liberadoEm: string | null;
   carenciaSegundos: number;
   tipoAcesso: 'passkey' | 'local';
@@ -62,7 +64,8 @@ export function MinhasCotas() {
   const [pos, setPos] = useState<Posicao | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   const [etapa, setEtapa] = useState<Etapa>('posicao');
-  const [fracao, setFracao] = useState<1 | 0.5>(1);
+  const [modo, setModo] = useState<'tudo' | 'metade' | 'outro'>('tudo');
+  const [valorOutro, setValorOutro] = useState('');
   const [resgate, setResgate] = useState<ResgateIniciado | null>(null);
   const [visao, setVisao] = useState<VisaoResgate | null>(null);
   /** Resgate mostrado na tela de acompanhamento: o que acabou de ser assinado ou um antigo da lista. */
@@ -97,7 +100,7 @@ export function MinhasCotas() {
     setErro(null);
     setOcupado(true);
     try {
-      const cotasMicro = fracao === 1 ? pos.cotasMicro : Math.floor(pos.cotasMicro / 2);
+      const cotasMicro = escolha(pos).cotasMicro;
       const r = await postar<ResgateIniciado>('/api/resgates', { cotasMicro, sessao });
       setResgate(r);
       irPara('autorizar');
@@ -158,6 +161,29 @@ export function MinhasCotas() {
       clearInterval(t);
     };
   }, [etapa, acompanhado]);
+
+  /** Quantas cotas resgatar: tudo, metade ou um valor em reais digitado pela pessoa. */
+  function escolha(p: Posicao): { cotasMicro: number; aviso: string | null } {
+    if (modo === 'tudo') return { cotasMicro: p.cotasMicro, aviso: null };
+    if (modo === 'metade') return { cotasMicro: Math.floor(p.cotasMicro / 2), aviso: null };
+    const centavos = reaisParaCentavos(valorOutro);
+    if (!centavos) return { cotasMicro: 0, aviso: null };
+    if (centavos > p.valorEstimadoCentavos) return { cotasMicro: 0, aviso: `Você tem cerca de ${p.valorEstimado}. Escolha um valor menor.` };
+    const cotasMicro = Math.floor((centavos / p.valorEstimadoCentavos) * p.cotasMicro);
+    if (cotasMicro < MICRO / 100) return { cotasMicro: 0, aviso: 'Esse valor é pequeno demais para resgatar.' };
+    return { cotasMicro, aviso: null };
+  }
+
+  /** Sair: apaga o acesso deste navegador e volta para a abertura do app. */
+  async function sair() {
+    try {
+      await fetch('/api/sessao', { method: 'DELETE' });
+    } catch {
+      /* sem conexão: o acesso local é apagado mesmo assim */
+    }
+    esquecerAcesso();
+    location.href = '/app';
+  }
 
   function abrirResgate(id: string) {
     setVisao(null);
@@ -249,33 +275,54 @@ export function MinhasCotas() {
   }
 
   if (etapa === 'quantidade') {
-    const cotasMicro = fracao === 1 ? pos.cotasMicro : Math.floor(pos.cotasMicro / 2);
+    const { cotasMicro, aviso } = escolha(pos);
+    const opcoes: { id: 'tudo' | 'metade' | 'outro'; rotulo: string; valor: string }[] = [
+      { id: 'tudo', rotulo: 'Tudo', valor: pos.cotas },
+      { id: 'metade', rotulo: 'Metade', valor: formatarCotas(Math.floor(pos.cotasMicro / 2)) },
+      { id: 'outro', rotulo: 'Outro valor', valor: 'R$' },
+    ];
     return (
       <Moldura voltar={() => irPara('lina', 'tras')} avatar="alerta">
         <div className="surgir flex flex-1 flex-col">
-          <Titulo sub={`Você tem ${pos.cotas} cotas.`}>
+          <Titulo sub={`Você tem ${pos.cotas} cotas, cerca de ${pos.valorEstimado}.`}>
             Quanto você
             <br />
             <span className="tom">quer resgatar?</span>
           </Titulo>
-          <div className="grid grid-cols-2 gap-3">
-            {([1, 0.5] as const).map((f) => (
+          <div className="grid grid-cols-3 gap-2">
+            {opcoes.map((o) => (
               <button
-                key={f}
-                onClick={() => setFracao(f)}
-                aria-pressed={fracao === f}
-                className={`border-[1.5px] px-4 py-4 text-left ${fracao === f ? 'border-tinta bg-tinta text-creme-100' : 'border-cacau-300 text-tinta'}`}
+                key={o.id}
+                onClick={() => setModo(o.id)}
+                aria-pressed={modo === o.id}
+                className={`border-[1.5px] px-3 py-3.5 text-left ${modo === o.id ? 'border-tinta bg-tinta text-creme-100' : 'border-cacau-300 text-tinta'}`}
               >
-                <div className="l-rotulo opacity-80">{f === 1 ? 'Tudo' : 'Metade'}</div>
-                <div className="mt-1 font-numero text-[28px] font-medium tabular-nums">
-                  {((f === 1 ? pos.cotasMicro : Math.floor(pos.cotasMicro / 2)) / MICRO).toLocaleString('pt-BR', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </div>
+                <div className="l-rotulo text-[11.5px] opacity-80">{o.rotulo}</div>
+                <div className="mt-1 font-numero text-[22px] font-medium tabular-nums">{o.valor}</div>
               </button>
             ))}
           </div>
+          {modo === 'outro' && (
+            <label className="mt-5 block">
+              <span className="l-rotulo">Quanto você quer receber</span>
+              <div className="mt-1 flex items-baseline gap-1 border-b-[1.5px] border-tinta pb-1 focus-within:border-pessego-500">
+                <span className="l-numero text-[28px] text-tinta-suave">R$</span>
+                <input
+                  inputMode="decimal"
+                  autoFocus
+                  placeholder="0"
+                  value={valorOutro}
+                  onChange={(e) => setValorOutro(e.target.value.replace(/[^\d.,]/g, ''))}
+                  className="l-numero w-full min-w-0 bg-transparent text-[44px] text-tinta outline-none placeholder:text-cacau-300"
+                  aria-label="Valor do resgate em reais"
+                  data-testid="valor-resgate"
+                />
+              </div>
+              <span className="mt-1.5 block text-[15px] text-tinta-suave">
+                {aviso ?? (cotasMicro > 0 ? `≈ ${formatarCotas(cotasMicro)} cotas` : 'Digite quanto quer receber de volta.')}
+              </span>
+            </label>
+          )}
           <div className="mt-6">
             <BarrasCotas cotas={cotasTotais} altura={40} espessura={2} cor="#CFC7B8" corDestaque="#241F1B" destacar={cotasMicro / MICRO} legendaCor="#5C5650" />
             <p className="mt-2 text-[14px] text-tinta-suave">Cada linha, uma cota. As escuras são as que você vai resgatar.</p>
@@ -367,7 +414,9 @@ export function MinhasCotas() {
   }
 
   if (etapa === 'acompanhando' && acompanhado) {
-    const feitas = new Map((visao?.detalhes.auditoria ?? []).map((a) => [a.verificacao, a.aprovado]));
+    // A custódia pode rodar a conferência mais de uma vez; uma verificação vale como feita se passou em alguma delas.
+    const feitas = new Map<string, boolean>();
+    for (const a of visao?.detalhes.auditoria ?? []) feitas.set(a.verificacao, (feitas.get(a.verificacao) ?? false) || a.aprovado);
     const pago = visao?.estado === 'PAGO';
     const recusado = visao?.estado === 'RECUSADO';
     return (
@@ -434,7 +483,7 @@ export function MinhasCotas() {
           )}
           <div className="mt-auto pt-6">
             <button className="botao-principal" onClick={voltarParaPosicao}>
-              Voltar para minhas cotas
+              Voltar ao início
             </button>
           </div>
         </div>
@@ -442,82 +491,85 @@ export function MinhasCotas() {
     );
   }
 
-  // posição
+  // Início: o centro do app. Todo "voltar" e todo fim de fluxo chegam aqui.
   const situacaoResgate = (estado: string) => (estado === 'PAGO' ? 'pago' : estado === 'RECUSADO' ? 'recusado' : 'em andamento');
+  const podeResgatar = pos.cotasMicro > 0 && faltaMs <= 0;
+  const linkInvestir = `/app?investir=1${sessao ? `&s=${sessao}` : ''}`;
   return (
-    <Moldura avatar="rosto">
-      <div className="surgir flex flex-1 flex-col" data-testid="minhas-cotas">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col px-[22px] pb-6" style={{ paddingTop: 'max(18px, env(safe-area-inset-top))' }}>
+      <header className="mb-6 flex min-h-[52px] items-center justify-between">
+        <LogoGlina altura={26} />
+        <button onClick={sair} className="py-2 font-display text-[15px] font-medium text-tinta-suave">
+          Sair
+        </button>
+      </header>
+      <main className="surgir flex flex-1 flex-col" data-testid="minhas-cotas">
+        <div className="mb-5 flex items-center gap-3">
+          <AvatarLina pose="ola" />
+          <p className="text-[17px] leading-snug">Olá! Aqui está o seu investimento.</p>
+        </div>
+
         <span className="l-rotulo">Suas cotas</span>
         <Numero texto={pos.cotas} tamanho={64} />
-        <span className="mt-1 text-[16px] text-tinta-suave">Valem cerca de {pos.valorEstimado} hoje · Fundo Global Glina (demonstração)</span>
+        <span className="mt-1 text-[16px] text-tinta-suave">Cerca de {pos.valorEstimado} hoje · Fundo Global Glina (demonstração)</span>
         {pos.cotasMicro > 0 && (
-          <>
-            <div className="l-regua mt-5">
-              <span className="l-rotulo">Resgate</span>
-              <span className="text-[16px] font-bold tabular-nums">{faltaMs > 0 ? `libera em ${formatarTempo(faltaMs)}` : 'liberado'}</span>
-            </div>
-            <div className="mt-3">
-              <BarrasCotas cotas={cotasTotais} altura={34} espessura={2} cor="#241F1B" legendaCor="#5C5650" />
-              <p className="mt-1.5 text-[14px] text-tinta-suave">Cada linha, uma cota. Registradas em seu nome.</p>
-            </div>
-          </>
-        )}
-
-        {pos.cotasMicro > 0 && faltaMs > 0 && (
-          <div className="mt-4" data-testid="carencia">
-            <Aviso>
-              Resgate disponível em <b className="tabular-nums">{formatarTempo(faltaMs)}</b>. No produto real, o prazo de carência é de 30 dias; nesta
-              demonstração, {Math.round(pos.carenciaSegundos / 60)} minutos.
-            </Aviso>
+          <div className="mt-4">
+            <BarrasCotas cotas={cotasTotais} altura={34} espessura={2} cor="#241F1B" legendaCor="#5C5650" />
+            <p className="mt-1.5 text-[14px] text-tinta-suave">Cada linha, uma cota. Registradas em seu nome.</p>
           </div>
         )}
 
-        <section className="mt-6 border-t-[1.5px] border-tinta pt-3">
-          <h2 className="l-rotulo mb-1.5">Quem pode mexer nas minhas cotas?</h2>
-          <p className="text-[16px] leading-snug text-tinta-suave">
-            Só você, com o seu rosto ou digital. A Glina não consegue mover suas cotas. Ela só pode pausar o fundo se um órgão regulador mandar — e
-            isso fica registrado publicamente.
+        <div className="mt-6 grid grid-cols-2 gap-3">
+          <Link href={linkInvestir} className="botao-principal text-[17px]" data-testid="investir">
+            Investir
+          </Link>
+          <button className="botao-principal claro border-[1.5px] border-tinta text-[17px]" disabled={!podeResgatar} onClick={() => irPara('lina')} data-testid="resgatar">
+            Resgatar
+          </button>
+        </div>
+        {pos.cotasMicro > 0 && faltaMs > 0 && (
+          <p className="mt-2 text-right text-[14px] text-tinta-suave" data-testid="carencia">
+            Resgate libera em <b className="tabular-nums">{formatarTempo(faltaMs)}</b> (na versão real, 30 dias; aqui, {Math.round(pos.carenciaSegundos / 60)} min).
           </p>
-          <Link href="/app/acesso" className="l-link mt-2 inline-block text-[16px]">
-            E se eu perder o celular?
+        )}
+
+        <section className="mt-8">
+          <h2 className="l-rotulo mb-1">Comprovantes</h2>
+          <div className="border-t-[1.5px] border-tinta">
+            {pos.compras.length === 0 && pos.resgates.length === 0 && (
+              <p className="py-3 text-[15px] text-tinta-suave">Seus comprovantes aparecem aqui depois da primeira compra.</p>
+            )}
+            {pos.compras.map((c) => (
+              <Link key={c.id} href={`/recibo/${c.id}`} className="block">
+                <Linha rotulo={`Compra · ${new Date(c.em).toLocaleDateString('pt-BR')}`} valor={`+${c.cotas} cotas ›`} />
+              </Link>
+            ))}
+            {pos.resgates.map((r) => (
+              <button key={r.id} className="block w-full text-left" onClick={() => abrirResgate(r.id)}>
+                <Linha rotulo={`Resgate · ${situacaoResgate(r.estado)}`} valor={`${r.valor} ›`} />
+              </button>
+            ))}
+          </div>
+        </section>
+
+        <section className="mt-8 border-t-[1.5px] border-tinta pt-1">
+          <details className="border-b border-cacau-300 py-3">
+            <summary className="cursor-pointer select-none text-[16px] font-medium">Quem pode mexer nas minhas cotas?</summary>
+            <p className="mt-2 text-[15.5px] leading-snug text-tinta-suave">
+              Só você, com o seu rosto ou digital. A Glina não consegue mover suas cotas. Ela só pode pausar o fundo se um órgão regulador
+              mandar — e isso fica registrado publicamente.
+            </p>
+          </details>
+          <Link href="/app/acesso" className="block py-3 text-[16px] font-medium">
+            E se eu perder o celular? ›
           </Link>
         </section>
 
-        {pos.compras.length > 0 && (
-          <section className="mt-6">
-            <h2 className="l-rotulo mb-1 text-tinta-suave">Compras</h2>
-            <div className="border-t-[1.5px] border-tinta">
-              {pos.compras.map((c) => (
-                <Link key={c.id} href={`/recibo/${c.id}`} className="block">
-                  <Linha rotulo={`${c.codigo} · ${new Date(c.em).toLocaleDateString('pt-BR')}`} valor={`${c.cotas} cotas ›`} />
-                </Link>
-              ))}
-            </div>
-          </section>
-        )}
-        {pos.resgates.length > 0 && (
-          <section className="mt-6">
-            <h2 className="l-rotulo mb-1 text-tinta-suave">Resgates</h2>
-            <div className="border-t-[1.5px] border-tinta">
-              {pos.resgates.map((r) => (
-                <button key={r.id} className="block w-full text-left" onClick={() => abrirResgate(r.id)}>
-                  <Linha rotulo={`${r.codigo} · ${situacaoResgate(r.estado)}`} valor={`${r.valor} ›`} />
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
-
-        <div className="mt-auto space-y-3 pt-6">
-          <button className="botao-principal" disabled={pos.cotasMicro <= 0 || faltaMs > 0} onClick={() => irPara('lina')} data-testid="resgatar">
-            Resgatar
-          </button>
-          <Link href={`/app${sessao ? `?s=${sessao}` : ''}`} className="botao-secundario">
-            Investir mais
-          </Link>
-        </div>
-      </div>
-    </Moldura>
+        <footer className="mt-auto pt-8 text-center text-[12px] leading-snug text-cacau-500">
+          Demonstração do Hacklab Glina 2026 · valores e pagamentos fictícios
+        </footer>
+      </main>
+    </div>
   );
 }
 

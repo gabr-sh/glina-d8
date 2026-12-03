@@ -24,8 +24,6 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
   const rede = obterRede(banco);
   const concluido = p.estado === 'CONCLUIDO';
   const link = p.emissao_tx && concluido ? rede.linkTransacao(p.emissao_tx) : null;
-  const inicio = p.inicio_jornada_cliente ?? p.criado_em;
-  const duracao = p.concluido_em ? (new Date(p.concluido_em).getTime() - new Date(inicio).getTime()) / 1000 : null;
   const linha = (r: string, v: React.ReactNode) => (
     <div className="flex items-baseline justify-between gap-4 border-b border-cacau-300 py-3 last:border-0">
       <span className="l-rotulo text-[12.5px] text-tinta-suave">{r}</span>
@@ -54,7 +52,6 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
           {linha('Câmbio usado', `R$ ${formatarCambio(p.parametros.cambioMilesimos)}`)}
           {linha('Valor da cota', formatarDolares(p.parametros.valorCotaCentavosUsd))}
           {linha('Registrado em', p.concluido_em ? new Date(p.concluido_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }) : '—')}
-          {duracao != null && linha('Tempo da jornada', `${duracao.toFixed(1).replace('.', ',')} s`)}
         </div>
         <section id="registro" className="mt-7 border-[1.5px] border-tinta p-4">
           <h2 className="l-rotulo">Onde conferir</h2>

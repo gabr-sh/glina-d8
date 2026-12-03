@@ -170,8 +170,10 @@ export function BarrasCotas({
 
 /** Régua de 60 traços: cada traço é um segundo; os primeiros, escuros, mostram o tempo gasto. */
 export function ReguaSegundos({ segundos }: { segundos: number }) {
+  const passou = segundos > 60;
   const alturas = Array.from({ length: 60 }, (_, i) => (i % 10 === 0 ? 26 : 15));
-  const cores = alturas.map((_, i) => (i < Math.round(segundos) ? '#241F1B' : '#CFC7B8'));
+  // Passou da meta: a régua inteira fica em coral, em vez de parecer que bateu os 60 s exatos.
+  const cores = alturas.map((_, i) => (passou ? '#B8502F' : i < Math.round(segundos) ? '#241F1B' : '#CFC7B8'));
   return <Hachuras alturas={alturas} cores={cores} altura={26} />;
 }
 

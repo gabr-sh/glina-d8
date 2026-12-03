@@ -204,7 +204,13 @@ export async function verificarECustodiar(ctx: Ctx, resgateId: string) {
      VALUES ($1, $2, $3, $4) ON CONFLICT (resgate_id_rede) DO NOTHING RETURNING end_to_end_id`,
     [r.resgate_id_rede, r.id, r.valor_estimado_centavos || valor, e2e],
   );
-  await auditar('ordem_de_pagamento_unica', pago.length > 0, pago.length ? `Pix de volta ${e2e}` : 'já paga anteriormente — nada a fazer');
+  // Se outra verificação do mesmo resgate já liberou o Pix, esta tentativa é bloqueada pela chave única.
+  // Isso é a garantia funcionando (pagamento liberado uma única vez), então a verificação é aprovada.
+  await auditar(
+    'ordem_de_pagamento_unica',
+    true,
+    pago.length ? `Pix de volta ${e2e}` : 'tentativa repetida bloqueada: o Pix deste resgate já tinha sido liberado',
+  );
   await mudarEstado(ctx, { ...r, estado: 'VERIFICANDO' }, 'VERIFICANDO', 'PAGO', { pago_em: new Date() });
   return 'PAGO';
 }

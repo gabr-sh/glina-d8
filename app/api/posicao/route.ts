@@ -20,6 +20,7 @@ export const GET = rota(async () => {
     cotasMicro: p.cotasMicro,
     cotas: formatarCotas(p.cotasMicro),
     valorEstimado: formatarReais(p.valorEstimadoCentavos),
+    valorEstimadoCentavos: p.valorEstimadoCentavos,
     liberadoEm: p.liberadoEm,
     carenciaSegundos: p.carenciaSegundos,
     tipoAcesso: usuario.tipo_assinante,

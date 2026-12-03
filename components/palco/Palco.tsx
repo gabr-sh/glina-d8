@@ -232,7 +232,7 @@ export function Palco() {
                 className="flex-1 bg-pessego-500 px-4 py-3 font-display text-[15px] font-semibold text-creme-50"
                 data-testid="abrir-neste-computador"
               >
-                Fazer neste computador ↗
+                Fazer neste dispositivo ↗
               </a>
               <button
                 onClick={() => {
@@ -434,7 +434,7 @@ export function Palco() {
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
             <Numero rotulo="Jornadas concluídas" valor={placar?.jornadasConcluidas} />
             <Numero rotulo="Tempo mediano" valor={placar?.medianaSegundos != null ? `${placar.medianaSegundos.toFixed(1).replace('.', ',')} s` : '—'} />
-            <Numero rotulo="p90 do tempo" valor={placar?.p90Segundos != null ? `${placar.p90Segundos.toFixed(1).replace('.', ',')} s` : '—'} />
+            <Numero rotulo="9 em cada 10 terminaram em até · p90" valor={placar?.p90Segundos != null ? `${placar.p90Segundos.toFixed(1).replace('.', ',')} s` : '—'} />
             <Numero
               rotulo="Dentro de 60 s"
               valor={placar && placar.jornadasConcluidas ? `${Math.round((100 * placar.abaixoDe60) / placar.jornadasConcluidas)}%` : '—'}
@@ -474,7 +474,7 @@ export function Palco() {
                 <b className="text-creme-50">A Lina interrompe.</b> Explica que a decisão é só do investidor e o que acontece depois.
               </li>
               <li>
-                <b className="text-creme-50">Assinatura da própria conta.</b> Só o cotista consegue pedir o resgate; a Glina não tem como fazer por ele.
+                <b className="text-creme-50">Assinatura da própria conta.</b> Só o cotista consegue pedir o resgate; a Glina não consegue resgatar por ele; só pode pausar o fundo por ordem regulatória.
               </li>
               <li>
                 <b className="text-creme-50">Custódia verificada.</b> O dinheiro só sai depois que o verificador confere o registro público, item por item, com

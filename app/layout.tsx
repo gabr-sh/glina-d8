@@ -1,14 +1,13 @@
 import type { Metadata, Viewport } from 'next';
-import { Atkinson_Hyperlegible, Newsreader, Poppins, Saira } from 'next/font/google';
+import { Newsreader, Poppins, Saira } from 'next/font/google';
 import './globals.css';
 
 // Identidade "Linha", alinhada à marca Glina (glina.tech):
-// Poppins na marca, nos títulos e nos botões; Newsreader nos rótulos editoriais; Saira só nos números
-// grandes; e Atkinson Hyperlegible no texto corrido (fonte feita para leitura por quem enxerga com dificuldade).
-const marca = Poppins({ variable: '--fonte-marca', subsets: ['latin'], weight: ['300', '400', '500', '600'] });
+// Poppins na marca, nos títulos, nos botões e no texto corrido; Newsreader nos rótulos editoriais;
+// Saira nos números. (A Atkinson Hyperlegible saiu: o zero cortado dela atrapalhava a leitura de valores.)
+const marca = Poppins({ variable: '--fonte-marca', subsets: ['latin'], weight: ['300', '400', '500', '600', '700'] });
 const serifa = Newsreader({ variable: '--fonte-serifa', subsets: ['latin'], weight: ['400', '500'] });
 const titulo = Saira({ variable: '--fonte-titulo', subsets: ['latin'], weight: ['300', '400', '500', '600'] });
-const texto = Atkinson_Hyperlegible({ variable: '--fonte-texto', subsets: ['latin'], weight: ['400', '700'] });
 
 export const metadata: Metadata = {
   title: 'Glina · Do Pix à cota em 60 segundos',
@@ -32,7 +31,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR" className={`${marca.variable} ${serifa.variable} ${titulo.variable} ${texto.variable} h-full antialiased`}>
+    <html lang="pt-BR" className={`${marca.variable} ${serifa.variable} ${titulo.variable} h-full antialiased`}>
       <body className="min-h-full">{children}</body>
     </html>
   );

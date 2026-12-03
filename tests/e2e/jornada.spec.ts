@@ -49,12 +49,16 @@ async function comprar(page: Page, sessao: string, opcoes: { verificarJargao?: b
   const v = opcoes.verificarJargao ?? false;
   await page.goto(`/app?s=${sessao}`);
   const abertura = page.getByTestId('abertura');
-  // Espera a abertura (novo acesso) ou a tela de valor (acesso já existente) aparecer.
-  await expect(abertura.or(page.getByTestId('valor'))).toBeVisible();
+  const entrar = page.getByTestId('entrar');
+  // Espera a abertura (novo acesso) ou a tela de entrada (quem já tem acesso neste navegador).
+  await expect(abertura.or(entrar)).toBeVisible();
   if (await abertura.isVisible()) {
     await passarBoasVindas(page, v);
     if (v) await semJargao(page, 'criar acesso');
     await page.getByTestId('experimentar').click();
+  } else {
+    if (v) await semJargao(page, 'entrar');
+    await entrar.click();
   }
   await expect(page.getByTestId('valor')).toBeVisible();
   if (v) await semJargao(page, 'valor');
@@ -91,7 +95,7 @@ test('resgate: a Lina explica, o investidor autoriza com Face ID, a custódia co
   await ligarFaceIdVirtual(page);
   await comprar(page, 'E2ERESG');
   await expect(page.getByTestId('recibo')).toBeVisible({ timeout: 30_000 });
-  await page.getByRole('link', { name: 'Ver minhas cotas' }).click();
+  await page.getByRole('link', { name: 'Ir para o início' }).click();
 
   await expect(page.getByTestId('minhas-cotas')).toBeVisible();
   await semJargao(page, 'minhas cotas');
