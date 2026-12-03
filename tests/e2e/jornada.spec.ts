@@ -34,15 +34,27 @@ async function definirCaos(page: Page, sessao: string, caos: object) {
   expect(r.ok()).toBeTruthy();
 }
 
+/** Abertura → três slides de boas-vindas → tela "Criar meu acesso". */
+async function passarBoasVindas(page: Page, v = false) {
+  if (v) await semJargao(page, 'abertura');
+  await page.getByTestId('abertura').click();
+  for (let i = 1; i <= 3; i++) {
+    if (v) await semJargao(page, `boas-vindas ${i}`);
+    await page.getByTestId('proximo').click();
+  }
+  await expect(page.getByTestId('experimentar')).toBeVisible();
+}
+
 async function comprar(page: Page, sessao: string, opcoes: { verificarJargao?: boolean } = {}) {
   const v = opcoes.verificarJargao ?? false;
   await page.goto(`/app?s=${sessao}`);
-  const experimentar = page.getByTestId('experimentar');
-  // Espera a tela inicial (novo acesso) ou a de valor (acesso já existente) aparecer.
-  await expect(experimentar.or(page.getByTestId('valor'))).toBeVisible();
-  if (await experimentar.isVisible()) {
-    if (v) await semJargao(page, 'início');
-    await experimentar.click();
+  const abertura = page.getByTestId('abertura');
+  // Espera a abertura (novo acesso) ou a tela de valor (acesso já existente) aparecer.
+  await expect(abertura.or(page.getByTestId('valor'))).toBeVisible();
+  if (await abertura.isVisible()) {
+    await passarBoasVindas(page, v);
+    if (v) await semJargao(page, 'criar acesso');
+    await page.getByTestId('experimentar').click();
   }
   await expect(page.getByTestId('valor')).toBeVisible();
   if (v) await semJargao(page, 'valor');
@@ -149,6 +161,7 @@ test('webhook forjado enviado direto ao endpoint → 401', async ({ request }) =
 test('sem biometria disponível → caminho de demonstração explícito', async ({ page }) => {
   // Sem autenticador virtual: a criação da passkey falha e oferecemos o modo de demonstração.
   await page.goto('/app?s=E2ESEMBIO');
+  await passarBoasVindas(page);
   await page.getByTestId('experimentar').click();
   await page.getByTestId('sem-biometria').click({ timeout: 30_000 });
   await expect(page.getByTestId('valor')).toBeVisible();
