@@ -214,6 +214,32 @@ test('página de auditoria: o app abre e avança dentro do celular emulado (sem 
   await expect(page.getByTestId('painel-caos')).toBeVisible();
 });
 
+test('seção 3: a falha é contada etapa por etapa, com legenda e resumo no fim', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const secao = page.getByTestId('painel-caos');
+  await secao.getByRole('button', { name: /Webhook repetido/ }).last().click();
+  // Escolher a falha já reproduz; pausa para ir na mão.
+  await secao.getByTestId('falha-reproduzir').click();
+  const etapa = secao.getByTestId('falha-etapa');
+  const legenda = secao.getByTestId('legenda-falha');
+  const total = Number((await etapa.innerText()).match(/de (\d+)/)![1]);
+  let anterior = await legenda.innerText();
+  while ((await etapa.innerText()) !== `Etapa ${total} de ${total}`) {
+    await secao.getByTestId('falha-proxima').click();
+    await expect(legenda).not.toHaveText(anterior);
+    anterior = await legenda.innerText();
+  }
+  await expect(legenda).toContainText('O resultado');
+  await expect(secao.getByTestId('resumo-falha')).toContainText('O problema');
+  await expect(secao.getByTestId('resumo-falha')).toContainText('A defesa');
+  // Voltar uma etapa pelo teclado tira o resumo.
+  await secao.locator('[aria-label^="Simulação da falha"]').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(etapa).toHaveText(`Etapa ${total - 1} de ${total}`);
+  await expect(secao.getByTestId('resumo-falha')).toHaveCount(0);
+});
+
 test('teste por e-mail: só aceita @gmail.com, explica por que o padrão é o rosto e compra até o recibo', async ({ page }) => {
   // Sem autenticador virtual: é o caminho de quem avalia num computador sem biometria.
   const sessao = 'E2EMAIL';

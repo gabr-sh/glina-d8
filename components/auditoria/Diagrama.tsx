@@ -24,7 +24,9 @@ const SLOTS = 9;
 const Y_ESTEIRA = 574;
 const xDoSlot = (k: number) => 994 - BLOCO_L - k * PASSO_BLOCO;
 
-type Pulso = { id: string; de: NoId; para: NoId; cor: string; carga?: string };
+type Pulso = { id: string; de: NoId; para: NoId; cor: string; carga?: string; barrado?: boolean };
+type Choque = { id: string; no: NoId; atraso: number };
+const BATIDA_MS = 950; // pacote barrado: momento em que bate na defesa (45% dos 2,1 s do CSS .pulso-barrado)
 type Onda = { id: string; no: NoId; cor: string; atraso: number };
 type Bloco = { n: number; nosso?: string };
 
@@ -34,16 +36,23 @@ export function Diagrama({
   rotulo = 'Diagrama da arquitetura',
   alturaMax,
   acesso = null,
+  animarInicio = true,
 }: {
   passos: Passo[];
   compacto?: boolean;
   rotulo?: string;
   alturaMax?: number;
   acesso?: TipoAcesso | null;
+  /** false: o que já está na lista ao montar é histórico e não anima (ex.: depois de voltar etapas). */
+  animarInicio?: boolean;
 }) {
   const vistos = useRef<Set<string>>(new Set());
+  const jaRodou = useRef(false);
   const [pulsos, setPulsos] = useState<Pulso[]>([]);
   const [ondas, setOndas] = useState<Onda[]>([]);
+  const [choques, setChoques] = useState<Choque[]>([]);
+  /** Passos cujo pacote ainda está a caminho: a peça de destino só muda quando ele chega. */
+  const [emTransito, setEmTransito] = useState<Set<string>>(() => new Set());
   const [gravando, setGravando] = useState(0);
   const [festa, setFesta] = useState(0);
   const [blocos, esteira] = useEsteira();
@@ -59,15 +68,32 @@ export function Diagrama({
   useEffect(() => {
     const novos = passos.filter((p) => !vistos.current.has(p.id));
     // Primeira carga com muitos passos (histórico): não dispara uma chuva de animações.
-    const primeiraCarga = vistos.current.size === 0 && novos.length > 3;
+    // E, com animarInicio=false, o que já estava na lista quando o diagrama montou.
+    const primeiraCarga = (vistos.current.size === 0 && novos.length > 3) || (!jaRodou.current && !animarInicio);
+    jaRodou.current = true;
     for (const p of novos) vistos.current.add(p.id);
     if (primeiraCarga || novos.length === 0) return;
 
     const recentes = novos.slice(-4);
-    const ps = recentes.filter((p) => p.de && p.de !== p.no).map((p) => ({ id: p.id, de: p.de!, para: p.no, cor: COR[p.tom], carga: p.carga }));
-    const os = recentes.map((p) => ({ id: p.id, no: p.no, cor: COR[p.tom], atraso: p.de && p.de !== p.no ? VIAGEM_MS - 150 : 0 }));
+    const chegada = (p: Passo) => (p.de && p.de !== p.no ? (p.barrado ? BATIDA_MS : VIAGEM_MS - 150) : 0);
+    const ps = recentes
+      .filter((p) => p.de && p.de !== p.no)
+      .map((p) => ({ id: p.id, de: p.de!, para: p.no, cor: COR[p.tom], carga: p.carga, barrado: p.barrado }));
+    const os = recentes.map((p) => ({ id: p.id, no: p.no, cor: COR[p.tom], atraso: chegada(p) }));
+    const cs = recentes.filter((p) => p.efeito === 'impacto' || p.barrado).map((p) => ({ id: p.id, no: p.no, atraso: chegada(p) }));
     setPulsos((atual) => [...atual, ...ps].slice(-8));
     setOndas((atual) => [...atual, ...os].slice(-8));
+    if (cs.length) setChoques((atual) => [...atual.filter((c) => !cs.some((n) => n.no === c.no)), ...cs]);
+    for (const p of recentes.filter((x) => x.de && x.de !== x.no)) {
+      setEmTransito((atual) => new Set(atual).add(p.id));
+      depois(chegada(p), () =>
+        setEmTransito((atual) => {
+          const n = new Set(atual);
+          n.delete(p.id);
+          return n;
+        }),
+      );
+    }
     const cadeia = novos.filter((p) => p.tom === 'cadeia');
     if (cadeia.length) {
       setGravando((g) => g + 1);
@@ -78,9 +104,10 @@ export function Diagrama({
     depois(VIDA_PACOTE_MS, () => {
       setPulsos((atual) => atual.filter((x) => !ps.some((n) => n.id === x.id)));
       setOndas((atual) => atual.filter((x) => !os.some((n) => n.id === x.id)));
+      setChoques((atual) => atual.filter((x) => !cs.some((n) => n.id === x.id)));
     });
      
-  }, [passos, esteira]);
+  }, [passos, esteira, animarInicio]);
 
   // Quando a lista é zerada (simulação reiniciada), esquece o que já viu.
   useEffect(() => {
@@ -89,13 +116,17 @@ export function Diagrama({
       // eslint-disable-next-line react-hooks/set-state-in-effect -- reinício explícito
       setPulsos([]);
       setOndas([]);
+      setChoques([]);
+      setEmTransito(new Set());
       esteira.limpar();
     }
   }, [passos.length, esteira]);
 
+  // O estado das peças só conta o que já chegou; as ligações acendem quando o pacote sai.
+  const chegaram = emTransito.size ? passos.filter((p) => !emTransito.has(p.id)) : passos;
   const ultimoPorNo = new Map<NoId, Passo>();
-  for (const p of passos) ultimoPorNo.set(p.no, p);
-  const ultimo = passos[passos.length - 1];
+  for (const p of chegaram) ultimoPorNo.set(p.no, p);
+  const ultimo = chegaram[chegaram.length - 1];
   const ultimaLigacao = [...passos].reverse().find((p) => p.de && p.de !== p.no);
   const ligacoesUsadas = new Set(passos.filter((p) => p.de).map((p) => `${p.de}>${p.no}`));
   const linkCadeia = [...passos].reverse().find((p) => p.link)?.link;
@@ -153,7 +184,7 @@ export function Diagrama({
       })}
 
       {/* A última ligação usada: fluxo correndo no sentido da informação */}
-      {ultimaLigacao && (
+      {ultimaLigacao && !ultimaLigacao.barrado && (
         <line
           key={`fluxo-${ultimaLigacao.id}`}
           x1={NO[ultimaLigacao.de!].x}
@@ -176,8 +207,10 @@ export function Diagrama({
         const cadeia = n.id === 'blockchain';
         const sub = n.id === 'celular' && acesso === 'email' ? 'e-mail de teste' : n.id === 'celular' && acesso === 'local' ? 'chave no navegador' : n.sub;
         const apagado = comecou && !p;
+        const choque = choques.find((c) => c.no === n.id);
         const conteudo = (
           <g key={n.id} transform={`translate(${n.x - L / 2} ${n.y - A / 2})`} className="no-diagrama" style={{ opacity: apagado ? 0.42 : 1 }}>
+            <g key={choque?.id ?? 'parado'} className={choque ? 'no-tremendo' : undefined} style={choque ? { animationDelay: `${choque.atraso}ms` } : undefined}>
             {eAgora && <rect x="-6" y="-6" width={L + 12} height={A + 12} fill="none" stroke={cor} strokeOpacity="0.5" filter="url(#brilho)" className="no-pulsando" />}
             <rect
               width={L}
@@ -197,6 +230,7 @@ export function Diagrama({
             <text x="18" y="82" fill={cor ?? '#8f8578'} className="text-[15px]">
               {p ? recortar(p.titulo, 24) : 'aguardando'}
             </text>
+            </g>
           </g>
         );
         if (n.id === 'recibo' && linkCadeia)
@@ -213,6 +247,39 @@ export function Diagrama({
 
       {/* Onde mora a chave de quem entrou */}
       {acesso && <SeloDaChave key={acesso} acesso={acesso} />}
+
+      {/* Clarão vermelho onde o problema bate */}
+      {choques.map((c) => {
+        const n = NO[c.no];
+        return (
+          <rect
+            key={`choque-${c.id}`}
+            x={n.x - L / 2}
+            y={n.y - A / 2}
+            width={L}
+            height={A}
+            fill="#E39A80"
+            className="impacto-flash"
+            style={{ animationDelay: `${c.atraso}ms` }}
+          />
+        );
+      })}
+
+      {/* Escudo na peça que se defendeu (fica enquanto a defesa for o último estado dela) */}
+      {NOS.map((n) => {
+        const p = ultimoPorNo.get(n.id);
+        if (p?.efeito !== 'escudo') return null;
+        const atraso = p.de && p.de !== p.no ? 0 : 150; // com pacote, a peça só muda quando ele chega
+        return (
+          <g key={`escudo-${p.id}`} transform={`translate(${n.x + L / 2 - 6} ${n.y - A / 2 + 4})`}>
+            <g className="escudo-surge" style={{ animationDelay: `${atraso}ms` }}>
+              <circle r="24" fill="#D9B07A" opacity="0.18" className="no-pulsando" />
+              <path d="M0,-17 L14,-11 L14,1 C14,10 7,15 0,19 C-7,15 -14,10 -14,1 L-14,-11 Z" fill="#D9B07A" stroke="#1c1915" strokeWidth="2" />
+              <path d="M-6,1 L-1.5,6 L7,-4" fill="none" stroke="#1c1915" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+            </g>
+          </g>
+        );
+      })}
 
       {/* Onda de chegada em cada peça que recebeu algo */}
       {ondas.map((o) => {
@@ -238,10 +305,26 @@ export function Diagrama({
         const a = NO[p.de];
         const b = NO[p.para];
         const largura = p.carga ? Math.min(220, 20 + p.carga.length * 8.6) : 0;
+        // Barrado: para na "porta" da peça (antes da borda), treme e some com um ✕.
+        const t = p.barrado ? Math.max(0.35, 1 - (L / 2 + 34) / Math.max(1, Math.hypot(b.x - a.x, b.y - a.y))) : 1;
+        const vars = {
+          '--x1': `${a.x}px`,
+          '--y1': `${a.y}px`,
+          '--x2': `${b.x}px`,
+          '--y2': `${b.y}px`,
+          '--xm': `${a.x + (b.x - a.x) * t}px`,
+          '--ym': `${a.y + (b.y - a.y) * t}px`,
+        } as React.CSSProperties;
         return (
-          <g key={p.id} className="pulso-diagrama" style={{ '--x1': `${a.x}px`, '--y1': `${a.y}px`, '--x2': `${b.x}px`, '--y2': `${b.y}px` } as React.CSSProperties}>
+          <g key={p.id} className={p.barrado ? 'pulso-barrado' : 'pulso-diagrama'} style={vars}>
             <circle r="12" fill={p.cor} filter="url(#brilho)" />
             <circle r="5" fill="#fbfaf7" />
+            {p.barrado && (
+              <g className="barrado-x">
+                <circle r="17" fill="#1c1915" stroke="#E39A80" strokeWidth="2.5" />
+                <path d="M-7,-7 L7,7 M7,-7 L-7,7" stroke="#E39A80" strokeWidth="3.5" strokeLinecap="round" />
+              </g>
+            )}
             {p.carga && (
               <g transform="translate(0 -30)">
                 <rect x={-largura / 2} y="-15" width={largura} height="28" rx="14" fill="#1c1915" stroke={p.cor} strokeWidth="1.5" />

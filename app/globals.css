@@ -672,3 +672,144 @@ html:has(.pagina-auditoria) body {
     transition: none;
   }
 }
+
+/* ---------- Seção 3 (Tente quebrar): pacote barrado, impacto, escudo, legenda ao vivo ---------- */
+/* Pacote barrado: vai até a "porta" da peça, bate, treme e some. */
+.pulso-barrado {
+  animation: pulso-barrado 2.1s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+@keyframes pulso-barrado {
+  0% {
+    transform: translate(var(--x1), var(--y1));
+    opacity: 0.2;
+  }
+  10% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate(var(--xm), var(--ym));
+  }
+  49% {
+    transform: translate(var(--xm), var(--ym)) translateX(-7px);
+  }
+  53% {
+    transform: translate(var(--xm), var(--ym)) translateX(6px);
+  }
+  57% {
+    transform: translate(var(--xm), var(--ym)) translateX(-4px);
+  }
+  61%,
+  80% {
+    transform: translate(var(--xm), var(--ym));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--xm), var(--ym)) scale(0.4);
+    opacity: 0;
+  }
+}
+.barrado-x {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: barrado-x 1.2s ease-out 0.95s forwards;
+}
+@keyframes barrado-x {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-40deg);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.15) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+/* A peça atingida treme e pisca em vermelho. */
+.no-tremendo {
+  animation: no-tremendo 0.55s ease-in-out both;
+}
+@keyframes no-tremendo {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-8px, 0);
+  }
+  40% {
+    transform: translate(7px, 0);
+  }
+  60% {
+    transform: translate(-5px, 0);
+  }
+  80% {
+    transform: translate(3px, 0);
+  }
+}
+/* Só depois do atraso (quando o pacote bate): antes disso fica invisível. */
+.impacto-flash {
+  opacity: 0;
+  animation: impacto-flash 0.9s ease-out forwards;
+}
+@keyframes impacto-flash {
+  0% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* Escudo que surge na peça que se defendeu. */
+.escudo-surge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: escudo-surge 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+@keyframes escudo-surge {
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-25deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+/* Legenda ao vivo: entra deslizando a cada etapa. */
+.legenda-entra {
+  animation: legenda-entra 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes legenda-entra {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+/* Barra de progresso da etapa atual (enche no tempo da reprodução). */
+.etapa-enchendo {
+  animation: etapa-enchendo var(--dur, 2.6s) linear forwards;
+  transform-origin: left;
+}
+@keyframes etapa-enchendo {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulso-barrado,
+  .barrado-x,
+  .no-tremendo,
+  .impacto-flash,
+  .escudo-surge,
+  .legenda-entra {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+}

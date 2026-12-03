@@ -45,6 +45,10 @@ export type Passo = {
   link?: string;
   /** O que viaja pela ligação (vira a etiqueta do pacote animado): "R$ 1.000", "assinatura", "tx 0x50…". */
   carga?: string;
+  /** O pacote é barrado no caminho: bate na defesa e volta com um ✕ (simulações de falha). */
+  barrado?: boolean;
+  /** Efeito na peça de destino: `impacto` (o problema atinge a peça) ou `escudo` (a peça se defende). */
+  efeito?: 'impacto' | 'escudo';
 };
 
 /** Como a pessoa entrou nesta sessão: muda o que o diagrama mostra no celular. */
