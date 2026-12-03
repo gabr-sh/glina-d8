@@ -1,18 +1,18 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { COR, NO, type Marco, type Passo } from './arquitetura';
 import { virgula } from './useAoVivo';
 
 export function CabecalhoSecao({ numero, rotulo, titulo, children }: { numero: string; rotulo: string; titulo: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <header className="mb-6 max-w-[820px]">
+    <header className="mb-5 max-w-[900px]">
       <p className="l-editorial flex items-center gap-3 text-pessego-400">
         <span className="font-numero text-[13px] text-cacau-500">{numero}</span>
         {rotulo}
       </p>
-      <h2 className="mt-2 font-display text-[32px] font-medium leading-[1.08] tracking-[-0.025em] text-creme-50 sm:text-[38px]">{titulo}</h2>
-      {children && <div className="mt-3 text-[16px] leading-relaxed text-cacau-300">{children}</div>}
+      <h2 className="mt-1.5 font-display text-[26px] font-medium leading-[1.1] tracking-[-0.025em] text-creme-50 sm:text-[32px]">{titulo}</h2>
+      {children && <div className="mt-2 text-[15px] leading-relaxed text-cacau-300">{children}</div>}
     </header>
   );
 }
@@ -27,6 +27,73 @@ export function Celular({ children, largura = 340, className = '' }: { children:
       </div>
     </div>
   );
+}
+
+// Tela lógica de um iPhone 14/15: o app sempre recebe 390 px de largura, como no aparelho.
+const TELA_L = 390;
+const TELA_A = 844;
+const BARRA_STATUS = 47;
+const BORDA = 13;
+
+/**
+ * iPhone em escala: o conteúdo é desenhado em 390 × 844 (tamanho real do aparelho) e a moldura
+ * inteira é reduzida para caber em `largura` × `alturaMax`. Assim o app nunca fica espremido nem
+ * cortado, em qualquer monitor ou zoom do sistema.
+ */
+export function IphoneEscalado({ children, largura, alturaMax }: { children: React.ReactNode; largura: number; alturaMax: number }) {
+  const total = { l: TELA_L + 2 * BORDA, a: TELA_A + 2 * BORDA };
+  const escala = Math.max(0.3, Math.min(largura / total.l, alturaMax / total.a, 1.15));
+  return (
+    <div className="relative shrink-0" style={{ width: total.l * escala, height: total.a * escala }}>
+      <div
+        className="absolute left-0 top-0 origin-top-left rounded-[58px] bg-[#0d0c0a] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7),0_0_0_1.5px_rgba(244,242,237,0.14)]"
+        style={{ width: total.l, height: total.a, padding: BORDA, transform: `scale(${escala})` }}
+      >
+        <div className="relative h-full w-full overflow-hidden rounded-[46px] bg-creme-100">
+          {/* Barra de status do iPhone, fora da área do app (o app começa abaixo dela, como no Safari) */}
+          <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between bg-creme-100 px-8 text-[16px] font-semibold text-tinta" style={{ height: BARRA_STATUS }}>
+            <span className="w-[60px]">9:41</span>
+            <span className="h-[30px] w-[118px] rounded-full bg-[#0d0c0a]" />
+            <span className="flex w-[60px] items-center justify-end gap-1.5" aria-hidden>
+              <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor">
+                <rect x="0" y="8" width="3" height="4" rx="1" />
+                <rect x="5" y="5.5" width="3" height="6.5" rx="1" />
+                <rect x="10" y="3" width="3" height="9" rx="1" />
+                <rect x="15" y="0" width="3" height="12" rx="1" />
+              </svg>
+              <svg width="26" height="12" viewBox="0 0 26 12" fill="none" stroke="currentColor">
+                <rect x="0.5" y="0.5" width="22" height="11" rx="3" strokeOpacity="0.4" />
+                <rect x="2.5" y="2.5" width="18" height="7" rx="1.5" fill="currentColor" stroke="none" />
+              </svg>
+            </span>
+          </div>
+          <div className="absolute inset-x-0 bottom-0" style={{ top: BARRA_STATUS }}>
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Mede o espaço de um elemento (largura) e da janela (altura), para dimensionar o iPhone. */
+export function useEspacoDisponivel<T extends HTMLElement>() {
+  const ref = useRef<T>(null);
+  const [espaco, setEspaco] = useState({ largura: 380, alturaJanela: 900 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const medir = () => setEspaco({ largura: el.clientWidth, alturaJanela: window.innerHeight });
+    medir();
+    const obs = new ResizeObserver(medir);
+    obs.observe(el);
+    window.addEventListener('resize', medir);
+    return () => {
+      obs.disconnect();
+      window.removeEventListener('resize', medir);
+    };
+  }, []);
+  return [ref, espaco] as const;
 }
 
 /** Registro passo a passo, mais novo embaixo, com rolagem automática. */

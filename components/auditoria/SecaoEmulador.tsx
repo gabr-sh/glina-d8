@@ -8,12 +8,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Diagrama } from './Diagrama';
 import { marcosDaJornada, passosAoVivo, TELA_APP } from './arquitetura';
-import { BotaoControle, CabecalhoSecao, Celular, Cronometro, Marcos, Registro } from './pecas';
+import { BotaoControle, CabecalhoSecao, Cronometro, IphoneEscalado, Marcos, Registro, useEspacoDisponivel } from './pecas';
 import type { AoVivo } from './useAoVivo';
 
 export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const [expandido, setExpandido] = useState(false);
   const [foco, setFoco] = useState(false);
+  const [grade, espaco] = useEspacoDisponivel<HTMLDivElement>();
   const [recarga, setRecarga] = useState(0);
   const [reiniciando, setReiniciando] = useState(false);
   /** Quando o iframe atual foi montado e se o app já deu sinal de vida desde então. */
@@ -58,16 +59,23 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
     }
   }
 
-  const larguraCelular = expandido ? 'min(400px, calc((100dvh - 120px) * 0.469 + 22px))' : 'min(340px, 86vw)';
+  // O iPhone cabe inteiro na janela (abaixo da navegação, ou abaixo da barra na tela cheia) e,
+  // em telas largas, ocupa no máximo 40% da largura da seção; no celular, a largura toda.
+  const largo = espaco.largura >= 1024;
+  const alturaCelular = expandido ? espaco.alturaJanela - 96 : Math.min(espaco.alturaJanela - 100, 900);
+  const larguraCelular = largo ? (foco && expandido ? espaco.largura : espaco.largura * 0.4) : Math.min(espaco.largura, 430);
+  // O diagrama não passa de ~55% da janela: cronômetro, marcos e registro ficam à vista logo abaixo.
+  const alturaDiagrama = expandido ? espaco.alturaJanela * 0.5 : Math.min(espaco.alturaJanela * 0.55, 560);
+  const alturaRegistro = Math.max(240, alturaCelular - alturaDiagrama - 110);
 
   return (
-    <section id="emulador" className="scroll-mt-20 pt-20">
-      <CabecalhoSecao numero="02" rotulo="Por dentro, ao vivo" titulo={<>O app real à esquerda da tela. A arquitetura, acendendo, à direita.</>}>
-        Use o celular emulado como se fosse o seu. Cada toque e cada resposta do servidor aparecem no diagrama: quando o Pix é confirmado, quando algo é
-        gravado na blockchain e qual link público prova isso. Se der erro, você vê onde e o que o sistema fez.
+    <section id="emulador" className="pt-16">
+      <CabecalhoSecao numero="02" rotulo="Por dentro, ao vivo" titulo={<>Use o app real. Veja a arquitetura acender.</>}>
+        Cada toque e cada resposta do servidor aparecem no diagrama: quando o Pix é confirmado, quando algo é gravado na blockchain e qual link público
+        prova isso. Se der erro, você vê onde e o que o sistema fez.
       </CabecalhoSecao>
 
-      <div className={`grade-emulador ${expandido ? 'expandida' : ''} ${foco ? 'foco' : ''}`} data-testid="emulador">
+      <div ref={grade} className={`grade-emulador ${expandido ? 'expandida' : ''} ${foco ? 'foco' : ''}`} data-testid="emulador">
         {/* Barra de controles */}
         <div className="area-barra flex flex-wrap items-center gap-2">
           <BotaoControle onClick={reiniciarSimulacao} titulo="Sessão nova e acesso novo: diagrama, registro e cronômetro do zero">
@@ -93,7 +101,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
             <div className="text-[15px] text-creme-50">{telaAtual ? (TELA_APP[telaAtual.tela]?.titulo ?? telaAtual.tela) : 'Abrindo o app…'}</div>
             {telaAtual && TELA_APP[telaAtual.tela]?.detalhe && <div className="text-[12.5px] text-cacau-300">{TELA_APP[telaAtual.tela]?.detalhe}</div>}
           </div>
-          <Marcos marcos={marcos} compacto={expandido} />
+          <Marcos marcos={marcos} compacto />
           {vivo.falhaAtiva ? (
             <div className="border-l-2 border-[#D9B07A] pl-3 text-[13px] text-[#D9B07A]">
               Falha ligada: <b>{vivo.falhaAtiva.titulo}</b>. Faça uma compra e veja o diagrama reagir.
@@ -114,7 +122,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
 
         {/* Celular */}
         <div className="area-celular flex justify-center">
-          <Celular largura={larguraCelular}>
+          <IphoneEscalado largura={larguraCelular} alturaMax={alturaCelular}>
             {vivo.sessao && !reiniciando ? (
               <iframe
                 key={chaveIframe}
@@ -139,7 +147,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
                 )}
               </div>
             )}
-          </Celular>
+          </IphoneEscalado>
         </div>
 
         {/* Diagrama */}
@@ -153,7 +161,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
               <Legenda cor="#8FB8D9" texto="blockchain" />
             </span>
           </div>
-          <Diagrama passos={passos} rotulo="Raio-x da arquitetura ao vivo" />
+          <Diagrama passos={passos} rotulo="Raio-x da arquitetura ao vivo" alturaMax={alturaDiagrama} />
         </div>
 
         {/* Registro */}
@@ -162,7 +170,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
             <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Registro passo a passo</span>
             <span className="text-[11px] text-cacau-500">{passos.length} passos</span>
           </div>
-          <Registro passos={passos} alto={expandido ? 9999 : 300} />
+          <Registro passos={passos} alto={expandido ? 9999 : alturaRegistro} />
         </div>
       </div>
     </section>

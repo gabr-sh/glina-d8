@@ -30,7 +30,7 @@ export function PaginaAuditoria() {
   return (
     <div className="palco pagina-auditoria min-h-dvh">
       <nav className="sticky top-0 z-40 border-b border-white/10 bg-cacau-900/85 backdrop-blur">
-        <div className="mx-auto flex max-w-[1320px] flex-wrap items-center justify-between gap-3 px-5 py-3 lg:px-8">
+        <div className="mx-auto flex max-w-[1840px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 xl:px-10">
           <a href="#teste" className="flex items-center gap-2.5">
             <LogoGlina altura={22} cor="#C9A48A" />
             <span className="font-display text-[14px] font-medium tracking-[0.08em] text-creme-200 uppercase">Hacklab · D-08</span>
@@ -57,7 +57,7 @@ export function PaginaAuditoria() {
         </div>
       </nav>
 
-      <main className="mx-auto max-w-[1320px] px-5 pb-10 lg:px-8">
+      <main className="mx-auto max-w-[1840px] px-4 pb-10 sm:px-6 xl:px-10">
         <SecaoTeste vivo={vivo} />
         <SecaoEmulador vivo={vivo} />
         <SecaoFalhas vivo={vivo} />

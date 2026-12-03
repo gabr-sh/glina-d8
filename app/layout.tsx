@@ -32,7 +32,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="pt-BR" className={`${marca.variable} ${serifa.variable} ${titulo.variable} h-full antialiased`}>
-      <body className="min-h-full">{children}</body>
+      {/* suppressHydrationWarning: extensões do navegador (tradutores, bloqueadores) marcam o <body> antes
+          do React carregar; isso só silencia atributos extras do próprio <body>, não erros das páginas. */}
+      <body className="min-h-full" suppressHydrationWarning>
+        {children}
+      </body>
     </html>
   );
 }

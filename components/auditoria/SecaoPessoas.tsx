@@ -61,7 +61,7 @@ export function SecaoPessoas() {
   const video = fonteDoVideo(p?.video);
 
   return (
-    <section id="pessoas" className="scroll-mt-20 pt-20" data-testid="estudo">
+    <section id="pessoas" className="pt-16" data-testid="estudo">
       <CabecalhoSecao numero="04" rotulo="Testado com pessoas" titulo={<>Gente da persona, fazendo sozinha.</>}>
         Cada pessoa recebeu só a frase “Você tem R$ 1.000 para investir no exterior por este app. Pode começar.”, sem ajuda. Os vídeos mostram a tela do
         celular e as mãos; o cronômetro é o do próprio app.

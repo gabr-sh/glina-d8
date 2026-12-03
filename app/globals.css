@@ -485,26 +485,33 @@ html:has(.pagina-auditoria) body {
   animation: entrada-registro 0.4s ease-out;
 }
 
-/* Celular emulado: o mesmo elemento muda de layout ao expandir (o iframe não recarrega). */
+/* Celular emulado: o mesmo elemento muda de layout ao expandir (o iframe não recarrega).
+   Telas largas: o iPhone numa coluna à esquerda; à direita, o diagrama em cima e, embaixo,
+   cronômetro/marcos ao lado do registro. Telas estreitas: tudo empilhado. */
 .grade-emulador {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'barra' 'celular' 'passos' 'diagrama' 'registro';
+  grid-template-areas: 'barra' 'celular' 'diagrama' 'passos' 'registro';
+  align-items: start;
 }
 .grade-emulador > .area-barra { grid-area: barra; }
 .grade-emulador > .area-passos { grid-area: passos; }
 .grade-emulador > .area-celular { grid-area: celular; }
 .grade-emulador > .area-diagrama { grid-area: diagrama; }
 .grade-emulador > .area-registro { grid-area: registro; }
-@media (min-width: 1100px) {
+@media (min-width: 1024px) {
   .grade-emulador {
-    grid-template-columns: 270px auto minmax(0, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas:
       'barra barra barra'
-      'passos celular diagrama'
-      'passos celular registro';
+      'celular diagrama diagrama'
+      'celular passos registro';
     grid-template-rows: auto auto 1fr;
+  }
+  .grade-emulador > .area-passos,
+  .grade-emulador > .area-registro {
+    align-self: stretch;
   }
 }
 .grade-emulador.expandida {
@@ -517,29 +524,25 @@ html:has(.pagina-auditoria) body {
     radial-gradient(1000px 500px at 70% -10%, rgba(143, 184, 217, 0.08), transparent 60%),
     var(--color-cacau-950);
 }
-@media (min-width: 1100px) {
+@media (min-width: 1024px) {
   .grade-emulador.expandida {
     height: 100dvh;
     overflow: hidden;
-    grid-template-columns: auto minmax(0, 1fr) 360px;
-    grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.9fr);
-    grid-template-areas:
-      'barra barra barra'
-      'celular diagrama registro'
-      'celular passos registro';
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
   .grade-emulador.expandida > .area-passos,
   .grade-emulador.expandida > .area-registro {
     overflow: auto;
-  }
-  .grade-emulador.expandida > .area-celular {
-    align-items: center;
+    min-height: 0;
   }
 }
 .grade-emulador.expandida.foco {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
   grid-template-areas: 'barra' 'celular';
+}
+.grade-emulador.expandida.foco > .area-celular {
+  justify-content: center;
 }
 .grade-emulador.expandida.foco > .area-passos,
 .grade-emulador.expandida.foco > .area-diagrama,

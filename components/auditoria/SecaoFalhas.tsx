@@ -56,7 +56,7 @@ export function SecaoFalhas({ vivo }: { vivo: AoVivo }) {
   const resolvidas = FALHAS.filter((f) => f.status === 'resolvido').length;
 
   return (
-    <section id="falhas" className="scroll-mt-20 pt-20" data-testid="painel-caos">
+    <section id="falhas" className="pt-16" data-testid="painel-caos">
       <CabecalhoSecao numero="03" rotulo="Tente quebrar" titulo={<>Nenhuma falha vira sucesso silencioso.</>}>
         Cada card é uma falha que testamos. <b className="text-creme-100">Simular</b> toca a animação pronta e mostra como a arquitetura reage.{' '}
         <b className="text-creme-100">Fazer de verdade</b> liga a mesma falha no celular emulado para você conferir no sistema real.{' '}

@@ -131,16 +131,16 @@ export function SecaoEntrega({ placar }: { placar: Placar | null }) {
   const ok = todas.filter((l) => l.status === 'ok').length;
 
   return (
-    <section id="entrega" className="scroll-mt-20 pt-20">
+    <section id="entrega" className="pt-16">
       <CabecalhoSecao numero="05" rotulo="Pedido × entregue" titulo={<>O que o desafio pediu, o que entregamos e onde conferir.</>}>
         {ok} de {todas.length} itens entregues por completo. Os parciais dizem exatamente o que falta.
       </CabecalhoSecao>
 
       <div className="space-y-6">
         {PEDIDO.map((g) => (
-          <div key={g.nivel} className="cartao-palco overflow-x-auto">
+          <div key={g.nivel} className="cartao-palco">
             <div className="border-b border-white/10 px-5 py-3 text-[12px] font-semibold uppercase tracking-[0.14em] text-pessego-400">{g.nivel}</div>
-            <table className="w-full min-w-[760px] text-left text-[14px]">
+            <table className="hidden w-full text-left text-[14px] md:table">
               <thead className="text-[11.5px] uppercase tracking-[0.12em] text-cacau-500">
                 <tr>
                   <th className="w-[28%] px-5 py-2 font-medium">Pedido</th>
@@ -174,6 +174,31 @@ export function SecaoEntrega({ placar }: { placar: Placar | null }) {
                 ))}
               </tbody>
             </table>
+            {/* No celular: um cartão por linha, sem rolagem lateral */}
+            <ul className="divide-y divide-white/5 md:hidden">
+              {g.linhas.map((l) => (
+                <li key={l.pedido} className="px-4 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-[15px] font-semibold leading-snug text-creme-50">{l.pedido}</span>
+                    <span className={`shrink-0 text-[12.5px] font-semibold ${SELO[l.status].cor}`}>{SELO[l.status].texto}</span>
+                  </div>
+                  <p className="mt-1.5 text-[14px] leading-snug text-creme-200">{l.entregue}</p>
+                  <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+                    {l.prova.map((p) => (
+                      <a
+                        key={p.href}
+                        href={p.href}
+                        target={p.href.startsWith('#') ? undefined : '_blank'}
+                        rel="noreferrer"
+                        className={`underline ${p.href.startsWith('#') ? 'text-pessego-300' : 'font-mono text-[12px] text-cacau-300'}`}
+                      >
+                        {p.texto}
+                      </a>
+                    ))}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </div>
         ))}
       </div>

@@ -14,7 +14,7 @@ const A = 98; // altura do nó
 
 type Pulso = { id: string; de: NoId; para: NoId; cor: string };
 
-export function Diagrama({ passos, compacto = false, rotulo = 'Diagrama da arquitetura' }: { passos: Passo[]; compacto?: boolean; rotulo?: string }) {
+export function Diagrama({ passos, compacto = false, rotulo = 'Diagrama da arquitetura', alturaMax }: { passos: Passo[]; compacto?: boolean; rotulo?: string; alturaMax?: number }) {
   const vistos = useRef<Set<string>>(new Set());
   const [pulsos, setPulsos] = useState<Pulso[]>([]);
   const [gravando, setGravando] = useState(0);
@@ -54,7 +54,7 @@ export function Diagrama({ passos, compacto = false, rotulo = 'Diagrama da arqui
   const linkCadeia = [...passos].reverse().find((p) => p.link)?.link;
 
   return (
-    <svg viewBox="0 0 1000 540" className="h-auto w-full select-none" role="img" aria-label={rotulo}>
+    <svg viewBox="0 0 1000 540" className="mx-auto block h-auto w-full select-none" style={alturaMax ? { maxHeight: alturaMax } : undefined} role="img" aria-label={rotulo}>
       <defs>
         <filter id="brilho" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="7" result="b" />
