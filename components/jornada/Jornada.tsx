@@ -15,6 +15,7 @@ import { HachurasDePontos } from '@/components/Particulas';
 import { IntroGlina } from '@/components/IntroGlina';
 import { Moldura, BaseEscura, Etapas, Titulo, Aviso, Linha, Carregando, Passo, Cronometro } from './pecas';
 import { BancoFicticio } from './BancoFicticio';
+import { avisarPalco } from '@/lib/avisarPalco';
 import { transicionar, type Direcao } from './transicao';
 import {
   assinar,
@@ -74,6 +75,8 @@ export function Jornada() {
   const linkInicio = `/app/cotas${sessao ? `?s=${sessao}` : ''}`;
 
   const [etapa, setEtapa] = useState<Etapa>('carregando');
+  // Dentro do celular emulado da página de auditoria, conta à página em que tela está.
+  useEffect(() => avisarPalco('compra', etapa), [etapa]);
   const [inicio, setInicio] = useState<number | null>(null);
   const [voltouAgora, setVoltouAgora] = useState(false);
   const [valorTexto, setValorTexto] = useState('1.000');

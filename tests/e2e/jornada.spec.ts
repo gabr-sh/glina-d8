@@ -199,3 +199,17 @@ test('página do projeto mostra QR, painel ao vivo e placar', async ({ page }) =
   await expect(page.getByTestId('painel-caos')).toBeVisible();
   await expect(page.getByText('Medido, não prometido')).toBeVisible();
 });
+
+test('página de auditoria: o app abre e avança dentro do celular emulado (sem derrubar a aba)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const app = page.frameLocator('iframe[title="App Glina rodando no celular emulado"]');
+  await expect(app.getByTestId('abertura').or(app.getByTestId('entrar'))).toBeVisible({ timeout: 20_000 });
+  if (await app.getByTestId('abertura').isVisible()) {
+    await app.getByTestId('abertura').click();
+    await app.getByTestId('proximo').click();
+  }
+  // O app avisa a página em que tela está: o painel "Tela agora" acompanha.
+  await expect(page.getByTestId('emulador')).not.toContainText('Abrindo o app…');
+  await expect(page.getByTestId('painel-caos')).toBeVisible();
+});

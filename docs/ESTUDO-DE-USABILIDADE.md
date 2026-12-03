@@ -43,6 +43,7 @@ A página do projeto tem uma seção que mostra cada participante: o vídeo da j
 2. **Edição.** A gravação de tela é a imagem principal; as mãos ficam numa janela no canto. Sincronize pelo primeiro toque, corte pausas longas e acelere as esperas com o aviso "trecho acelerado". O cronômetro do app continua mostrando o tempo real. Duração final: 30 a 60 s.
 3. **Hospedagem.** YouTube "não listado" (o edital aceita; nunca "privado").
 4. **Dados.** Copie o modelo de `data/estudo.exemplo.json` para `data/estudo.json`, um bloco por pessoa: código (P1, P2…), primeiro nome só com autorização, idade, celular, perfil, rodada, tempo da compra (o do recibo), se terminou sem ajuda, onde travou e o que mudou depois, as três respostas entre aspas, o link do vídeo e o identificador do pedido (`ped_…`, que aparece no endereço do recibo). Mostre também quem travou: um estudo em que todos acertam tudo parece encenado.
+   Os aprendizados gerais vão em `insights` (título, o que observamos, o que mudamos e em quem): aparecem em cards na seção "Testado com pessoas" da página de auditoria. O vídeo pode ser link do YouTube ou um arquivo `.mp4` em `public/`. Enquanto faltar conteúdo, a página mostra espaços marcados "a preencher".
 
 ## Modelo de autorização (LGPD)
 
