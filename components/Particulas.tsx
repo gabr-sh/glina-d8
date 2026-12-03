@@ -101,7 +101,7 @@ export function HachurasDePontos({ alturas, altura, cores, cor = '#8A6E4C', espe
   }, [desenho, altura, cor, espessura, alinhar, duracaoMs, atrasoMs]);
 
   return (
-    <div ref={caixa} className="relative w-full" style={{ height: altura }}>
+    <div ref={caixa} className="relative w-full overflow-hidden" style={{ height: altura }}>
       <canvas ref={tela} aria-hidden className="pointer-events-none absolute inset-0" style={{ opacity: pronto ? 0 : 1, transition: 'opacity 0.5s' }} />
       <div style={{ opacity: pronto ? 1 : 0, transition: 'opacity 0.6s' }}>
         <Hachuras alturas={alturas} cores={cores} cor={cor} espessura={espessura} alinhar={alinhar} altura={altura} />

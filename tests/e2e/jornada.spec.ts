@@ -213,3 +213,41 @@ test('página de auditoria: o app abre e avança dentro do celular emulado (sem 
   await expect(page.getByTestId('emulador')).not.toContainText('Abrindo o app…');
   await expect(page.getByTestId('painel-caos')).toBeVisible();
 });
+
+test('teste por e-mail: só aceita @gmail.com, explica por que o padrão é o rosto e compra até o recibo', async ({ page }) => {
+  // Sem autenticador virtual: é o caminho de quem avalia num computador sem biometria.
+  const sessao = 'E2EMAIL';
+  await page.goto(`/app?s=${sessao}`);
+  await passarBoasVindas(page);
+  await page.getByTestId('usar-email').click();
+
+  const continuar = page.getByTestId('continuar-email');
+  await page.getByTestId('email').fill('jurado@hotmail.com');
+  await expect(continuar).toBeDisabled();
+  await page.getByTestId('email').fill('Jurado.Teste@gmail.com');
+  await expect(continuar).toBeEnabled();
+  await page.getByTestId('por-que-rosto').locator('summary').click();
+  await expect(page.getByTestId('por-que-rosto')).toContainText('nunca sai dele');
+  await semJargao(page, 'entrar com e-mail');
+  await continuar.click();
+
+  await expect(page.getByTestId('valor')).toBeVisible();
+  await page.getByTestId('continuar-valor').click();
+  await expect(page.getByTestId('texto-consentimento')).toContainText('Eu autorizo a compra de');
+  await expect(page.getByText('Você entrou com e-mail')).toBeVisible();
+  await page.getByTestId('confirmar').click();
+  await page.getByTestId('abrir-banco').click();
+  const conectar = page.getByTestId('conectar-banco');
+  const pagar = page.getByRole('button', { name: 'Pagar agora' });
+  await expect(conectar.or(pagar)).toBeVisible();
+  if (await conectar.isVisible()) await conectar.click();
+  await pagar.click();
+  await expect(page.getByTestId('recibo')).toBeVisible({ timeout: 30_000 });
+
+  // O servidor registrou o acesso como e-mail de teste, e a página de auditoria enxerga isso.
+  const painel = await (await page.request.get(`/api/painel/${sessao}`)).json();
+  expect(painel.eventos.some((e: { tipo: string; detalhe?: { tipo?: string } }) => e.tipo === 'acesso_criado' && e.detalhe?.tipo === 'email')).toBe(true);
+  // E recusa e-mail fora do formato, mesmo chamado direto.
+  const r = await page.request.post('/api/sessao/registrar', { data: { credencialId: 'email-x', chavePublica: '0xabc', tipo: 'local', email: 'a@yahoo.com' } });
+  expect(r.status()).toBe(400);
+});

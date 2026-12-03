@@ -7,13 +7,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { Diagrama } from './Diagrama';
-import { marcosDaJornada, passosAoVivo, TELA_APP } from './arquitetura';
+import { acessoDaSessao, marcosDaJornada, passosAoVivo, TELA_APP, type TipoAcesso } from './arquitetura';
+import { Sequencia } from './Sequencia';
 import { BotaoControle, CabecalhoSecao, Cronometro, IphoneEscalado, Marcos, Registro, useEspacoDisponivel } from './pecas';
 import type { AoVivo } from './useAoVivo';
 
 export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const [expandido, setExpandido] = useState(false);
   const [foco, setFoco] = useState(false);
+  const [vista, setVista] = useState<'mapa' | 'sequencia'>('mapa');
   const [grade, espaco] = useEspacoDisponivel<HTMLDivElement>();
   const [recarga, setRecarga] = useState(0);
   const [reiniciando, setReiniciando] = useState(false);
@@ -25,6 +27,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const passos = useMemo(() => passosAoVivo(vivo.painel, vivo.telas), [vivo.painel, vivo.telas]);
   const marcos = marcosDaJornada(vivo.painel, vivo.telas);
   const telaAtual = vivo.telas[vivo.telas.length - 1];
+  const acesso = acessoDaSessao(vivo.painel, vivo.telas);
 
   useEffect(() => {
     if (!expandido) return;
@@ -62,7 +65,8 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   // O iPhone cabe inteiro na janela (abaixo da navegação, ou abaixo da barra na tela cheia) e,
   // em telas largas, ocupa no máximo 40% da largura da seção; no celular, a largura toda.
   const largo = espaco.largura >= 1024;
-  const alturaCelular = expandido ? espaco.alturaJanela - 96 : Math.min(espaco.alturaJanela - 100, 900);
+  // Fora da tela cheia: janela − navegação fixa (52) − barra de controles (~46) − folgas.
+  const alturaCelular = expandido ? espaco.alturaJanela - 96 : Math.min(espaco.alturaJanela - 132, 900);
   const larguraCelular = largo ? (foco && expandido ? espaco.largura : espaco.largura * 0.4) : Math.min(espaco.largura, 430);
   // O diagrama não passa de ~55% da janela: cronômetro, marcos e registro ficam à vista logo abaixo.
   const alturaDiagrama = expandido ? espaco.alturaJanela * 0.5 : Math.min(espaco.alturaJanela * 0.55, 560);
@@ -96,6 +100,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
         {/* Lateral: marcos + cronômetro */}
         <div className="area-passos cartao-palco flex flex-col gap-4 p-4">
           <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} />
+          <JeitosDeEntrar acesso={acesso} />
           <div>
             <div className="mb-2 text-[12px] uppercase tracking-[0.14em] text-cacau-500">Tela agora</div>
             <div className="text-[15px] text-creme-50">{telaAtual ? (TELA_APP[telaAtual.tela]?.titulo ?? telaAtual.tela) : 'Abrindo o app…'}</div>
@@ -152,8 +157,30 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
 
         {/* Diagrama */}
         <div className="area-diagrama cartao-palco p-3">
-          <div className="flex items-center justify-between px-2 pb-1">
-            <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Raio-x da arquitetura · sessão {vivo.sessao}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2">
+            <span className="flex items-center gap-3">
+              <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Raio-x · sessão {vivo.sessao}</span>
+              <span className="flex ring-1 ring-white/15" role="tablist" aria-label="Como ver a arquitetura">
+                {(
+                  [
+                    ['mapa', 'Mapa'],
+                    ['sequencia', 'Sequência'],
+                  ] as const
+                ).map(([id, texto]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    role="tab"
+                    aria-selected={vista === id}
+                    onClick={() => setVista(id)}
+                    className={`px-3 py-1 text-[12.5px] transition-colors ${vista === id ? 'bg-pessego-500 text-creme-50' : 'text-cacau-300 hover:bg-white/5'}`}
+                    data-testid={`vista-${id}`}
+                  >
+                    {texto}
+                  </button>
+                ))}
+              </span>
+            </span>
             <span className="flex gap-3 text-[11px] text-cacau-500">
               <Legenda cor="#A9C6A1" texto="ok" />
               <Legenda cor="#D9B07A" texto="defesa" />
@@ -161,7 +188,15 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
               <Legenda cor="#8FB8D9" texto="blockchain" />
             </span>
           </div>
-          <Diagrama passos={passos} rotulo="Raio-x da arquitetura ao vivo" alturaMax={alturaDiagrama} />
+          {vista === 'mapa' ? (
+            <Diagrama passos={passos} rotulo="Raio-x da arquitetura ao vivo" alturaMax={alturaDiagrama} acesso={acesso} />
+          ) : (
+            <Sequencia passos={passos} alturaMax={alturaDiagrama} />
+          )}
+          <p className="px-2 pt-1 text-center text-[12px] text-cacau-500">
+            O usuário só vê o celular. Todo o resto acontece sem termo técnico na tela.
+            {vista === 'mapa' && ' A esteira embaixo ilustra o ritmo da rede; o bloco azul é a sua compra.'}
+          </p>
         </div>
 
         {/* Registro */}
@@ -183,5 +218,30 @@ function Legenda({ cor, texto }: { cor: string; texto: string }) {
       <span className="inline-block h-2 w-2" style={{ background: cor }} />
       {texto}
     </span>
+  );
+}
+
+/** Os dois jeitos de entrar no teste, com o que está em uso nesta sessão destacado. */
+function JeitosDeEntrar({ acesso }: { acesso: TipoAcesso | null }) {
+  const email = acesso === 'email' || acesso === 'local';
+  return (
+    <div data-testid="jeitos-de-entrar">
+      <div className="mb-1.5 text-[12px] uppercase tracking-[0.14em] text-cacau-500">Como entrar</div>
+      <div className="grid grid-cols-2 gap-1.5 text-[12.5px]">
+        <div className={`px-2.5 py-2 ring-1 ${acesso === 'passkey' ? 'bg-[#7FA37A]/15 ring-[#A9C6A1]/60' : 'ring-white/10'}`}>
+          <div className="font-semibold text-creme-50">🔑 Rosto ou digital</div>
+          <div className="text-cacau-300">padrão · a chave nasce e fica no aparelho</div>
+        </div>
+        <div className={`px-2.5 py-2 ring-1 ${email ? 'bg-[#D9B07A]/15 ring-[#D9B07A]/60' : 'ring-white/10'}`}>
+          <div className="font-semibold text-creme-50">✉ E-mail (teste)</div>
+          <div className="text-cacau-300">qualquer @gmail.com · chave no navegador</div>
+        </div>
+      </div>
+      {email && (
+        <p className="mt-1.5 text-[12px] leading-snug text-[#D9B07A]">
+          Mesmo fluxo e mesma verificação no servidor. A diferença: a chave fica no navegador, sem biometria. Por isso o app usa o rosto no dia a dia.
+        </p>
+      )}
+    </div>
   );
 }

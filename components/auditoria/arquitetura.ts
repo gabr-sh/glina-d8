@@ -43,7 +43,12 @@ export type Passo = {
   detalhe?: string;
   em?: number; // horário (ms) quando veio do servidor
   link?: string;
+  /** O que viaja pela ligação (vira a etiqueta do pacote animado): "R$ 1.000", "assinatura", "tx 0x50…". */
+  carga?: string;
 };
+
+/** Como a pessoa entrou nesta sessão: muda o que o diagrama mostra no celular. */
+export type TipoAcesso = 'passkey' | 'email' | 'local';
 
 export const COR: Record<Tom, string> = {
   ok: '#A9C6A1',
@@ -82,17 +87,27 @@ export type Painel = {
 
 const curto = (s: string | null | undefined, n = 10) => (s ? (s.length > n + 4 ? `${s.slice(0, n)}…` : s) : '');
 
-function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null): Passo | null {
+const reais = (centavos: number) => `R$ ${(centavos / 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`;
+const cotas = (micro: number) => `${(micro / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} cotas`;
+
+function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null, pedido?: Painel['pedidos'][number]): Passo | null {
   const em = new Date(e.criado_em).getTime();
   const base = { id: `ev-${e.id}`, em };
   const d = e.detalhe ?? {};
+  if (e.tipo === 'acesso_criado') {
+    if (d.tipo === 'email')
+      return { ...base, no: 'servidor', de: 'celular', tom: 'alerta', carga: '✉ e-mail de teste', titulo: 'Acesso por e-mail (teste)', detalhe: 'sem biometria: quem assina é uma chave guardada no navegador' };
+    if (d.tipo === 'local')
+      return { ...base, no: 'servidor', de: 'celular', tom: 'alerta', carga: 'chave pública', titulo: 'Acesso sem biometria (demo)', detalhe: 'chave guardada no navegador' };
+    return { ...base, no: 'servidor', de: 'celular', tom: 'ok', carga: '🔑 só a chave pública', titulo: 'Passkey registrada', detalhe: 'a chave privada ficou no aparelho; o servidor guarda só a pública' };
+  }
   if (e.resgate_id) {
-    if (e.tipo === 'resgate_iniciado') return { ...base, no: 'servidor', de: 'celular', tom: 'info', titulo: 'Resgate pedido', detalhe: 'texto em português assinado com a passkey' };
+    if (e.tipo === 'resgate_iniciado') return { ...base, no: 'servidor', de: 'celular', tom: 'info', carga: '✍ ordem assinada', titulo: 'Resgate pedido', detalhe: 'texto em português assinado pelo investidor' };
     if (e.tipo === 'transicao') {
       const para = e.para_estado ?? '';
-      if (para === 'AUTORIZADO') return { ...base, no: 'blockchain', de: 'servidor', tom: 'cadeia', titulo: 'Ordem de resgate gravada na rede', detalhe: `${e.de_estado ?? '∅'} → ${para} · assinada pela conta do cotista` };
-      if (para === 'VERIFICANDO') return { ...base, no: 'custodia', de: 'blockchain', tom: 'info', titulo: 'Custódia conferindo o registro público', detalhe: '6 verificações, uma vez só' };
-      if (para === 'PAGO') return { ...base, no: 'servidor', de: 'custodia', tom: 'ok', titulo: 'Resgate pago (Pix de volta)', detalhe: `${e.de_estado ?? '∅'} → ${para}` };
+      if (para === 'AUTORIZADO') return { ...base, no: 'blockchain', de: 'servidor', tom: 'cadeia', carga: '⛓ ordem', titulo: 'Ordem de resgate gravada na rede', detalhe: `${e.de_estado ?? '∅'} → ${para} · assinada pela conta do cotista` };
+      if (para === 'VERIFICANDO') return { ...base, no: 'custodia', de: 'blockchain', tom: 'info', carga: 'registro público', titulo: 'Custódia conferindo o registro público', detalhe: '6 verificações, uma vez só' };
+      if (para === 'PAGO') return { ...base, no: 'servidor', de: 'custodia', tom: 'ok', carga: 'Pix de volta', titulo: 'Resgate pago (Pix de volta)', detalhe: `${e.de_estado ?? '∅'} → ${para}` };
       if (para === 'RECUSADO') return { ...base, no: 'custodia', tom: 'erro', titulo: 'Custódia recusou o resgate', detalhe: 'registro público não confere: nada é pago' };
       if (para === 'FALHOU') return { ...base, no: 'blockchain', tom: 'erro', titulo: 'Resgate falhou na rede', detalhe: para };
       return { ...base, no: 'servidor', tom: 'info', titulo: `Resgate: ${para}`, detalhe: `${e.de_estado ?? '∅'} → ${para}` };
@@ -100,15 +115,23 @@ function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null): Pas
   }
   switch (e.tipo) {
     case 'pedido_criado':
-      return { ...base, no: 'servidor', de: 'celular', tom: 'info', titulo: 'Pedido criado', detalhe: `prévia de custos calculada · ${d.codigo ?? ''}` };
+      return { ...base, no: 'servidor', de: 'celular', tom: 'info', carga: pedido ? reais(pedido.valorCentavos) : 'pedido', titulo: 'Pedido criado', detalhe: `prévia de custos calculada · ${d.codigo ?? ''}` };
     case 'consentimento_verificado':
-      return { ...base, no: 'servidor', de: 'celular', tom: 'ok', titulo: 'Assinatura conferida', detalhe: 'o texto lido é o texto assinado (passkey P-256)' };
+      return {
+        ...base,
+        no: 'servidor',
+        de: 'celular',
+        tom: 'ok',
+        carga: '✍ assinatura',
+        titulo: 'Assinatura conferida',
+        detalhe: d.tipo === 'local' ? 'o texto lido é o texto assinado (chave de teste do navegador)' : 'o texto lido é o texto assinado (passkey P-256)',
+      };
     case 'assinatura_recusada':
       return { ...base, no: 'servidor', de: 'celular', tom: 'erro', titulo: 'Assinatura recusada', detalhe: 'texto ou chave não conferem: nada é cobrado' };
     case 'kyc_ficticio_aprovado':
       return { ...base, no: 'servidor', tom: 'ok', titulo: 'Cadastro aprovado (fictício)', detalhe: 'cobrança Pix gerada' };
     case 'banco_pagou':
-      return { ...base, no: 'banco', de: 'servidor', tom: 'info', titulo: 'Banco recebeu o Pix', detalhe: 'webhook assinado a caminho' };
+      return { ...base, no: 'banco', de: 'servidor', tom: 'info', carga: pedido ? `Pix ${reais(pedido.valorCentavos)}` : 'Pix', titulo: 'Banco recebeu o Pix', detalhe: 'webhook assinado a caminho' };
     case 'banco_recusou_pagamento':
       return { ...base, no: 'banco', de: 'servidor', tom: 'erro', titulo: 'Banco recusou o pagamento', detalhe: 'nenhum webhook: o app nunca mostra sucesso' };
     case 'webhook_repetido_ignorado':
@@ -118,15 +141,15 @@ function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null): Pas
     case 'pix_extra_devolvido':
       return { ...base, no: 'webhook', de: 'banco', tom: 'alerta', titulo: 'Segundo Pix devolvido', detalhe: 'a cobrança já estava paga' };
     case 'emissao_enviada':
-      return { ...base, no: 'blockchain', de: 'patrocinio', tom: 'cadeia', titulo: 'Gravando na blockchain', detalhe: `tx ${curto(String(d.txHash ?? ''), 14)} · taxa paga pela Glina`, link: linkTx ?? undefined };
+      return { ...base, no: 'blockchain', de: 'patrocinio', tom: 'cadeia', carga: `tx ${curto(String(d.txHash ?? ''), 8)}`, titulo: 'Gravando na blockchain', detalhe: `tx ${curto(String(d.txHash ?? ''), 14)} · taxa paga pela Glina`, link: linkTx ?? undefined };
     case 'transicao': {
       const para = e.para_estado ?? '';
       const trans = `${e.de_estado ?? '∅'} → ${para}`;
       if (para === 'AGUARDANDO_PAGAMENTO') return { ...base, no: 'servidor', tom: 'info', titulo: 'Aguardando o Pix', detalhe: trans };
-      if (para === 'PAGO') return { ...base, no: 'servidor', de: 'webhook', tom: 'ok', titulo: 'Pix confirmado pelo webhook', detalhe: trans };
-      if (para === 'EMITINDO') return { ...base, no: 'patrocinio', de: 'servidor', tom: 'info', titulo: 'Emissão reivindicada (só uma vez)', detalhe: `${trans} · UPDATE … WHERE estado` };
+      if (para === 'PAGO') return { ...base, no: 'servidor', de: 'webhook', tom: 'ok', carga: 'pago ✓', titulo: 'Pix confirmado pelo webhook', detalhe: trans };
+      if (para === 'EMITINDO') return { ...base, no: 'patrocinio', de: 'servidor', tom: 'info', carga: 'emitir 1×', titulo: 'Emissão reivindicada (só uma vez)', detalhe: `${trans} · UPDATE … WHERE estado` };
       if (para === 'EMISSAO_PENDENTE') return { ...base, no: 'blockchain', tom: 'alerta', titulo: 'Rede não respondeu', detalhe: `${trans} · dinheiro protegido, tentando de novo` };
-      if (para === 'CONCLUIDO') return { ...base, no: 'recibo', de: 'blockchain', tom: 'ok', titulo: 'Cotas na carteira · recibo pronto', detalhe: trans, link: linkTx ?? undefined };
+      if (para === 'CONCLUIDO') return { ...base, no: 'recibo', de: 'blockchain', tom: 'ok', carga: pedido ? cotas(pedido.cotasMicro) : 'cotas', titulo: 'Cotas na carteira · recibo pronto', detalhe: trans, link: linkTx ?? undefined };
       if (para === 'EXPIRADO') return { ...base, no: 'servidor', tom: 'erro', titulo: 'Cobrança expirou', detalhe: `${trans} · nada cobrado` };
       if (para === 'VALOR_DIVERGENTE') return { ...base, no: 'webhook', tom: 'erro', titulo: 'Valor diferente do combinado', detalhe: `${trans} · Pix devolvido` };
       if (para === 'FALHA_EMISSAO') return { ...base, no: 'blockchain', tom: 'erro', titulo: 'Rede rejeitou a emissão', detalhe: `${trans} · Pix devolvido` };
@@ -142,11 +165,11 @@ function passoDaEntrega(w: Painel['entregas'][number]): Passo {
   const base = { id: `wh-${w.id}`, em: new Date(w.recebido_em).getTime(), detalhe: `HTTP ${w.status_http} · ${curto(w.end_to_end_id, 14) || 'sem id'}` };
   switch (w.resultado) {
     case 'processado':
-      return { ...base, no: 'webhook', de: 'banco', tom: 'ok', titulo: 'Webhook autêntico recebido' };
+      return { ...base, no: 'webhook', de: 'banco', tom: 'ok', carga: '↯ HMAC ok', titulo: 'Webhook autêntico recebido' };
     case 'repetido':
-      return { ...base, no: 'webhook', de: 'banco', tom: 'alerta', titulo: 'Entrega repetida · bloqueada' };
+      return { ...base, no: 'webhook', de: 'banco', tom: 'alerta', carga: 'repetido ✕', titulo: 'Entrega repetida · bloqueada' };
     case 'assinatura_invalida':
-      return { ...base, no: 'webhook', de: 'banco', tom: 'erro', titulo: 'Webhook forjado · 401' };
+      return { ...base, no: 'webhook', de: 'banco', tom: 'erro', carga: 'forjado ✕', titulo: 'Webhook forjado · 401' };
     case 'valor_divergente':
       return { ...base, no: 'webhook', de: 'banco', tom: 'erro', titulo: 'Valor divergente · devolvido' };
     case 'vencido':
@@ -164,6 +187,7 @@ export const TELA_APP: Record<string, { titulo: string; detalhe?: string; tom?: 
   inicio: { titulo: 'Criar acesso', detalhe: 'rosto, digital ou PIN do aparelho' },
   criando: { titulo: 'Criando a passkey', detalhe: 'a chave nasce no aparelho e nunca sai dele', tom: 'info' },
   'sem-biometria': { titulo: 'Sem biometria', detalhe: 'caminho de demonstração explícito', tom: 'alerta' },
+  email: { titulo: 'Entrar com e-mail (teste)', detalhe: 'qualquer @gmail.com; o app explica por que o padrão é o rosto', tom: 'alerta' },
   valor: { titulo: 'Acesso pronto · escolhendo o valor', detalhe: 'a conta inteligente já tem endereço, mesmo antes de existir na rede', tom: 'ok' },
   confirmar: { titulo: 'Lendo o que vai assinar', detalhe: 'texto em português, nada de 0x…' },
   pix: { titulo: 'Pix na tela', detalhe: 'cobrança com prazo' },
@@ -188,8 +212,8 @@ export function passosAoVivo(painel: Painel | null, telas: TelaAvisada[]): Passo
   }
   if (painel) {
     for (const e of painel.eventos) {
-      const linkTx = painel.pedidos.find((p) => p.id === e.pedido_id)?.linkTransacao ?? atual?.linkTransacao ?? null;
-      const p = passoDoEvento(e, linkTx);
+      const pedido = painel.pedidos.find((p) => p.id === e.pedido_id) ?? atual;
+      const p = passoDoEvento(e, pedido?.linkTransacao ?? null, pedido);
       if (p) lista.push(p);
     }
     for (const w of painel.entregas) lista.push(passoDaEntrega(w));
@@ -198,6 +222,21 @@ export function passosAoVivo(painel: Painel | null, telas: TelaAvisada[]): Passo
     );
   }
   return lista.sort((a, b) => (a.em ?? 0) - (b.em ?? 0));
+}
+
+/** Último acesso criado nesta sessão (evento do servidor), ou a tela de e-mail se ainda está nela. */
+export function acessoDaSessao(painel: Painel | null, telas: TelaAvisada[]): TipoAcesso | null {
+  const ev = (painel?.eventos ?? []).filter((e) => e.tipo === 'acesso_criado').sort((a, b) => Number(b.id) - Number(a.id))[0];
+  const t = ev?.detalhe?.tipo;
+  if (t === 'email' || t === 'local' || t === 'passkey') return t;
+  // Antes de o servidor confirmar (até 1 s): vale a última tela de acesso que o app mostrou.
+  for (let i = telas.length - 1; i >= 0; i--) {
+    const t = telas[i].tela;
+    if (t === 'email') return 'email';
+    if (t === 'criando') return 'passkey';
+    if (t === 'inicio' || t === 'abertura' || t === 'entrar') return null;
+  }
+  return null;
 }
 
 // ---------- Checklist da jornada (seções 1 e 2) ----------
@@ -213,7 +252,9 @@ export function marcosDaJornada(painel: Painel | null, telas: TelaAvisada[]): Ma
   const pago = ['PAGO', 'EMITINDO', 'EMISSAO_PENDENTE', 'CONCLUIDO', 'FALHA_EMISSAO'].includes(estado);
   const resgateFeito = (painel?.resgates ?? []).some((r) => r.estado === 'PAGO');
   const lista = [
-    { id: 'entrar', titulo: 'Entrar com rosto ou digital', sub: 'passkey, sem 12 palavras', feito: vistas.has('valor') || !!atual },
+    acessoDaSessao(painel, telas) === 'email'
+      ? { id: 'entrar', titulo: 'Entrar com e-mail (teste)', sub: 'sem biometria: chave guardada no navegador', feito: tem('acesso_criado') || vistas.has('valor') || !!atual }
+      : { id: 'entrar', titulo: 'Entrar com rosto ou digital', sub: 'passkey, sem 12 palavras', feito: tem('acesso_criado') || vistas.has('valor') || !!atual },
     { id: 'valor', titulo: 'Escolher o valor', sub: 'prévia com todos os custos', feito: !!atual },
     { id: 'assinar', titulo: 'Assinar em português', sub: 'o texto lido é o assinado', feito: tem('consentimento_verificado'), erro: tem('assinatura_recusada') },
     { id: 'pix', titulo: 'Pagar o Pix', sub: 'banco simulado', feito: tem('banco_pagou') || pago, erro: tem('banco_recusou') || estado === 'EXPIRADO' },

@@ -432,21 +432,29 @@ html:has(.pagina-auditoria) body {
   background: var(--color-cacau-900);
 }
 
-/* Pulso que viaja de uma peça a outra no raio-x. */
+/* Pacote que viaja de uma peça a outra no raio-x: vai (68%), fica um instante no destino e some. */
 .pulso-diagrama {
-  animation: viajar-pulso 1.15s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+  animation: viajar-pulso 2.1s cubic-bezier(0.45, 0, 0.25, 1) forwards;
 }
 @keyframes viajar-pulso {
-  from {
+  0% {
     transform: translate(var(--x1), var(--y1));
     opacity: 0.2;
   }
-  15% {
+  10% {
     opacity: 1;
   }
-  to {
+  68% {
     transform: translate(var(--x2), var(--y2));
     opacity: 1;
+  }
+  82% {
+    transform: translate(var(--x2), var(--y2));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--x2), var(--y2));
+    opacity: 0;
   }
 }
 .no-pulsando {
@@ -548,4 +556,119 @@ html:has(.pagina-auditoria) body {
 .grade-emulador.expandida.foco > .area-diagrama,
 .grade-emulador.expandida.foco > .area-registro {
   display: none;
+}
+
+/* ---------- Raio-x: animações da seção 2 (pacotes, ondas, esteira da rede, faíscas) ---------- */
+.no-diagrama {
+  transition: opacity 0.6s ease;
+}
+/* A última ligação usada: tracinhos correndo de quem mandou para quem recebeu. */
+.fluxo-ativo {
+  animation: fluxo-ativo 0.9s linear infinite;
+  opacity: 0.95;
+}
+@keyframes fluxo-ativo {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+/* Onda que sai da peça no momento em que ela recebe o pacote. */
+.onda-no {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: onda-no 1.1s ease-out forwards;
+}
+@keyframes onda-no {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22, 1.5);
+  }
+}
+.selo-chave {
+  animation: selo-chave 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+@keyframes selo-chave {
+  from {
+    opacity: 0;
+    transform: translate(120px, 318px) scale(0.6);
+  }
+}
+/* Blocos da rede: deslizam para a esquerda a cada bloco novo. */
+.bloco-rede {
+  transition: transform 0.8s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.bloco-entra {
+  animation: bloco-entra 0.6s ease-out;
+}
+@keyframes bloco-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+.bloco-nosso {
+  animation: bloco-nosso 1.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes bloco-nosso {
+  0% {
+    opacity: 0;
+    transform: translateY(-60px) scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.06);
+  }
+}
+.faisca {
+  opacity: 0;
+  animation: faisca 1.3s ease-out forwards;
+}
+@keyframes faisca {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.4);
+  }
+}
+/* Linha do tempo (vista "Sequência"): cada mensagem se desenha da origem ao destino. */
+.seq-linha {
+  animation: entrada-registro 0.4s ease-out;
+}
+.seq-traco {
+  stroke-dasharray: 1;
+  animation: seq-traco 0.7s ease-out forwards;
+}
+@keyframes seq-traco {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fluxo-ativo,
+  .onda-no,
+  .selo-chave,
+  .bloco-entra,
+  .bloco-nosso,
+  .faisca,
+  .seq-linha,
+  .seq-traco,
+  .pulso-diagrama,
+  .no-pulsando {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .bloco-rede {
+    transition: none;
+  }
 }

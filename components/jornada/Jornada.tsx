@@ -22,6 +22,8 @@ import {
   biometriaDisponivel,
   criarAcessoComBiometria,
   criarAcessoSemBiometria,
+  criarAcessoPorEmail,
+  EMAIL_DE_TESTE,
   esquecerAcesso,
   entrar,
   lerAcesso,
@@ -45,7 +47,7 @@ import {
 } from '@/lib/dinheiro';
 import type { VisaoPedido } from '@/lib/servicos/pedidos';
 
-type Etapa = 'carregando' | 'abertura' | 'slides' | 'entrar' | 'inicio' | 'criando' | 'sem-biometria' | 'valor' | 'confirmar' | 'pix' | 'acompanhando' | 'recibo' | 'falha';
+type Etapa = 'carregando' | 'abertura' | 'slides' | 'entrar' | 'inicio' | 'criando' | 'sem-biometria' | 'email' | 'valor' | 'confirmar' | 'pix' | 'acompanhando' | 'recibo' | 'falha';
 
 type PedidoCriado = {
   id: string;
@@ -59,7 +61,7 @@ const CHAVE_INICIO = 'glina-inicio-jornada';
 const VALORES_RAPIDOS = [50_000, 100_000, 500_000];
 const ULTIMO_SLIDE = 2;
 /** Telas que ganham uma entrada no histórico: o "voltar" do celular volta uma etapa, em vez de sair do app. */
-const ETAPAS_COM_HISTORICO: Etapa[] = ['slides', 'inicio', 'sem-biometria', 'valor', 'confirmar', 'pix'];
+const ETAPAS_COM_HISTORICO: Etapa[] = ['slides', 'inicio', 'sem-biometria', 'email', 'valor', 'confirmar', 'pix'];
 
 /** Código do pedido sem quebra de linha no hífen ("GL-3R5KC" não vira "GL-" + "3R5KC"). */
 const semQuebra = (texto: string) => texto.replace(/\b(GL|RS)-/g, '$1\u2011');
@@ -92,6 +94,9 @@ export function Jornada() {
   const [aviso, setAviso] = useState<string | null>(null);
   const [bancoConectado, setBancoConectado] = useState(false);
   const [acessoLocal, setAcessoLocal] = useState(false);
+  /** E-mail do acesso de teste (só quando a pessoa entrou por e-mail). */
+  const [emailDoAcesso, setEmailDoAcesso] = useState<string | null>(null);
+  const [emailTexto, setEmailTexto] = useState('');
   const [sistema, setSistema] = useState<Sistema>('outro');
   const fimRef = useRef<number | null>(null);
 
@@ -174,7 +179,9 @@ export function Jornada() {
       .then(async (d: { usuario: { bancoConectado?: boolean } | null }) => {
         setBancoConectado(!!d.usuario?.bancoConectado);
         setSistema(sistemaDoAparelho(navigator.userAgent));
-        setAcessoLocal(lerAcesso()?.tipo === 'local');
+        const guardado = lerAcesso();
+        setAcessoLocal(guardado?.tipo === 'local');
+        setEmailDoAcesso(guardado?.tipo === 'local' ? (guardado.email ?? null) : null);
         if (d.usuario && pedidoAberto) {
           // Veio do Início para continuar um Pix que ficou aberto: retoma do ponto em que parou.
           const v = await fetch(`/api/pedidos/${encodeURIComponent(pedidoAberto)}`, { cache: 'no-store' })
@@ -247,7 +254,7 @@ export function Jornada() {
       const atual = etapaRef.current;
       // Depois do pagamento, voltar não reabre o Pix; e quem já tem acesso não volta para a
       // apresentação nem para "criar acesso". Nos dois casos, o voltar leva ao Início.
-      const telasDeEntrada: Etapa[] = ['abertura', 'slides', 'inicio', 'sem-biometria'];
+      const telasDeEntrada: Etapa[] = ['abertura', 'slides', 'inicio', 'sem-biometria', 'email'];
       const depoisDoPagamento = atual === 'acompanhando' || atual === 'recibo' || atual === 'falha';
       const voltandoParaEntrada = telasDeEntrada.includes(alvo) && !telasDeEntrada.includes(atual);
       if (depoisDoPagamento || voltandoParaEntrada) {
@@ -294,7 +301,7 @@ export function Jornada() {
     }
     setEtapa('criando');
     try {
-      await criarAcessoComBiometria();
+      await criarAcessoComBiometria(sessao);
       irPara('valor');
     } catch (e) {
       const nome = (e as Error)?.name ?? '';
@@ -314,8 +321,31 @@ export function Jornada() {
     setOcupado(true);
     try {
       if (!inicio) comecarCronometro();
-      await criarAcessoSemBiometria();
+      await criarAcessoSemBiometria(sessao);
       setAcessoLocal(true);
+      setEmailDoAcesso(null);
+      irPara('valor');
+    } catch (e) {
+      setErro((e as Error).message);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  /** Acesso de teste por e-mail (fictício): mesmo caminho do modo sem biometria, com o e-mail como rótulo. */
+  async function entrarComEmail() {
+    const email = emailTexto.trim().toLowerCase();
+    if (!EMAIL_DE_TESTE.test(email)) {
+      setErro('Use um e-mail que termine em @gmail.com. Pode ser inventado: não enviamos nada.');
+      return;
+    }
+    setErro(null);
+    setOcupado(true);
+    try {
+      if (!inicio) comecarCronometro();
+      await criarAcessoPorEmail(email, sessao);
+      setAcessoLocal(true);
+      setEmailDoAcesso(email);
       irPara('valor');
     } catch (e) {
       setErro((e as Error).message);
@@ -619,7 +649,15 @@ export function Jornada() {
     return (
       <Moldura>
         <div className="surgir flex flex-1 flex-col">
-          <Titulo sub={acessoLocal ? 'Seu acesso de demonstração continua guardado neste navegador.' : 'Seu acesso continua guardado neste celular.'}>
+          <Titulo
+            sub={
+              emailDoAcesso
+                ? `Seu acesso de teste (${emailDoAcesso}) continua guardado neste navegador.`
+                : acessoLocal
+                  ? 'Seu acesso de demonstração continua guardado neste navegador.'
+                  : 'Seu acesso continua guardado neste celular.'
+            }
+          >
             Que bom te ver
             <br />
             <span className="tom">de novo.</span>
@@ -665,6 +703,14 @@ export function Jornada() {
             <button className="botao-secundario" onClick={entrarDeNovo} disabled={ocupado}>
               {ocupado ? 'Entrando…' : 'Já tenho acesso · Entrar'}
             </button>
+            <button
+              className="block w-full py-1 text-center text-[16px] text-tinta-suave underline underline-offset-4"
+              onClick={() => irPara('email')}
+              disabled={etapa === 'criando'}
+              data-testid="usar-email"
+            >
+              Testar com e-mail, sem rosto ou digital
+            </button>
           </div>
         </div>
       </Moldura>
@@ -694,10 +740,86 @@ export function Jornada() {
             <button className="botao-principal" onClick={semBiometria} disabled={ocupado} data-testid="sem-biometria">
               {ocupado ? <Carregando texto="Preparando…" /> : 'Continuar sem biometria (demonstração)'}
             </button>
-            <button className="botao-secundario" onClick={() => experimentar(true)}>
+            <button className="botao-secundario" onClick={() => irPara('email')}>
+              Testar com e-mail
+            </button>
+            <button className="block w-full py-1 text-center text-[16px] text-tinta-suave underline underline-offset-4" onClick={() => experimentar(true)}>
               Tentar com rosto ou digital
             </button>
           </div>
+        </div>
+      </Moldura>
+    );
+  }
+
+  if (etapa === 'email') {
+    const valido = EMAIL_DE_TESTE.test(emailTexto.trim());
+    return (
+      <Moldura voltar={() => irPara('inicio', 'tras')} cronometro={cronometro}>
+        <div className="surgir flex flex-1 flex-col">
+          <Etapas atual={1} />
+          <Titulo sub="Qualquer endereço que termine em @gmail.com serve. Pode ser inventado: não enviamos nada.">
+            Entrar com e-mail.
+            <br />
+            <span className="tom">Só para o teste.</span>
+          </Titulo>
+          <form
+            className="mt-1"
+            onSubmit={(e) => {
+              e.preventDefault();
+              entrarComEmail();
+            }}
+          >
+            <label htmlFor="email-teste" className="l-rotulo mb-1.5 block text-tinta-suave">
+              Seu e-mail
+            </label>
+            <input
+              id="email-teste"
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="voce@gmail.com"
+              value={emailTexto}
+              onChange={(e) => {
+                setEmailTexto(e.target.value);
+                if (erro) setErro(null);
+              }}
+              className="w-full border-[1.5px] border-tinta bg-transparent px-4 py-3.5 text-[19px] text-tinta outline-none placeholder:text-tinta-suave/60 focus:border-pessego-700"
+              data-testid="email"
+            />
+            {erro && (
+              <div className="mt-3">
+                <Aviso tom="erro">{erro}</Aviso>
+              </div>
+            )}
+            <details className="mt-5 border-l-2 border-pessego-700 pl-3 text-[15px] leading-snug text-tinta" data-testid="por-que-rosto">
+              <summary className="cursor-pointer font-semibold">Por que o normal é o rosto ou a digital?</summary>
+              <ul className="mt-2 space-y-2 text-tinta-suave">
+                <li>
+                  <b className="text-tinta">Com o rosto,</b> a chave que autoriza suas cotas nasce no seu celular e nunca sai dele. Nem a Glina consegue usá-la.
+                </li>
+                <li>
+                  <b className="text-tinta">Com e-mail,</b> essa chave fica guardada neste navegador. Serve para conhecer o app, mas quem usar este aparelho poderia agir por você.
+                </li>
+                <li>
+                  <b className="text-tinta">Por isso,</b> no app de verdade o e-mail serve só para avisos. Comprar e resgatar sempre pedem você.
+                </li>
+              </ul>
+            </details>
+            <div className="mt-4">
+              <FalaDaLina pose="explicando">O resto é igual: você confere o texto, paga o Pix e recebe o recibo.</FalaDaLina>
+            </div>
+            <div className="mt-6 space-y-3">
+              <button type="submit" className="botao-principal" disabled={ocupado || !valido} data-testid="continuar-email">
+                {ocupado ? <Carregando texto="Preparando…" /> : 'Continuar com este e-mail'}
+              </button>
+              <button type="button" className="botao-secundario" onClick={() => irPara('inicio', 'tras')}>
+                Prefiro usar rosto ou digital
+              </button>
+            </div>
+          </form>
         </div>
       </Moldura>
     );
@@ -824,7 +946,11 @@ export function Jornada() {
             </p>
           </section>
           <div className="mt-5">
-            <FalaDaLina pose="explicando">Essa confirmação fica guardada como prova de que foi você quem pediu.</FalaDaLina>
+            <FalaDaLina pose="explicando">
+              {emailDoAcesso
+                ? 'Você entrou com e-mail: a confirmação usa o acesso de teste guardado neste navegador. No app de verdade, seria o seu rosto.'
+                : 'Essa confirmação fica guardada como prova de que foi você quem pediu.'}
+            </FalaDaLina>
           </div>
           {erro && (
             <div className="mt-4">

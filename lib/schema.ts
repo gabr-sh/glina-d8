@@ -154,4 +154,6 @@ CREATE TABLE IF NOT EXISTS caos (
 );
 
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS banco_conectado_em TIMESTAMPTZ;
+-- Acesso de teste por e-mail (fictício): só rótulo; quem assina é a chave guardada no navegador.
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS email TEXT;
 `;

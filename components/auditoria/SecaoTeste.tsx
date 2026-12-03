@@ -75,6 +75,10 @@ export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
               >
                 Fazer neste dispositivo ↗
               </a>
+              <p className="mt-3 border-l-2 border-[#D9B07A] pl-3 text-[13px] leading-snug text-cacau-300" data-testid="dica-email">
+                <b className="text-creme-100">Sem rosto ou digital aqui?</b> No app, toque em “Testar com e-mail”: qualquer endereço @gmail.com serve, até
+                inventado. O app explica por que o padrão é a biometria.
+              </p>
             </div>
           </div>
 
