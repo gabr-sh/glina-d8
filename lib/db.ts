@@ -27,6 +27,8 @@ export interface Db extends Consulta {
 
 async function criarPglite(dir?: string): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite');
+  // O PGlite não cria as pastas do caminho (no Windows isso falhava com ENOENT em .data\pglite).
+  if (dir) (await import('node:fs')).mkdirSync(dir, { recursive: true });
   const pg = dir ? new PGlite(dir) : new PGlite();
   await pg.waitReady;
   const consulta = (alvo: { query: typeof pg.query }): Consulta => ({

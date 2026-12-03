@@ -12,8 +12,10 @@ import { Qr } from '@/components/Qr';
 import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
 import { escalaCotas, linhasDasCotas, Hachuras, LogoGlina, Numero, ReguaSegundos, SimboloGlina, TresBarras } from '@/components/linha';
 import { HachurasDePontos } from '@/components/Particulas';
+import { IntroGlina } from '@/components/IntroGlina';
 import { Moldura, BaseEscura, Etapas, Titulo, Aviso, Linha, Carregando, Passo, Cronometro } from './pecas';
 import { BancoFicticio } from './BancoFicticio';
+import { transicionar, type Direcao } from './transicao';
 import {
   assinar,
   biometriaDisponivel,
@@ -72,6 +74,23 @@ export function Jornada() {
   const [copiado, setCopiado] = useState(false);
   const fimRef = useRef<number | null>(null);
 
+  /** Troca de tela com transição. Toda troca limpa o aviso da tela anterior. */
+  const irPara = useCallback((nova: Etapa, direcao: Direcao = 'frente') => {
+    setErro(null);
+    transicionar(() => setEtapa(nova), direcao);
+  }, []);
+
+  // A intro e a consulta da sessão correm juntas; a primeira tela só aparece quando as duas terminam.
+  const destinoInicial = useRef<Etapa | null>(null);
+  const introAcabou = useRef(false);
+  const seguirDaIntro = useCallback(() => {
+    if (introAcabou.current && destinoInicial.current) irPara(destinoInicial.current);
+  }, [irPara]);
+  const fimDaIntro = useCallback(() => {
+    introAcabou.current = true;
+    seguirDaIntro();
+  }, [seguirDaIntro]);
+
   // Abertura: navegador embutido? já tem acesso?
   useEffect(() => {
     const embutido = navegadorEmbutidoQueBloqueia(navigator.userAgent);
@@ -93,13 +112,15 @@ export function Jornada() {
     fetch('/api/sessao')
       .then((r) => r.json())
       .then((d: { usuario: unknown }) => {
-        if (d.usuario) {
-          setVoltouAgora(true);
-          setEtapa('valor');
-        } else setEtapa('abertura');
+        if (d.usuario) setVoltouAgora(true);
+        destinoInicial.current = d.usuario ? 'valor' : 'abertura';
+        seguirDaIntro();
       })
-      .catch(() => setEtapa('abertura'));
-  }, [router]);
+      .catch(() => {
+        destinoInicial.current = 'abertura';
+        seguirDaIntro();
+      });
+  }, [router, seguirDaIntro]);
 
   const comecarCronometro = useCallback(() => {
     const t = Date.now();
@@ -121,21 +142,22 @@ export function Jornada() {
     // Sem leitor biométrico neste aparelho (ex.: computador sem Windows Hello): em vez de abrir
     // um diálogo do sistema que confunde, explicamos e oferecemos os dois caminhos.
     if (temBiometria === false && !forcar) {
-      setEtapa('sem-biometria');
+      irPara('sem-biometria');
       return;
     }
     setEtapa('criando');
     try {
       await criarAcessoComBiometria();
-      setEtapa('valor');
+      irPara('valor');
     } catch (e) {
       const nome = (e as Error)?.name ?? '';
       const msg = String((e as Error)?.message ?? '');
       if (nome === 'NotAllowedError' || /not allowed|cancel/i.test(msg)) {
-        setErro('A confirmação foi cancelada. Quando quiser, toque de novo.');
-        setEtapa(temBiometria === false ? 'sem-biometria' : 'inicio');
+        if (temBiometria === false) irPara('sem-biometria');
+        else setEtapa('inicio');
+        setErro('Você cancelou o Face ID. Sem problema: toque no botão de novo quando quiser.');
       } else {
-        setEtapa('sem-biometria');
+        irPara('sem-biometria');
       }
     }
   }
@@ -146,7 +168,7 @@ export function Jornada() {
     try {
       if (!inicio) comecarCronometro();
       await criarAcessoSemBiometria();
-      setEtapa('valor');
+      irPara('valor');
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -160,7 +182,7 @@ export function Jornada() {
     try {
       await entrar();
       setVoltouAgora(true);
-      setEtapa('valor');
+      irPara('valor');
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'Não conseguimos confirmar seu acesso neste aparelho.');
     } finally {
@@ -179,9 +201,9 @@ export function Jornada() {
         inicioJornada: new Date(t).toISOString(),
       });
       setPedido(p);
-      setEtapa('confirmar');
+      irPara('confirmar');
     } catch (e) {
-      if (e instanceof ErroApi && e.codigo === 'sem_sessao') setEtapa('inicio');
+      if (e instanceof ErroApi && e.codigo === 'sem_sessao') irPara('inicio', 'tras');
       setErro((e as Error).message);
     } finally {
       setOcupado(false);
@@ -196,7 +218,7 @@ export function Jornada() {
       const assinatura = await assinar(pedido.desafio.desafio);
       const v = await postar<VisaoPedido>(`/api/pedidos/${pedido.id}/consentimento`, { desafioId: pedido.desafio.id, assinatura });
       setVisao(v);
-      setEtapa('pix');
+      irPara('pix');
     } catch (e) {
       if (e instanceof ErroApi && e.codigo === 'desafio_expirado') {
         await continuarComValor();
@@ -215,7 +237,7 @@ export function Jornada() {
       const atual = await fetch(`/api/pedidos/${visao!.id}`, { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       if (atual) setVisao(atual as VisaoPedido);
       setBancoAberto(false);
-      setEtapa('acompanhando');
+      irPara('acompanhando');
     }
     return r;
   }
@@ -231,11 +253,11 @@ export function Jornada() {
         const v = (await r.json()) as VisaoPedido;
         if (!vivo) return;
         setVisao(v);
-        if (v.estado !== 'AGUARDANDO_PAGAMENTO' && etapa === 'pix') setEtapa('acompanhando');
+        if (v.estado !== 'AGUARDANDO_PAGAMENTO' && etapa === 'pix') irPara('acompanhando');
         if (v.estado === 'CONCLUIDO') {
           fimRef.current = Date.now();
-          setEtapa('recibo');
-        } else if (v.final) setEtapa('falha');
+          irPara('recibo');
+        } else if (v.final) irPara('falha');
       } catch {
         /* sem conexão: tenta no próximo ciclo */
       }
@@ -244,24 +266,25 @@ export function Jornada() {
       vivo = false;
       clearInterval(t);
     };
-  }, [visao, etapa]);
+  }, [visao, etapa, irPara]);
 
   /** Pix vencido: gera outro pedido com o mesmo valor, já com o cronômetro zerado. */
   function gerarNovoPix() {
     const t = comecarCronometro();
     setCopiado(false);
-    setPedido(null);
-    setVisao(null);
     continuarComValor(t);
   }
 
   function recomecar() {
-    setCopiado(false);
-    setPedido(null);
-    setVisao(null);
-    setErro(null);
     comecarCronometro();
-    setEtapa('valor');
+    setErro(null);
+    // As limpezas acontecem dentro da transição, para a tela antiga não "piscar" vazia antes de sair.
+    transicionar(() => {
+      setCopiado(false);
+      setPedido(null);
+      setVisao(null);
+      setEtapa('valor');
+    }, 'tras');
   }
 
   const cronometro = ['criando', 'valor', 'confirmar', 'pix', 'acompanhando'].includes(etapa) ? inicio : null;
@@ -269,11 +292,7 @@ export function Jornada() {
   // ───────── telas ─────────
 
   if (etapa === 'carregando') {
-    return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <LogoGlina altura={44} className="pulso" />
-      </div>
-    );
+    return <IntroGlina aoTerminar={fimDaIntro} />;
   }
 
   // Abertura: marca da Glina e a abóbada de hachuras "escorrendo" do topo do bloco grafite.
@@ -300,7 +319,7 @@ export function Jornada() {
             className="botao-principal claro"
             onClick={() => {
               setSlide(0);
-              setEtapa('slides');
+              irPara('slides');
             }}
             data-testid="abertura"
           >
@@ -332,7 +351,7 @@ export function Jornada() {
       {
         titulo: 'Só você move',
         tom: 'suas cotas.',
-        texto: 'Comprar é rápido. Para resgatar, o app para, explica e você decide.',
+        texto: 'Nenhum resgate acontece sem você confirmar com o seu rosto.',
       },
     ];
     const s = slides[slide];
@@ -341,6 +360,14 @@ export function Jornada() {
       <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col" key={slide}>
         <div className="flex flex-col px-6" style={{ paddingTop: 'max(24px, env(safe-area-inset-top))' }}>
           <div className="flex items-center gap-3.5">
+            <button
+              className="-ml-2 px-2 py-2.5 font-display text-[18px] leading-none"
+              onClick={() => (slide === 0 ? irPara('abertura', 'tras') : transicionar(() => setSlide(slide - 1), 'tras'))}
+              aria-label={slide === 0 ? 'Voltar para a abertura' : 'Voltar ao slide anterior'}
+              data-testid="voltar-slide"
+            >
+              ←
+            </button>
             <span className="font-numero text-[14px] font-semibold tracking-[0.06em]">0{slide + 1} / 03</span>
             <div className="grid flex-1 grid-cols-3 gap-1.5" aria-hidden>
               {slides.map((_, i) => (
@@ -350,7 +377,7 @@ export function Jornada() {
             {ultimo ? (
               <span className="w-11" />
             ) : (
-              <button className="py-2.5 font-display text-[16px] font-medium" onClick={() => setEtapa('inicio')} data-testid="pular">
+              <button className="py-2.5 font-display text-[16px] font-medium" onClick={() => irPara('inicio')} data-testid="pular">
                 Pular
               </button>
             )}
@@ -371,7 +398,7 @@ export function Jornada() {
           </div>
           <button
             className="botao-principal claro mt-6"
-            onClick={() => (ultimo ? setEtapa('inicio') : setSlide(slide + 1))}
+            onClick={() => (ultimo ? irPara('inicio') : transicionar(() => setSlide(slide + 1)))}
             data-testid="proximo"
           >
             {ultimo ? 'Vamos começar' : 'Próximo'}
@@ -391,13 +418,13 @@ export function Jornada() {
             <br />
             <span className="tom">Leva 5 segundos.</span>
           </Titulo>
-          <FalaDaLina pose="ola">
-            O iPhone vai perguntar se pode salvar uma <b>chave-senha</b>. É só tocar em <b>Continuar</b>.
-          </FalaDaLina>
-          {erro && (
-            <div className="mt-5">
-              <Aviso>{erro}</Aviso>
-            </div>
+          {/* Se algo der errado aqui (ex.: a pessoa cancelou o Face ID), quem avisa é a própria Lina. */}
+          {erro ? (
+            <FalaDaLina pose="pensando">{erro}</FalaDaLina>
+          ) : (
+            <FalaDaLina pose="ola">
+              O iPhone vai perguntar se pode salvar uma <b>chave-senha</b>. É só tocar em <b>Continuar</b>.
+            </FalaDaLina>
           )}
           <div className="mt-auto space-y-3 pt-8">
             <button className="botao-principal" onClick={() => experimentar()} disabled={etapa === 'criando'} data-testid="experimentar">
@@ -414,7 +441,7 @@ export function Jornada() {
 
   if (etapa === 'sem-biometria') {
     return (
-      <Moldura voltar={() => setEtapa('inicio')} cronometro={cronometro}>
+      <Moldura voltar={() => irPara('inicio', 'tras')} cronometro={cronometro}>
         <div className="surgir flex flex-1 flex-col">
           <Titulo>
             Este aparelho
@@ -538,7 +565,7 @@ export function Jornada() {
       <>Resgate liberado após 30 dias{carenciaSegundos != null ? ` (nesta demonstração, ${textoDuracao(carenciaSegundos)})` : ''}.</>,
     ];
     return (
-      <Moldura cronometro={cronometro} voltar={() => setEtapa('valor')}>
+      <Moldura cronometro={cronometro} voltar={() => irPara('valor', 'tras')}>
         <div className="surgir flex flex-1 flex-col">
           <Titulo rotulo="Antes de pagar">
             Confira o que você
@@ -670,7 +697,7 @@ export function Jornada() {
           {e === 'AGUARDANDO_PAGAMENTO' && (
             <div className="mt-5">
               <Aviso>Ainda não recebemos a confirmação do Pix.</Aviso>
-              <button className="botao-secundario mt-3" onClick={() => setEtapa('pix')}>
+              <button className="botao-secundario mt-3" onClick={() => irPara('pix', 'tras')}>
                 Voltar para o Pix
               </button>
             </div>
@@ -779,7 +806,7 @@ export function Jornada() {
       caso.acao === 'novo-pix'
         ? { texto: 'Gerar novo Pix', onClick: gerarNovoPix }
         : caso.acao === 'inicio'
-          ? { texto: 'Voltar ao início', onClick: () => setEtapa('abertura') }
+          ? { texto: 'Voltar ao início', onClick: () => irPara('abertura', 'tras') }
           : { texto: 'Tentar de novo', onClick: recomecar };
     return (
       <Moldura avatar="pensando">
@@ -822,7 +849,7 @@ export function Jornada() {
 
   return (
     <Moldura>
-      <button className="botao-principal" onClick={() => setEtapa('abertura')}>
+      <button className="botao-principal" onClick={() => irPara('abertura')}>
         Recomeçar
       </button>
     </Moldura>
@@ -877,42 +904,82 @@ function textoDuracao(segundos: number) {
   return `${Math.round(segundos / 3600)} horas`;
 }
 
-/** O caminho do dinheiro: quanto sobra a cada etapa, com hachuras proporcionais ao valor. */
+/**
+ * O caminho do dinheiro: quanto sai em cada desconto e quanto vai para o fundo.
+ * Embaixo, uma régua de 100 linhas (cada linha, 1% do que a pessoa paga) com os custos coloridos:
+ * com valores pequenos a taxa fixa ocupa várias linhas; com valores grandes, quase nenhuma.
+ */
 function CaminhoDoDinheiro({ previa }: { previa: Previa }) {
   const p = previa.parametros;
-  const investidoEmReais = (previa.investidoCentavosUsd * p.cambioMilesimos) / 1000;
-  const etapas = [
-    { rotulo: 'Você paga', valor: formatarReais(previa.valorCentavos), parte: 1, nota: 'Pelo Pix, de uma vez.' },
+  const paraReais = (centavosUsd: number) => Math.round((centavosUsd * p.cambioMilesimos) / 1000);
+  const taxaEmReais = paraReais(previa.taxaCentavosUsd);
+  const fundoEmReais = paraReais(previa.investidoCentavosUsd);
+  const pct = (centavos: number) => (100 * centavos) / previa.valorCentavos;
+  const pctIof = pct(previa.iofCentavos);
+  const pctTaxa = pct(taxaEmReais);
+  const linhasIof = previa.iofCentavos > 0 ? Math.max(1, Math.round(pctIof)) : 0;
+  const linhasTaxa = taxaEmReais > 0 ? Math.max(1, Math.round(pctTaxa)) : 0;
+  const linhasFundo = Math.max(0, 100 - linhasIof - linhasTaxa);
+  const COR = { fundo: '#241F1B', iof: '#A0805A', taxa: '#CFB79E' };
+  const cores = [
+    ...Array.from({ length: linhasFundo }, () => COR.fundo),
+    ...Array.from({ length: linhasIof }, () => COR.iof),
+    ...Array.from({ length: linhasTaxa }, () => COR.taxa),
+  ];
+  const porcento = (n: number) => `${n.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
+  const linhas: { rotulo: string; valor: string; nota?: string; desconto?: boolean; forte?: boolean }[] = [
+    { rotulo: 'Você paga', valor: formatarReais(previa.valorCentavos), nota: 'Pelo Pix, de uma vez.' },
     {
-      rotulo: `Depois do IOF ${(p.iofBps / 100).toLocaleString('pt-BR')}%`,
-      valor: formatarReais(previa.liquidoCentavos),
-      parte: previa.liquidoCentavos / previa.valorCentavos,
+      rotulo: `IOF (${(p.iofBps / 100).toLocaleString('pt-BR')}%)`,
+      valor: `− ${formatarReais(previa.iofCentavos)}`,
       nota: 'Imposto federal sobre o câmbio.',
+      desconto: true,
     },
     {
-      rotulo: 'Em dólar, menos a taxa',
+      rotulo: 'Taxa fixa',
+      valor: `− ${formatarDolares(previa.taxaCentavosUsd)}`,
+      nota: `Cerca de ${formatarReais(taxaEmReais)}. É a mesma em qualquer valor.`,
+      desconto: true,
+    },
+    {
+      rotulo: 'Vai para o fundo',
       valor: formatarDolares(previa.investidoCentavosUsd),
-      parte: investidoEmReais / previa.valorCentavos,
-      nota: `Câmbio R$ ${formatarCambio(p.cambioMilesimos)} e taxa fixa de ${formatarDolares(p.taxaCentavosUsd).replace(',00', '')}.`,
+      nota: `Cerca de ${formatarReais(fundoEmReais)}, no câmbio de R$ ${formatarCambio(p.cambioMilesimos)} por dólar.`,
+      forte: true,
     },
   ];
   return (
-    <div className="mt-6 flex flex-col gap-3">
-      {etapas.map((e) => (
-        <div key={e.rotulo} className="flex flex-col gap-1.5">
-          <div className="l-regua">
-            <span className="l-rotulo">{e.rotulo}</span>
-            <Numero texto={e.valor} tamanho={24} />
-          </div>
-          <div className="flex justify-end">
-            <div style={{ width: `${Math.max(4, Math.min(1, e.parte) * 100)}%` }}>
-              <Hachuras alturas={Array.from({ length: Math.max(2, Math.round(Math.min(1, e.parte) * 48)) }, () => 24)} cor="#A0805A" />
+    <div className="mt-6">
+      <div className="border-t-[1.5px] border-tinta">
+        {linhas.map((l) => (
+          <div key={l.rotulo} className={`py-2.5 ${l.forte ? '' : 'border-b border-cacau-300'}`}>
+            <div className="flex items-baseline justify-between gap-4">
+              <span className={`l-rotulo ${l.desconto ? 'text-pessego-700' : ''}`}>{l.rotulo}</span>
+              <Numero texto={l.valor} tamanho={l.forte ? 28 : 22} className={l.desconto ? 'text-pessego-700' : ''} />
             </div>
+            {l.nota && <div className="mt-0.5 text-[14.5px] text-tinta-suave">{l.nota}</div>}
           </div>
-          <span className="text-[15px] text-tinta-suave">{e.nota}</span>
+        ))}
+      </div>
+      <div className="mt-4">
+        <Hachuras alturas={cores.map(() => 30)} cores={cores} altura={30} />
+        <p className="mt-2 text-[14.5px] text-tinta-suave">Cada linha, 1% do que você paga.</p>
+        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[14.5px]">
+          <Legenda cor={COR.fundo} texto={`Fundo ${porcento(100 - pctIof - pctTaxa)}`} />
+          <Legenda cor={COR.iof} texto={`IOF ${porcento(pctIof)}`} />
+          <Legenda cor={COR.taxa} texto={`Taxa ${porcento(pctTaxa)}`} />
         </div>
-      ))}
+      </div>
     </div>
+  );
+}
+
+function Legenda({ cor, texto }: { cor: string; texto: string }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="h-3 w-3" style={{ background: cor }} aria-hidden />
+      <span className="font-numero">{texto}</span>
+    </span>
   );
 }
 
@@ -920,7 +987,7 @@ function LinhaRecibo({ rotulo, valor, ultima }: { rotulo: string; valor: React.R
   return (
     <div className={`flex items-baseline justify-between gap-3 px-3.5 py-3 ${ultima ? '' : 'border-b border-cacau-300'}`}>
       <span className="l-rotulo text-[12px]">{rotulo}</span>
-      <span className="text-right text-[15.5px]">{valor}</span>
+      <span className="text-right font-numero text-[15.5px]">{valor}</span>
     </div>
   );
 }

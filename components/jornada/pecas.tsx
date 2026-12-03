@@ -110,15 +110,15 @@ export function Titulo({ children, sub, rotulo }: { children: React.ReactNode; s
   );
 }
 
+/** Aviso no padrão Linha: fio fino em cima, um quadradinho com "!" e o texto, sem caixa colorida. */
 export function Aviso({ tom = 'alerta', children }: { tom?: 'alerta' | 'erro' | 'sucesso'; children: React.ReactNode }) {
-  const cores = {
-    alerta: 'border-alerta bg-alerta-claro text-alerta',
-    erro: 'border-erro bg-erro-claro text-erro',
-    sucesso: 'border-sucesso bg-sucesso-claro text-sucesso',
-  }[tom];
+  const cor = { alerta: 'border-alerta text-alerta', erro: 'border-erro text-erro', sucesso: 'border-sucesso text-sucesso' }[tom];
   return (
-    <div role={tom === 'erro' ? 'alert' : 'status'} className={`border-l-[3px] px-4 py-3 text-[16px] leading-snug ${cores}`}>
-      {children}
+    <div role={tom === 'erro' ? 'alert' : 'status'} className={`flex items-start gap-3 border-t-[1.5px] pt-3 ${cor}`}>
+      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center border-[1.5px] border-current font-numero text-[14px] font-semibold" aria-hidden>
+        {tom === 'sucesso' ? '✓' : '!'}
+      </span>
+      <span className="text-[16px] leading-snug text-tinta">{children}</span>
     </div>
   );
 }
@@ -128,7 +128,7 @@ export function Linha({ rotulo, valor, forte }: { rotulo: React.ReactNode; valor
   return (
     <div className="flex items-baseline justify-between gap-4 border-b border-cacau-300 py-3 last:border-0">
       <span className={`l-rotulo text-[12.5px] ${forte ? 'text-tinta' : 'text-tinta-suave'}`}>{rotulo}</span>
-      <span className={`text-right tabular-nums text-tinta ${forte ? 'font-numero text-[22px] font-medium' : 'text-[16px]'}`}>{valor}</span>
+      <span className={`text-right font-numero tabular-nums text-tinta ${forte ? 'text-[22px] font-medium' : 'text-[16.5px]'}`}>{valor}</span>
     </div>
   );
 }

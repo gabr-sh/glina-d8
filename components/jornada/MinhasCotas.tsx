@@ -11,6 +11,7 @@ import { Lina, AvatarLina, FalaDaLina } from '@/components/Lina';
 import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
 import { BarrasCotas, Numero } from '@/components/linha';
 import { Moldura, Titulo, Aviso, Linha, Carregando, Passo } from './pecas';
+import { transicionar, type Direcao } from './transicao';
 import { assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cliente/acesso';
 import { formatarReais, MICRO } from '@/lib/dinheiro';
 
@@ -70,6 +71,12 @@ export function MinhasCotas() {
   const [ocupado, setOcupado] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
 
+  /** Troca de tela com transição; toda troca limpa o aviso da tela anterior. */
+  const irPara = useCallback((nova: Etapa, direcao: Direcao = 'frente') => {
+    setErro(null);
+    transicionar(() => setEtapa(nova), direcao);
+  }, []);
+
   const carregar = useCallback(async () => {
     const r = await fetch('/api/posicao', { cache: 'no-store' });
     if (r.status === 401) return setSemSessao(true);
@@ -93,7 +100,7 @@ export function MinhasCotas() {
       const cotasMicro = fracao === 1 ? pos.cotasMicro : Math.floor(pos.cotasMicro / 2);
       const r = await postar<ResgateIniciado>('/api/resgates', { cotasMicro, sessao });
       setResgate(r);
-      setEtapa('autorizar');
+      irPara('autorizar');
     } catch (e) {
       setErro((e as Error).message);
     } finally {
@@ -125,7 +132,7 @@ export function MinhasCotas() {
         await postar(`/api/resgates/${resgate.id}/autorizar`, { desafioId: resgate.desafio.id, assinatura });
       }
       setAcompanhado(resgate.id);
-      setEtapa('acompanhando');
+      irPara('acompanhando');
     } catch (e) {
       setErro(e instanceof ErroApi ? e.message : 'A autorização não foi concluída. Nada saiu do seu nome. Toque de novo quando quiser.');
     } finally {
@@ -155,14 +162,17 @@ export function MinhasCotas() {
   function abrirResgate(id: string) {
     setVisao(null);
     setAcompanhado(id);
-    setEtapa('acompanhando');
+    irPara('acompanhando');
   }
 
   function voltarParaPosicao() {
-    setEtapa('posicao');
-    setResgate(null);
-    setVisao(null);
-    setAcompanhado(null);
+    setErro(null);
+    transicionar(() => {
+      setEtapa('posicao');
+      setResgate(null);
+      setVisao(null);
+      setAcompanhado(null);
+    }, 'tras');
     carregar();
   }
 
@@ -195,7 +205,7 @@ export function MinhasCotas() {
 
   if (etapa === 'lina') {
     return (
-      <Moldura voltar={() => setEtapa('posicao')}>
+      <Moldura voltar={() => irPara('posicao', 'tras')}>
         <div className="surgir flex flex-1 flex-col" data-testid="lina-explica">
           <div className="mb-2 flex justify-center">
             <Lina pose="alerta" tamanho={170} />
@@ -226,10 +236,10 @@ export function MinhasCotas() {
             </li>
           </ol>
           <div className="mt-auto space-y-3 pt-6">
-            <button className="botao-principal" onClick={() => setEtapa('quantidade')} data-testid="entendi">
+            <button className="botao-principal" onClick={() => irPara('quantidade')} data-testid="entendi">
               Entendi, quero continuar
             </button>
-            <button className="botao-secundario" onClick={() => setEtapa('posicao')}>
+            <button className="botao-secundario" onClick={() => irPara('posicao', 'tras')}>
               Agora não
             </button>
           </div>
@@ -241,7 +251,7 @@ export function MinhasCotas() {
   if (etapa === 'quantidade') {
     const cotasMicro = fracao === 1 ? pos.cotasMicro : Math.floor(pos.cotasMicro / 2);
     return (
-      <Moldura voltar={() => setEtapa('lina')} avatar="alerta">
+      <Moldura voltar={() => irPara('lina', 'tras')} avatar="alerta">
         <div className="surgir flex flex-1 flex-col">
           <Titulo sub={`Você tem ${pos.cotas} cotas.`}>
             Quanto você
@@ -294,7 +304,7 @@ export function MinhasCotas() {
         <div className="px-[22px] pb-5" style={{ paddingTop: 'max(18px, env(safe-area-inset-top))' }}>
           <div className="flex items-center justify-between">
             <AvatarLina pose="alerta" />
-            <button onClick={() => setEtapa('quantidade')} className="py-2 font-display text-[16px] font-medium" aria-label="Voltar">
+            <button onClick={() => irPara('quantidade', 'tras')} className="py-2 font-display text-[16px] font-medium" aria-label="Voltar">
               ← Voltar
             </button>
           </div>
@@ -312,7 +322,7 @@ export function MinhasCotas() {
               </span>
               <h1 className="l-rotulo text-[14px]">Esta decisão é sua</h1>
             </div>
-            <button className="text-[16px] underline underline-offset-4" onClick={() => setEtapa('posicao')}>
+            <button className="text-[16px] underline underline-offset-4" onClick={() => irPara('posicao', 'tras')}>
               Agora não
             </button>
           </div>
@@ -499,7 +509,7 @@ export function MinhasCotas() {
         )}
 
         <div className="mt-auto space-y-3 pt-6">
-          <button className="botao-principal" disabled={pos.cotasMicro <= 0 || faltaMs > 0} onClick={() => setEtapa('lina')} data-testid="resgatar">
+          <button className="botao-principal" disabled={pos.cotasMicro <= 0 || faltaMs > 0} onClick={() => irPara('lina')} data-testid="resgatar">
             Resgatar
           </button>
           <Link href={`/app${sessao ? `?s=${sessao}` : ''}`} className="botao-secundario">
