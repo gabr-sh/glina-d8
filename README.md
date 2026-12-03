@@ -26,9 +26,9 @@ Para a cota ser de verdade do investidor, ele precisa controlar uma conta e assi
 
 ## O que dá para testar agora
 
-1. **A jornada no próprio celular** (QR na página inicial): Face ID → valor → prévia de custos → confirmação → Pix no Banco Fictício → recibo. Medimos do primeiro toque até o recibo.
+1. **A jornada no próprio celular** (QR na página inicial): rosto ou digital → valor (a partir de R$ 500) → prévia de custos → confirmação → Pix no banco de teste, que simula o Pix por biometria do Open Finance → recibo. Medimos do primeiro toque até o recibo.
 2. **O painel "Tente quebrar"**: ligue webhook duplicado, fora de ordem, forjado, valor divergente, pagamento recusado, cobrança vencendo em 20 s, rede indisponível, queda depois do envio ou transação rejeitada. Faça uma compra e veja a defesa acontecer.
-3. **O resgate**: em *Minhas cotas*, depois da carência (2 min na demo; 30 dias no texto do produto).
+3. **O resgate**: no *Início*, depois da carência (2 min na demo; 30 dias no texto do produto).
 4. **O exemplo do guia, à risca**: ligue "Exemplo do guia" no painel → R$ 100 viram 10 cotas; repetir o evento não emite mais 10.
 
 Sem Face ID no computador? O app oferece usar o celular (QR do próprio navegador) ou um **modo sem biometria**, identificado como demonstração.
@@ -45,7 +45,7 @@ Sem Face ID no computador? O app oferece usar o celular (QR do próprio navegado
 | Sem termos técnicos | Linter anti-jargão no build + teste de navegador que lê o texto renderizado | `scripts/linter-jargao.mjs`, `tests/e2e/jornada.spec.ts` |
 | Mensagem em português antes de qualquer assinatura | O desafio assinado é `SHA-256(texto exibido ‖ número único do servidor)` | `lib/autenticacao.ts` |
 
-Resultado atual: **8 testes de contrato, 33 de backend e 10 de navegador passando** (CI em `.github/workflows/ci.yml`).
+Resultado atual: **8 testes de contrato, 39 de backend e 11 de navegador passando** (CI em `.github/workflows/ci.yml`).
 
 ## Arquitetura em 30 segundos
 
@@ -115,6 +115,7 @@ docs/                arquitetura, falhas, Pix, custódia, medição, usabilidade
 - **Pix e rede não compartilham uma transação.** O que é atômico está delimitado em [`docs/CUSTODIA-E-ACESSO.md`](docs/CUSTODIA-E-ACESSO.md); o resto é reconciliado.
 - **Recuperação sem a conta Apple** (guardiões), limite diário e liquidação atômica ficaram fora do escopo por prazo. Explicamos isso na própria tela "E se eu perder o celular?".
 - KYC, banco, PSP e custódia são **simulados**. O QR Pix é propositalmente inválido.
+- **Pagamento simulado.** Os 60 s medidos usam o Pix por biometria (Jornada Sem Redirecionamento do Open Finance), simulado pelo nosso banco de teste. O caminho para produção (PSP + iniciador de pagamento autorizado) está em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md#caminho-para-produção).
 
 ## Equipe
 

@@ -6,7 +6,10 @@ import { flushSync } from 'react-dom';
 
 export type Direcao = 'frente' | 'tras';
 
-type DocumentoComTransicao = Document & { startViewTransition?: (atualizar: () => void) => unknown };
+type TransicaoDeTela = { ready?: Promise<unknown>; finished?: Promise<unknown>; updateCallbackDone?: Promise<unknown> };
+type DocumentoComTransicao = Document & { startViewTransition?: (atualizar: () => void) => TransicaoDeTela | undefined };
+
+const ignorar = () => {};
 
 export function transicionar(mudar: () => void, direcao: Direcao = 'frente') {
   const trocar = () => {
@@ -19,5 +22,10 @@ export function transicionar(mudar: () => void, direcao: Direcao = 'frente') {
     return;
   }
   document.documentElement.dataset.direcao = direcao;
-  doc.startViewTransition(() => flushSync(trocar));
+  const t = doc.startViewTransition(() => flushSync(trocar));
+  // Duas trocas seguidas (ex.: "registrando" → recibo) cancelam a animação anterior. Isso é normal:
+  // a tela muda do mesmo jeito; só evitamos o erro "Transition was skipped" no console.
+  t?.ready?.catch(ignorar);
+  t?.finished?.catch(ignorar);
+  t?.updateCallbackDone?.catch(ignorar);
 }

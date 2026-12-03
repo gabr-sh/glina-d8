@@ -8,3 +8,11 @@ export function navegadorEmbutidoQueBloqueia(ua: string): string | null {
   if (/TikTok|musical_ly/i.test(ua)) return 'TikTok';
   return null;
 }
+
+/** Sistema do aparelho, só para ajustar instruções (iCloud/conta Apple × conta Google). */
+export type Sistema = 'iphone' | 'android' | 'outro';
+export function sistemaDoAparelho(ua: string): Sistema {
+  if (/iPhone|iPad|iPod/i.test(ua)) return 'iphone';
+  if (/Android/i.test(ua)) return 'android';
+  return 'outro';
+}

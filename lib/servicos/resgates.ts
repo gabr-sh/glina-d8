@@ -157,6 +157,24 @@ async function mudarEstado(ctx: Ctx, r: Resgate, de: EstadoResgate, para: Estado
   return ok.length > 0;
 }
 
+/** Depois disso sem terminar, considera-se que a conferência anterior parou (processo encerrado). */
+const CONFERENCIA_PARADA_SEGUNDOS = 10;
+
+/**
+ * Reivindica a conferência de forma atômica. AUTORIZADO → VERIFICANDO só acontece uma vez; um
+ * resgate já em VERIFICANDO só é retomado se a conferência anterior parou há mais de 10 s.
+ */
+async function reivindicarConferencia(ctx: Ctx, r: Resgate) {
+  if (r.estado === 'AUTORIZADO') return mudarEstado(ctx, r, 'AUTORIZADO', 'VERIFICANDO');
+  const retomada = await ctx.db.query(
+    `UPDATE resgates SET atualizado_em = now()
+     WHERE id = $1 AND estado = 'VERIFICANDO' AND atualizado_em < now() - interval '${CONFERENCIA_PARADA_SEGUNDOS} seconds'
+     RETURNING id`,
+    [r.id],
+  );
+  return retomada.length > 0;
+}
+
 /**
  * Verificador da custódia (simulada). Determinístico: mesmas entradas → mesma decisão.
  * Só libera o Pix de volta se TODAS as verificações passarem, e só uma vez por resgate.
@@ -164,7 +182,9 @@ async function mudarEstado(ctx: Ctx, r: Resgate, de: EstadoResgate, para: Estado
 export async function verificarECustodiar(ctx: Ctx, resgateId: string) {
   const r = (await ctx.db.query<Resgate>('SELECT * FROM resgates WHERE id = $1', [resgateId]))[0];
   if (!r || !['AUTORIZADO', 'VERIFICANDO'].includes(r.estado)) return r?.estado;
-  if (r.estado === 'AUTORIZADO') await mudarEstado(ctx, r, 'AUTORIZADO', 'VERIFICANDO');
+  // Uma conferência por vez: só segue quem conseguir "reivindicar" o resgate. As consultas da tela
+  // chegam a cada segundo; sem isso, cada uma rodava as 6 verificações de novo e duplicava a trilha.
+  if (!(await reivindicarConferencia(ctx, r))) return r.estado;
   const usuario = (await ctx.db.query<Usuario>('SELECT * FROM usuarios WHERE id = $1', [r.usuario_id]))[0];
 
   const auditar = (verificacao: string, aprovado: boolean, detalhe: string) =>
@@ -175,7 +195,9 @@ export async function verificarECustodiar(ctx: Ctx, resgateId: string) {
     evento = await ctx.rede.buscarResgate(r.resgate_id_rede as Hex, r.tx_hash);
   } catch (e) {
     if (e instanceof ErroRedeIndisponivel) {
-      await auditar('registro_publico_encontrado', false, 'rede indisponível: nova tentativa na próxima consulta');
+      await auditar('registro_publico_encontrado', false, 'rede indisponível: nova tentativa em alguns segundos');
+      // Libera a reivindicação para a próxima consulta tentar de novo em ~2 s.
+      await ctx.db.query(`UPDATE resgates SET atualizado_em = now() - interval '${CONFERENCIA_PARADA_SEGUNDOS - 2} seconds' WHERE id = $1`, [r.id]);
       return 'VERIFICANDO';
     }
     throw e;

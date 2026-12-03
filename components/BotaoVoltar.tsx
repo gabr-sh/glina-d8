@@ -5,7 +5,14 @@
 
 export function BotaoVoltar({ destino = '/app/cotas', className = '' }: { destino?: string; className?: string }) {
   function voltar() {
-    const veioDoApp = document.referrer.startsWith(location.origin) && history.length > 1;
+    // Navegações dentro do app não mudam o "referrer"; por isso o app marca a aba quando é usado.
+    let marcado = false;
+    try {
+      marcado = sessionStorage.getItem('glina-no-app') === '1';
+    } catch {
+      /* ok */
+    }
+    const veioDoApp = (marcado || document.referrer.startsWith(location.origin)) && history.length > 1;
     if (veioDoApp) history.back();
     else location.href = destino;
   }

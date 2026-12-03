@@ -71,7 +71,12 @@ async function comprar(page: Page, sessao: string, opcoes: { verificarJargao?: b
   await expect(page.getByTestId('abrir-banco')).toBeVisible();
   if (v) await semJargao(page, 'pix');
   await page.getByTestId('abrir-banco').click();
-  await page.getByRole('button', { name: 'Pagar agora' }).click();
+  // Primeira compra: o banco pede uma vez a autorização do Pix por biometria ("Conectar à Glina").
+  const conectar = page.getByTestId('conectar-banco');
+  const pagar = page.getByRole('button', { name: 'Pagar agora' });
+  await expect(conectar.or(pagar)).toBeVisible();
+  if (await conectar.isVisible()) await conectar.click();
+  await pagar.click();
 }
 
 test('jornada completa com Face ID: Pix → cotas → recibo em menos de 60 s, sem jargão', async ({ page }) => {
@@ -179,6 +184,12 @@ test('navegador do Instagram → tela "Abrir no Safari"', async ({ browser }) =>
   await page.goto('/app');
   await expect(page.getByRole('heading', { name: /Abra no Safari/ })).toBeVisible();
   await ctx.close();
+});
+
+test('link errado → página própria em português, com caminho de volta', async ({ page }) => {
+  await page.goto('/recibo/nao-existe');
+  await expect(page.getByRole('heading', { name: /Não achamos/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Ir para o início' })).toBeVisible();
 });
 
 test('página do projeto mostra QR, painel ao vivo e placar', async ({ page }) => {

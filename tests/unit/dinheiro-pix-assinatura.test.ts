@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { P256, PublicKey, Signature, WebAuthnP256 } from 'ox';
-import { calcularPrevia, PARAMETROS_CATALOGO, PARAMETROS_EXEMPLO_GUIA, reaisParaCentavos, formatarCotas } from '@/lib/dinheiro';
+import { calcularPrevia, PARAMETROS_CATALOGO, PARAMETROS_EXEMPLO_GUIA, reaisParaCentavos, formatarCotas, paraCentesimo } from '@/lib/dinheiro';
 import { gerarTxid, gerarEndToEndId, TXID_VALIDO, assinarWebhook, verificarAssinaturaWebhook, pixParaCentavos } from '@/lib/pix';
 import { calcularDesafio, verificarAssinatura } from '@/lib/autenticacao';
 import { podeTransicionar } from '@/lib/estados';
@@ -20,6 +20,24 @@ describe('prévia de custos', () => {
   it('recusa valores fora dos limites', () => {
     expect(() => calcularPrevia(9_999)).toThrow(/mínimo/);
     expect(() => calcularPrevia(10_000_000)).toThrow(/máximo/);
+  });
+  it('catálogo: mínimo de R$ 500 (com R$ 100, a tarifa fixa comeria metade do valor)', () => {
+    expect(() => calcularPrevia(49_999, PARAMETROS_CATALOGO)).toThrow(/R\$\s?500,00/);
+    expect(calcularPrevia(50_000, PARAMETROS_CATALOGO).cotasMicro).toBeGreaterThan(0);
+    // O exemplo do guia, sem custos, continua valendo a partir de R$ 100.
+    expect(calcularPrevia(10_000, PARAMETROS_EXEMPLO_GUIA).cotasMicro).toBe(10_000_000);
+  });
+  it('a conta da tela fecha: pago − IOF − tarifa = o que vai para o fundo', () => {
+    const p = calcularPrevia(100_000, PARAMETROS_CATALOGO);
+    expect(p.taxaCentavos).toBe(5_100);
+    expect(p.fundoCentavos).toBe(100_000 - 1_000 - 5_100);
+  });
+  it('cotas na tela são truncadas, e as partes somam o todo', () => {
+    expect(formatarCotas(18_411_000)).toBe('18,41');
+    expect(formatarCotas(945_000)).toBe('0,94');
+    const metade = paraCentesimo(Math.floor(18_411_000 / 2));
+    expect(formatarCotas(metade)).toBe('9,20');
+    expect(formatarCotas(18_411_000 - metade)).toBe('9,21');
   });
   it('lê o que a pessoa digita', () => {
     expect(reaisParaCentavos('R$ 1.000,50')).toBe(100_050);

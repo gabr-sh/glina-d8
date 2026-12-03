@@ -1,6 +1,6 @@
 # Pix simulado
 
-**Referência:** especificação pública da API Pix do Banco Central — [github.com/bacen/pix-api](https://github.com/bacen/pix-api), versão 2.x, consultada em 01/12/2026 (recursos `cob` e callback de webhook `POST {webhookUrl}/pix`). Nada aqui acessa o arranjo Pix; em produção seria necessário contratar um PSP.
+**Referência:** especificação pública da API Pix do Banco Central — [github.com/bacen/pix-api](https://github.com/bacen/pix-api), versão 2.x, consultada em 01/12/2026 (recursos `cob` e callback de webhook `POST {webhookUrl}/pix`). Nada aqui acessa o arranjo Pix. Em produção, o recebimento iria para um PSP e a confirmação por biometria para um iniciador de pagamento autorizado pelo Banco Central; ver [Caminho para produção](ARQUITETURA.md#caminho-para-produção).
 
 ## Cobrança (`lib/pix.ts › montarCobranca`)
 

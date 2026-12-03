@@ -24,7 +24,7 @@ function Conteudo() {
       </div>
       <h1 className="l-titulo mt-2">Abra no {iphone ? 'Safari' : 'seu navegador'}</h1>
       <p className="l-texto mt-3 text-[17px]">
-        Você abriu o link pelo navegador do {app}, que não deixa usar o Face ID em sites. É rapidinho:
+        Você abriu o link pelo navegador do {app}, que não deixa usar o rosto ou a digital em sites. É rapidinho:
       </p>
       <ol className="mt-5 border-t-[1.5px] border-tinta text-[17px]">
         <li className="flex gap-3 border-b border-cacau-300 py-3">

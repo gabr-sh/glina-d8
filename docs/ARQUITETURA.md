@@ -65,6 +65,18 @@ Cobrança, confirmação, emissão e recibo são estados separados. A tela de su
 - Webhook: HMAC-SHA256 com carimbo de tempo e janela de 5 minutos; comparação em tempo constante.
 - Contrato: `AccessControl`, `Pausable` com motivo obrigatório e público, circulação só entre contas aprovadas.
 
+## Caminho para produção
+
+Hoje o pagamento é simulado por um serviço nosso, como o edital pede. Em produção, ele seria trocado por dois serviços contratados, sem mudar o resto do sistema.
+
+**Recebimento do Pix (PSP).** A cobrança e o aviso de pagamento já seguem a API Pix do Banco Central (`cob` e webhook `POST /pix` com `endToEndId`). Trocar o banco fictício por um PSP real muda o endereço e as credenciais, não o formato.
+
+**Pix por biometria (iniciador de pagamento).** Para a pessoa não sair do app, a Glina contrataria um iniciador de pagamento autorizado pelo Banco Central (por exemplo Belvo, Pluggy ou Iniciador) que ofereça a Jornada Sem Redirecionamento do Open Finance. Na primeira compra, a pessoa vai uma vez ao app do banco para autorizar; nas seguintes, confirma só com a biometria do celular. A Jornada Sem Redirecionamento é obrigatória para os bancos do Pix desde 2 de janeiro de 2026 ([Finsiders Brasil](https://finsidersbrasil.com.br/pagamentos/pagamento-por-pix-via-open-finance-entra-em-nova-fase-vai-pegar)), então os 60 segundos não dependem de algo que ainda vá existir. A tela "Conectar à Glina" e a confirmação no banco de teste simulam exatamente esse fluxo (`components/jornada/BancoFicticio.tsx`, `POST /api/banco/conectar`). Com escala, a Glina poderia se tornar ela mesma iniciadora; hoje, contratar um iniciador já autorizado é o caminho rápido.
+
+**O que não muda.** A proteção contra emissão duplicada é a mesma: o `endToEndId` como chave única, a trava por cobrança e a recusa do pagamento repetido no contrato. Um Pix extra para a mesma cobrança continua sendo devolvido.
+
+**Outras peças simuladas.** O cadastro (hoje toda conta é aprovada) passaria a um fornecedor de verificação de identidade. A custódia simulada viraria a conta do custodiante, com o mesmo verificador de eventos do contrato. A rede de teste daria lugar à rede principal, com o contrato auditado.
+
 ## Fora do escopo (por prazo)
 
 Guardiões de recuperação, limite diário, comprovante compartilhável, liquidação atômica Pix↔cota e regras de concentração/jurisdição no contrato. Ver [`CUSTODIA-E-ACESSO.md`](CUSTODIA-E-ACESSO.md).

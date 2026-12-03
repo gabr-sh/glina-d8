@@ -7,7 +7,9 @@ export const GET = rota(async () => {
   const u = await usuarioAtual(ctx);
   // A chave pública não é segredo: permite remontar a conta num aparelho novo.
   return ok({
-    usuario: u ? { id: u.id, tipo: u.tipo_assinante, credencialId: u.credencial_id, chavePublica: u.chave_publica } : null,
+    usuario: u
+      ? { id: u.id, tipo: u.tipo_assinante, credencialId: u.credencial_id, chavePublica: u.chave_publica, bancoConectado: !!u.banco_conectado_em }
+      : null,
   });
 });
 

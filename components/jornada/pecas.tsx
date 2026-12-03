@@ -34,7 +34,7 @@ export function Moldura({
           ) : avatar ? (
             <AvatarLina pose={avatar} />
           ) : (
-            <Link href="/app" aria-label="Início" className="py-2">
+            <Link href="/app/cotas" aria-label="Início" className="py-2">
               <LogoGlina altura={26} />
             </Link>
           )}

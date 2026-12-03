@@ -23,20 +23,23 @@ import {
   criarAcessoSemBiometria,
   esquecerAcesso,
   entrar,
+  lerAcesso,
   postar,
   ErroApi,
 } from '@/lib/cliente/acesso';
-import { navegadorEmbutidoQueBloqueia } from '@/lib/cliente/navegador';
+import { navegadorEmbutidoQueBloqueia, sistemaDoAparelho, type Sistema } from '@/lib/cliente/navegador';
 import {
   calcularPrevia,
   formatarCambio,
   formatarCotas,
   formatarDolares,
   formatarReais,
+  minimoDe,
   reaisParaCentavos,
   MICRO,
+  PARAMETROS_CATALOGO,
   VALOR_MAXIMO_CENTAVOS,
-  VALOR_MINIMO_CENTAVOS,
+  type Parametros,
   type Previa,
 } from '@/lib/dinheiro';
 import type { VisaoPedido } from '@/lib/servicos/pedidos';
@@ -54,6 +57,11 @@ type PedidoCriado = {
 const CHAVE_INICIO = 'glina-inicio-jornada';
 const VALORES_RAPIDOS = [50_000, 100_000, 500_000];
 const ULTIMO_SLIDE = 2;
+/** Telas que ganham uma entrada no histórico: o "voltar" do celular volta uma etapa, em vez de sair do app. */
+const ETAPAS_COM_HISTORICO: Etapa[] = ['slides', 'inicio', 'sem-biometria', 'valor', 'confirmar', 'pix'];
+
+/** Código do pedido sem quebra de linha no hífen ("GL-3R5KC" não vira "GL-" + "3R5KC"). */
+const semQuebra = (texto: string) => texto.replace(/\b(GL|RS)-/g, '$1\u2011');
 
 export function Jornada() {
   const router = useRouter();
@@ -61,6 +69,8 @@ export function Jornada() {
   const sessao = params.get('s');
   /** Veio do botão "Investir" da tela Início: compra nova, já com acesso confirmado. */
   const veioDoInicio = params.get('investir') === '1';
+  /** Veio do Início para continuar um Pix que ficou aberto. */
+  const pedidoAberto = params.get('pedido');
   const linkInicio = `/app/cotas${sessao ? `?s=${sessao}` : ''}`;
 
   const [etapa, setEtapa] = useState<Etapa>('carregando');
@@ -74,21 +84,60 @@ export function Jornada() {
   const [bancoAberto, setBancoAberto] = useState(false);
   const [temBiometria, setTemBiometria] = useState<boolean | null>(null);
   const [slide, setSlide] = useState(0);
-  const [carenciaSegundos, setCarenciaSegundos] = useState<number | null>(null);
+  const [parametros, setParametros] = useState<Parametros>(PARAMETROS_CATALOGO);
   const [copiado, setCopiado] = useState(false);
+  const [aviso, setAviso] = useState<string | null>(null);
+  const [bancoConectado, setBancoConectado] = useState(false);
+  const [acessoLocal, setAcessoLocal] = useState(false);
+  const [sistema, setSistema] = useState<Sistema>('outro');
   const fimRef = useRef<number | null>(null);
 
-  /** Troca de tela com transição. Toda troca limpa o aviso da tela anterior. */
-  const irPara = useCallback((nova: Etapa, direcao: Direcao = 'frente') => {
+  // Histórico do navegador: cada etapa principal vira uma entrada, e o "voltar" do celular
+  // (gesto do iPhone, botão do Android) volta uma etapa. `pilha` espelha as entradas que criamos.
+  const pilha = useRef<Etapa[]>([]);
+  const etapaRef = useRef<Etapa>('carregando');
+
+  /**
+   * Troca de tela com transição. Toda troca limpa o aviso da tela anterior.
+   * Avançar cria uma entrada no histórico; voltar para a etapa anterior usa o próprio histórico,
+   * para o botão da tela e o "voltar" do celular andarem juntos.
+   */
+  const irPara = useCallback((nova: Etapa, direcao: Direcao = 'frente', comHistorico = true) => {
+    const p = pilha.current;
+    if (comHistorico && direcao === 'tras') {
+      const anterior = p.length >= 2 ? p[p.length - 2] : p.length === 1 ? destinoInicial.current : null;
+      if (anterior === nova) {
+        try {
+          window.history.back(); // o tratamento de "popstate" abaixo faz a troca de tela
+          return;
+        } catch {
+          /* segue sem histórico */
+        }
+      }
+    }
     setErro(null);
     transicionar(() => setEtapa(nova), direcao);
+    if (!comHistorico) return;
+    try {
+      if (direcao === 'frente' && ETAPAS_COM_HISTORICO.includes(nova) && p[p.length - 1] !== nova) {
+        window.history.pushState({ glinaEtapa: nova }, '');
+        p.push(nova);
+      } else if (direcao === 'tras' && p.length) {
+        // Voltou para uma tela que não é a anterior: a entrada atual passa a representá-la.
+        window.history.replaceState({ ...(window.history.state ?? {}), glinaEtapa: nova }, '');
+        p[p.length - 1] = nova;
+      }
+    } catch {
+      /* sem histórico: a jornada funciona igual, só sem o voltar do sistema */
+    }
   }, []);
 
   // A intro e a consulta da sessão correm juntas; a primeira tela só aparece quando as duas terminam.
   const destinoInicial = useRef<Etapa | null>(null);
   const introAcabou = useRef(false);
   const seguirDaIntro = useCallback(() => {
-    if (introAcabou.current && destinoInicial.current) irPara(destinoInicial.current);
+    // A primeira tela ocupa a entrada de histórico da própria página (não cria outra).
+    if (introAcabou.current && destinoInicial.current) irPara(destinoInicial.current, 'frente', false);
   }, [irPara]);
   const fimDaIntro = useCallback(() => {
     introAcabou.current = true;
@@ -103,6 +152,11 @@ export function Jornada() {
       return;
     }
     biometriaDisponivel().then(setTemBiometria);
+    try {
+      sessionStorage.setItem('glina-no-app', '1'); // permite que "← Voltar" das páginas avulsas volte para cá
+    } catch {
+      /* ok */
+    }
     // O início salvo só serve para não perder a contagem se a página recarregar no meio da compra.
     // Nunca reaproveita uma jornada antiga (mais de 10 min) nem a de quem está começando uma compra nova.
     try {
@@ -112,13 +166,27 @@ export function Jornada() {
     } catch {
       /* ok */
     }
-    fetch('/api/config')
-      .then((r) => r.json())
-      .then((c: { carenciaSegundos?: number }) => setCarenciaSegundos(c.carenciaSegundos ?? null))
-      .catch(() => {});
     fetch('/api/sessao')
       .then((r) => r.json())
-      .then((d: { usuario: unknown }) => {
+      .then(async (d: { usuario: { bancoConectado?: boolean } | null }) => {
+        setBancoConectado(!!d.usuario?.bancoConectado);
+        setSistema(sistemaDoAparelho(navigator.userAgent));
+        setAcessoLocal(lerAcesso()?.tipo === 'local');
+        if (d.usuario && pedidoAberto) {
+          // Veio do Início para continuar um Pix que ficou aberto: retoma do ponto em que parou.
+          const v = await fetch(`/api/pedidos/${encodeURIComponent(pedidoAberto)}`, { cache: 'no-store' })
+            .then((r) => (r.ok ? (r.json() as Promise<VisaoPedido>) : null))
+            .catch(() => null);
+          if (v) {
+            setVisao(v);
+            const t = v.inicioJornada ? new Date(v.inicioJornada).getTime() : Date.now();
+            setInicio(t);
+            destinoInicial.current =
+              v.estado === 'AGUARDANDO_PAGAMENTO' ? 'pix' : v.estado === 'CONCLUIDO' ? 'recibo' : v.final ? 'falha' : 'acompanhando';
+            seguirDaIntro();
+            return;
+          }
+        }
         if (d.usuario && veioDoInicio) {
           // Compra nova a partir do Início: o cronômetro começa agora (o toque em "Investir").
           const t = Date.now();
@@ -131,8 +199,9 @@ export function Jornada() {
           }
           destinoInicial.current = 'valor';
         } else {
-          // Quem já tem acesso pula a apresentação, mas confirma o rosto de novo.
-          destinoInicial.current = d.usuario ? 'entrar' : 'abertura';
+          // Quem já tem acesso (sessão aberta ou acesso guardado neste aparelho, ex.: depois de "Sair")
+          // pula a apresentação, mas confirma de novo que é a mesma pessoa.
+          destinoInicial.current = d.usuario || lerAcesso() ? 'entrar' : 'abertura';
         }
         seguirDaIntro();
       })
@@ -140,7 +209,62 @@ export function Jornada() {
         destinoInicial.current = 'abertura';
         seguirDaIntro();
       });
-  }, [router, seguirDaIntro, veioDoInicio]);
+  }, [router, seguirDaIntro, veioDoInicio, pedidoAberto, sessao]);
+
+  // Parâmetros de preço da sessão (o palco pode ligar o "Exemplo do guia"): a prévia da tela Valor
+  // usa exatamente os mesmos números que o servidor vai usar no pedido. Relê a cada vez que a tela abre.
+  useEffect(() => {
+    if (etapa !== 'valor') return;
+    let vivo = true;
+    fetch(`/api/config${sessao ? `?s=${encodeURIComponent(sessao)}` : ''}`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((c: { parametros?: Parametros }) => {
+        if (vivo && c.parametros) setParametros(c.parametros);
+      })
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [etapa, sessao]);
+
+  // "Voltar" do celular ou do navegador: volta uma etapa da jornada.
+  const pedidoRef = useRef<PedidoCriado | null>(null);
+  const visaoRef = useRef<VisaoPedido | null>(null);
+  useEffect(() => {
+    // O tratamento do "voltar" lê o estado mais recente por estas referências.
+    etapaRef.current = etapa;
+    pedidoRef.current = pedido;
+    visaoRef.current = visao;
+  }, [etapa, pedido, visao]);
+  useEffect(() => {
+    const aoVoltar = (e: PopStateEvent) => {
+      const alvo = ((e.state as { glinaEtapa?: Etapa } | null)?.glinaEtapa ?? destinoInicial.current) as Etapa | null;
+      if (!alvo) return;
+      pilha.current.pop();
+      const atual = etapaRef.current;
+      // Depois do pagamento, voltar não reabre o Pix; e quem já tem acesso não volta para a
+      // apresentação nem para "criar acesso". Nos dois casos, o voltar leva ao Início.
+      const telasDeEntrada: Etapa[] = ['abertura', 'slides', 'inicio', 'sem-biometria'];
+      const depoisDoPagamento = atual === 'acompanhando' || atual === 'recibo' || atual === 'falha';
+      const voltandoParaEntrada = telasDeEntrada.includes(alvo) && !telasDeEntrada.includes(atual);
+      if (depoisDoPagamento || voltandoParaEntrada) {
+        router.push(linkInicio);
+        return;
+      }
+      // Etapa que não faz mais sentido (ex.: Pix já pago ou desistido): pula para a anterior.
+      const invalida =
+        (alvo === 'confirmar' && !pedidoRef.current) ||
+        (alvo === 'pix' && !(visaoRef.current?.pix && visaoRef.current.estado === 'AGUARDANDO_PAGAMENTO'));
+      if (invalida) {
+        window.history.back();
+        return;
+      }
+      setErro(null);
+      transicionar(() => setEtapa(alvo), 'tras');
+    };
+    window.addEventListener('popstate', aoVoltar);
+    return () => window.removeEventListener('popstate', aoVoltar);
+  }, [router, linkInicio]);
 
   const comecarCronometro = useCallback(() => {
     const t = Date.now();
@@ -175,7 +299,7 @@ export function Jornada() {
       if (nome === 'NotAllowedError' || /not allowed|cancel/i.test(msg)) {
         if (temBiometria === false) irPara('sem-biometria');
         else setEtapa('inicio');
-        setErro('Você cancelou o Face ID. Sem problema: toque no botão de novo quando quiser.');
+        setErro('Você cancelou a confirmação. Sem problema: toque no botão de novo quando quiser.');
       } else {
         irPara('sem-biometria');
       }
@@ -188,6 +312,7 @@ export function Jornada() {
     try {
       if (!inicio) comecarCronometro();
       await criarAcessoSemBiometria();
+      setAcessoLocal(true);
       irPara('valor');
     } catch (e) {
       setErro((e as Error).message);
@@ -211,8 +336,14 @@ export function Jornada() {
     }
   }
 
+  /** Trava contra toque duplo: um pedido por toque, mesmo que o botão ainda não tenha desabilitado. */
+  const criandoPedido = useRef(false);
+
   async function continuarComValor(novoInicio?: number) {
+    if (criandoPedido.current) return;
+    criandoPedido.current = true;
     setErro(null);
+    setAviso(null);
     setOcupado(true);
     const t = novoInicio ?? inicio ?? comecarCronometro();
     try {
@@ -227,6 +358,7 @@ export function Jornada() {
       if (e instanceof ErroApi && e.codigo === 'sem_sessao') irPara('inicio', 'tras');
       setErro((e as Error).message);
     } finally {
+      criandoPedido.current = false;
       setOcupado(false);
     }
   }
@@ -249,6 +381,11 @@ export function Jornada() {
     } finally {
       setOcupado(false);
     }
+  }
+
+  async function conectarBanco() {
+    await postar('/api/banco/conectar', {});
+    setBancoConectado(true);
   }
 
   async function pagarNoBanco() {
@@ -316,7 +453,8 @@ export function Jornada() {
     continuarComValor(t);
   }
 
-  function recomecar() {
+  /** Compra nova, com o cronômetro zerado ("Investir de novo", "Tentar de novo"). */
+  function recomecar(direcao: Direcao = 'frente', avisoNaTela: string | null = null) {
     comecarCronometro();
     setErro(null);
     // As limpezas acontecem dentro da transição, para a tela antiga não "piscar" vazia antes de sair.
@@ -324,9 +462,32 @@ export function Jornada() {
       setCopiado(false);
       setPedido(null);
       setVisao(null);
+      setAviso(avisoNaTela);
       setVoltouAgora(true); // a tela Valor ganha "← Voltar" para o Início
       setEtapa('valor');
-    }, 'tras');
+    }, direcao);
+    try {
+      if (pilha.current.length) {
+        window.history.replaceState({ ...(window.history.state ?? {}), glinaEtapa: 'valor' }, '');
+        pilha.current[pilha.current.length - 1] = 'valor';
+      }
+    } catch {
+      /* ok */
+    }
+  }
+
+  /** "Desistir (nada foi cobrado)": encerra a cobrança no servidor e volta para o valor. */
+  async function desistir() {
+    const id = visao?.id;
+    setOcupado(true);
+    try {
+      if (id) await postar(`/api/pedidos/${id}/desistir`, {});
+    } catch {
+      /* se falhar, a cobrança vence sozinha em poucos minutos; nada é cobrado do mesmo jeito */
+    } finally {
+      setOcupado(false);
+    }
+    recomecar('tras', 'Pix cancelado. Nada foi cobrado.');
   }
 
   const cronometro = ['criando', 'valor', 'confirmar', 'pix', 'acompanhando'].includes(etapa) ? inicio : null;
@@ -387,13 +548,13 @@ export function Jornada() {
       },
       {
         titulo: 'Você entra',
-        tom: 'com o seu rosto.',
+        tom: 'com o rosto ou a digital.',
         texto: 'Sem senha para decorar. O seu celular é a chave.',
       },
       {
         titulo: 'Só você move',
         tom: 'suas cotas.',
-        texto: 'Nenhum resgate acontece sem você confirmar com o seu rosto.',
+        texto: 'Nenhum resgate acontece sem você confirmar no seu celular.',
       },
     ];
     const s = slides[slide];
@@ -455,7 +616,7 @@ export function Jornada() {
     return (
       <Moldura>
         <div className="surgir flex flex-1 flex-col">
-          <Titulo sub="Seu acesso continua guardado neste celular.">
+          <Titulo sub={acessoLocal ? 'Seu acesso de demonstração continua guardado neste navegador.' : 'Seu acesso continua guardado neste celular.'}>
             Que bom te ver
             <br />
             <span className="tom">de novo.</span>
@@ -463,11 +624,11 @@ export function Jornada() {
           {erro ? (
             <FalaDaLina pose="pensando">{erro}</FalaDaLina>
           ) : (
-            <FalaDaLina pose="ola">Confirme com o seu rosto para continuar.</FalaDaLina>
+            <FalaDaLina pose="ola">{acessoLocal ? 'Toque em Entrar para continuar.' : 'Confirme com o seu rosto ou digital para continuar.'}</FalaDaLina>
           )}
           <div className="mt-auto space-y-3 pt-8">
             <button className="botao-principal" onClick={entrarDeNovo} disabled={ocupado} data-testid="entrar">
-              {ocupado ? <Carregando texto="Confirme com seu rosto…" /> : 'Entrar com Face ID'}
+              {ocupado ? <Carregando texto={acessoLocal ? 'Entrando…' : 'Confirme no seu celular…'} /> : 'Entrar'}
             </button>
             <button className="block w-full py-2 text-center text-[16px] text-tinta-suave underline underline-offset-4" onClick={usarOutroAcesso} disabled={ocupado}>
               Não é você? Usar outro acesso
@@ -480,25 +641,23 @@ export function Jornada() {
 
   if (etapa === 'inicio' || etapa === 'criando') {
     return (
-      <Moldura cronometro={cronometro}>
+      <Moldura cronometro={cronometro} voltar={etapa === 'inicio' ? () => irPara('slides', 'tras') : undefined}>
         <div className="surgir flex flex-1 flex-col">
           <Etapas atual={1} />
-          <Titulo sub="O Face ID cria uma chave que fica só no seu celular. Sem senha para criar nem decorar.">
+          <Titulo sub="Seu rosto ou sua digital cria uma chave que fica só no seu celular. Sem senha para criar nem decorar.">
             Primeiro, seu acesso.
             <br />
             <span className="tom">Leva 5 segundos.</span>
           </Titulo>
-          {/* Se algo der errado aqui (ex.: a pessoa cancelou o Face ID), quem avisa é a própria Lina. */}
+          {/* Se algo der errado aqui (ex.: a pessoa cancelou a confirmação), quem avisa é a própria Lina. */}
           {erro ? (
             <FalaDaLina pose="pensando">{erro}</FalaDaLina>
           ) : (
-            <FalaDaLina pose="ola">
-              O iPhone vai perguntar se pode salvar uma <b>chave-senha</b>. É só tocar em <b>Continuar</b>.
-            </FalaDaLina>
+            <FalaDaLina pose="ola">{AVISO_CHAVE[sistema]}</FalaDaLina>
           )}
           <div className="mt-auto space-y-3 pt-8">
             <button className="botao-principal" onClick={() => experimentar()} disabled={etapa === 'criando'} data-testid="experimentar">
-              {etapa === 'criando' ? <Carregando texto="Confirme com seu rosto…" /> : 'Criar meu acesso com Face ID'}
+              {etapa === 'criando' ? <Carregando texto="Confirme no seu celular…" /> : 'Criar meu acesso'}
             </button>
             <button className="botao-secundario" onClick={entrarDeNovo} disabled={ocupado}>
               {ocupado ? 'Entrando…' : 'Já tenho acesso · Entrar'}
@@ -521,7 +680,7 @@ export function Jornada() {
           <FalaDaLina pose="pensando">Tudo bem! Dá para continuar de outro jeito.</FalaDaLina>
           <div className="l-texto mt-6 space-y-4 text-[17px]">
             <p>Você pode seguir com um acesso guardado só neste navegador. Ele serve para conhecer a demonstração.</p>
-            <p>No celular, com Face ID, a experiência é a completa: abra este endereço no Safari ou no Chrome.</p>
+            <p>No celular, com rosto ou digital, a experiência é a completa: abra este endereço no Safari ou no Chrome.</p>
           </div>
           {erro && (
             <div className="mt-4">
@@ -543,7 +702,8 @@ export function Jornada() {
 
   if (etapa === 'valor') {
     const centavos = reaisParaCentavos(valorTexto);
-    const previa = previaLocal(centavos);
+    const previa = previaLocal(centavos, parametros);
+    const minimo = minimoDe(parametros);
     return (
       <Moldura
         cronometro={cronometro}
@@ -586,7 +746,10 @@ export function Jornada() {
               <input
                 inputMode="decimal"
                 value={valorTexto}
-                onChange={(e) => setValorTexto(e.target.value.replace(/[^\d.,]/g, ''))}
+                onChange={(e) => {
+                  setAviso(null);
+                  setValorTexto(e.target.value.replace(/[^\d.,]/g, '').replace(/^0+(?=\d)/, ''));
+                }}
                 className="l-numero w-full min-w-0 bg-transparent text-[60px] text-tinta outline-none"
                 data-testid="valor"
                 aria-label="Valor em reais"
@@ -594,13 +757,21 @@ export function Jornada() {
             </div>
           </label>
           <span className="mt-2 text-[16px] text-tinta-suave">
-            Toque no valor para mudar. Mínimo {formatarReais(VALOR_MINIMO_CENTAVOS).replace(',00', '')}.
+            Toque no valor para mudar. Mínimo {formatarReais(minimo).replace(',00', '')}.
           </span>
+          {aviso && (
+            <div className="mt-3">
+              <Aviso>{aviso}</Aviso>
+            </div>
+          )}
           <div className="mt-4 grid grid-cols-3 gap-2">
             {VALORES_RAPIDOS.map((v) => (
               <button
                 key={v}
-                onClick={() => setValorTexto((v / 100).toLocaleString('pt-BR'))}
+                onClick={() => {
+                  setAviso(null);
+                  setValorTexto((v / 100).toLocaleString('pt-BR'));
+                }}
                 className={`border-[1.5px] py-2.5 font-display text-[16px] font-medium ${
                   centavos === v ? 'border-tinta bg-tinta text-creme-100' : 'border-cacau-300 text-tinta'
                 }`}
@@ -616,7 +787,7 @@ export function Jornada() {
               <Aviso>
                 {centavos > VALOR_MAXIMO_CENTAVOS
                   ? `O máximo por pessoa nesta demonstração é ${formatarReais(VALOR_MAXIMO_CENTAVOS).replace(',00', '')}. Escolha um valor menor.`
-                  : `Escolha um valor a partir de ${formatarReais(VALOR_MINIMO_CENTAVOS).replace(',00', '')} para ver quanto você recebe.`}
+                  : `Escolha um valor a partir de ${formatarReais(minimo).replace(',00', '')} para ver quanto você recebe.`}
               </Aviso>
             </div>
           )}
@@ -634,6 +805,7 @@ export function Jornada() {
     return (
       <Moldura cronometro={cronometro} voltar={() => irPara('valor', 'tras')}>
         <div className="surgir flex flex-1 flex-col">
+          <Etapas atual={3} />
           <Titulo rotulo="Antes de pagar">
             Confira o que você
             <br />
@@ -645,12 +817,9 @@ export function Jornada() {
               O texto que você assina
             </h2>
             <p className="text-[19px] leading-snug text-tinta" data-testid="texto-consentimento">
-              {pedido.texto}
+              {semQuebra(pedido.texto)}
             </p>
           </section>
-          <p className="mt-4 border-b border-cacau-300 pb-3 text-[16px] leading-snug">
-            Resgate liberado após 30 dias{carenciaSegundos != null ? ` (nesta demonstração, ${textoDuracao(carenciaSegundos)})` : ''}.
-          </p>
           <div className="mt-5">
             <FalaDaLina pose="explicando">Essa confirmação fica guardada como prova de que foi você quem pediu.</FalaDaLina>
           </div>
@@ -661,7 +830,7 @@ export function Jornada() {
           )}
           <div className="mt-auto pt-6">
             <button className="botao-principal" onClick={confirmar} disabled={ocupado} data-testid="confirmar">
-              {ocupado ? <Carregando texto="Confirmando…" /> : 'Confirmar com Face ID'}
+              {ocupado ? <Carregando texto="Confirmando…" /> : 'Confirmar'}
             </button>
             <p className="mt-2 text-center text-[14px] text-tinta-suave">Você só paga no próximo passo.</p>
           </div>
@@ -675,7 +844,7 @@ export function Jornada() {
       <Moldura cronometro={cronometro}>
         <div className="surgir flex flex-1 flex-col">
           <Etapas atual={3} />
-          <Titulo sub="Abra o app do seu banco, escolha Pix e cole o código.">
+          <Titulo sub="Toque em pagar e confirme no seu banco, sem sair daqui. Se preferir, copie o código Pix.">
             Pague com Pix
             <br />
             <span className="tom">{formatarReais(visao.valorCentavos)}</span>
@@ -704,13 +873,20 @@ export function Jornada() {
             >
               {copiado ? 'Código copiado ✓' : 'Copiar código Pix'}
             </button>
-            <button className="block w-full py-1 text-center text-[15px] text-tinta-suave underline underline-offset-4" onClick={recomecar}>
+            <button className="block w-full py-1 text-center text-[15px] text-tinta-suave underline underline-offset-4" onClick={desistir} disabled={ocupado}>
               Desistir (nada foi cobrado)
             </button>
           </div>
         </div>
         {bancoAberto && (
-          <BancoFicticio txid={visao.pix.txid} valorCentavos={visao.valorCentavos} aoFechar={() => setBancoAberto(false)} aoPagar={pagarNoBanco} />
+          <BancoFicticio
+            txid={visao.pix.txid}
+            valorCentavos={visao.valorCentavos}
+            conectado={bancoConectado}
+            aoConectar={conectarBanco}
+            aoFechar={() => setBancoAberto(false)}
+            aoPagar={pagarNoBanco}
+          />
         )}
       </Moldura>
     );
@@ -719,19 +895,31 @@ export function Jornada() {
   if (etapa === 'acompanhando' && visao) {
     const e = visao.estado;
     const pago = ['PAGO', 'EMITINDO', 'EMISSAO_PENDENTE', 'CONCLUIDO'].includes(e);
+    const pendente = e === 'EMISSAO_PENDENTE';
     const cotas = visao.cotasMicro / MICRO;
     return (
       <Moldura cronometro={cronometro}>
         <div className="surgir flex flex-1 flex-col">
-          <Titulo sub={pago ? 'Agora estamos registrando suas cotas. Leva alguns segundos.' : 'Você pode deixar esta tela aberta.'}>
+          <Titulo
+            sub={
+              pendente
+                ? 'O registro está demorando um pouco mais que o normal.'
+                : pago
+                  ? 'Agora estamos registrando suas cotas. Leva alguns segundos.'
+                  : 'Você pode deixar esta tela aberta.'
+            }
+          >
             {pago ? 'Recebemos' : 'Quase'}
             <br />
             <span className="tom">{pago ? 'seu Pix.' : 'lá…'}</span>
           </Titulo>
           <div className="l-escuro -mx-[22px] px-[22px] py-5">
-            <div className="h-[120px]">{pago && <HachurasDePontos alturas={linhasDasCotas(cotas, 120)} cor="#F4F2ED" espessura={3} altura={120} duracaoMs={1500} />}</div>
+            {/* Enquanto o registro está parado, as linhas ficam apagadas: as cotas ainda não chegaram. */}
+            <div className={`h-[120px] transition-opacity duration-500 ${pendente ? 'opacity-30' : ''}`}>
+              {pago && <HachurasDePontos alturas={linhasDasCotas(cotas, 120)} cor="#F4F2ED" espessura={3} altura={120} duracaoMs={1500} />}
+            </div>
             <div className="mt-3 flex items-baseline justify-between gap-3 border-t-[1.5px] border-[#8A6E4C] pt-2.5">
-              <span className="l-rotulo text-[#ABA59A]">Cada linha que aparece é uma cota chegando</span>
+              <span className="l-rotulo text-[#ABA59A]">{pendente ? 'Suas cotas chegam assim que o registro voltar' : 'Cada linha que aparece é uma cota chegando'}</span>
               {escalaCotas(cotas).porLinha > 1 && <span className="shrink-0 text-[13px] text-[#ABA59A]">1 linha = {escalaCotas(cotas).porLinha} cotas</span>}
             </div>
           </div>
@@ -740,12 +928,16 @@ export function Jornada() {
             <Passo estado={e === 'CONCLUIDO' ? 'feito' : pago ? 'agora' : 'depois'}>Registrando as cotas no seu nome</Passo>
             <Passo estado={e === 'CONCLUIDO' ? 'feito' : 'depois'}>Recibo pronto</Passo>
           </ol>
-          {e === 'EMISSAO_PENDENTE' && (
+          {pendente && (
             <div className="mt-5">
               <FalaDaLina pose="pensando">
-                <b>Seu dinheiro está protegido.</b> Recebemos o Pix, mas o registro está demorando. Seguimos tentando sozinhos — você não
+                <b>Seu dinheiro está protegido.</b> Recebemos o Pix, mas o registro está demorando. Seguimos tentando sozinhos, e você não
                 precisa pagar de novo.
               </FalaDaLina>
+              <p className="mt-4 text-[15px] leading-snug text-tinta-suave">Pode fechar esta tela: suas cotas aparecem no Início assim que o registro terminar.</p>
+              <Link className="botao-secundario mt-3" href={linkInicio}>
+                Ir para o início
+              </Link>
             </div>
           )}
           {e === 'AGUARDANDO_PAGAMENTO' && (
@@ -847,7 +1039,7 @@ export function Jornada() {
             <Link className="botao-secundario text-[15px]" href={`/recibo/${visao.id}`}>
               Guardar recibo
             </Link>
-            <button className="botao-secundario text-[15px]" onClick={recomecar}>
+            <button className="botao-secundario text-[15px]" onClick={() => recomecar()}>
               Investir de novo
             </button>
           </div>
@@ -862,20 +1054,18 @@ export function Jornada() {
       caso.acao === 'novo-pix'
         ? { texto: 'Gerar novo Pix', onClick: gerarNovoPix }
         : caso.acao === 'inicio'
-          ? { texto: 'Voltar ao início', onClick: () => irPara('abertura', 'tras') }
-          : { texto: 'Tentar de novo', onClick: recomecar };
+          ? { texto: 'Voltar ao início', onClick: () => router.push(linkInicio) }
+          : { texto: 'Tentar de novo', onClick: () => recomecar() };
     return (
-      <Moldura avatar="pensando">
+      <Moldura>
         <div className="surgir flex flex-1 flex-col" data-testid="falha">
           <Titulo>
             {caso.titulo}
             <br />
             <span className="tom">{caso.tom}</span>
           </Titulo>
-          <FalaDaLina pose="pensando">
-            {visao.mensagem}
-            {caso.explicacao && <span className="mt-1 block text-tinta-suave">{caso.explicacao}</span>}
-          </FalaDaLina>
+          {/* A explicação da Lina já diz o que aconteceu; a mensagem do servidor só aparece quando não há explicação. */}
+          <FalaDaLina pose="pensando">{caso.explicacao ?? visao.mensagem}</FalaDaLina>
           <div className="mt-5 border-t-[1.5px] border-tinta">
             <Linha rotulo="Pedido" valor={visao.codigo} />
             <Linha rotulo="Valor" valor={formatarReais(visao.valorCentavos)} />
@@ -893,10 +1083,15 @@ export function Jornada() {
               <Aviso tom="erro">{erro}</Aviso>
             </div>
           )}
-          <div className="mt-auto pt-6">
+          <div className="mt-auto space-y-3 pt-6">
             <button className="botao-principal" onClick={acao.onClick} disabled={ocupado}>
               {ocupado ? <Carregando texto="Preparando…" /> : acao.texto}
             </button>
+            {caso.acao !== 'inicio' && (
+              <Link className="botao-secundario" href={linkInicio}>
+                Voltar ao início
+              </Link>
+            )}
           </div>
         </div>
       </Moldura>
@@ -944,20 +1139,32 @@ const FALHAS: Record<string, CasoDeFalha> = {
 };
 const FALHA_GENERICA: CasoDeFalha = { titulo: 'Não deu certo', tom: 'desta vez.', acao: 'tentar' };
 
+/** O que o celular vai perguntar ao criar o acesso, em cada sistema (o iPhone é o caminho principal). */
+const AVISO_CHAVE: Record<Sistema, React.ReactNode> = {
+  iphone: (
+    <>
+      O iPhone vai perguntar se pode salvar uma <b>chave-senha</b>. É só tocar em <b>Continuar</b>.
+    </>
+  ),
+  android: (
+    <>
+      O celular vai perguntar se pode salvar uma <b>chave de acesso</b> na sua conta Google. É só confirmar com a <b>digital</b>.
+    </>
+  ),
+  outro: (
+    <>
+      O navegador vai pedir para criar uma <b>chave de acesso</b>. É só confirmar com a digital, o rosto ou o PIN do aparelho.
+    </>
+  ),
+};
+
 /** Prévia calculada no próprio celular, com os mesmos parâmetros do servidor. Fora dos limites, null. */
-function previaLocal(centavos: number): Previa | null {
+function previaLocal(centavos: number, parametros: Parametros): Previa | null {
   try {
-    return calcularPrevia(centavos);
+    return calcularPrevia(centavos, parametros);
   } catch {
     return null;
   }
-}
-
-function textoDuracao(segundos: number) {
-  if (segundos <= 0) return 'imediato';
-  if (segundos < 120) return `${segundos} segundos`;
-  if (segundos < 7200) return `${Math.round(segundos / 60)} minutos`;
-  return `${Math.round(segundos / 3600)} horas`;
 }
 
 /**
@@ -968,9 +1175,9 @@ function textoDuracao(segundos: number) {
  */
 function CaminhoDoDinheiro({ previa }: { previa: Previa }) {
   const p = previa.parametros;
-  const paraReais = (centavosUsd: number) => Math.round((centavosUsd * p.cambioMilesimos) / 1000);
-  const taxaEmReais = paraReais(previa.taxaCentavosUsd);
-  const fundoEmReais = paraReais(previa.investidoCentavosUsd);
+  // Tudo em reais e fechando de cabeça: paga − IOF − tarifa = vai para o fundo.
+  const taxaEmReais = previa.taxaCentavos;
+  const fundoEmReais = previa.fundoCentavos;
   const custos = previa.iofCentavos + taxaEmReais;
   const pct = (centavos: number) => (100 * centavos) / previa.valorCentavos;
   const pctIof = pct(previa.iofCentavos);
@@ -1045,7 +1252,9 @@ function CaminhoDoDinheiro({ previa }: { previa: Previa }) {
             ultimo
           />
         </ol>
-        <p className="mt-2 text-[13.5px] text-tinta-suave">Valores fictícios da simulação (catálogo do Hacklab).</p>
+        <p className="mt-2 text-[13.5px] text-tinta-suave">
+          Valores fictícios da simulação ({p.nome === 'exemplo-guia' ? 'exemplo do guia oficial, sem custos' : 'catálogo do Hacklab'}).
+        </p>
       </details>
     </div>
   );
@@ -1068,7 +1277,7 @@ function PassoConta({
 }) {
   return (
     <li className={`grid grid-cols-[18px_1fr_auto] gap-x-2 py-2.5 ${ultimo ? '' : 'border-b border-cacau-300'}`}>
-      <span className="font-numero text-[17px] text-pessego-700">{sinal}</span>
+      <span className="font-numero text-[17px] font-semibold text-tinta">{sinal}</span>
       <span className="text-[15.5px] leading-snug">
         {rotulo}
         {valor && <span className="block font-numero text-[15px] text-pessego-700">{valor}</span>}
@@ -1127,7 +1336,7 @@ function SlideRosto() {
           <path d="M9 9v1M15 9v1M12 9v4h-1M9 16c1.7 1.3 4.3 1.3 6 0" />
         </svg>
       </div>
-      <span className="l-rotulo text-[#ABA59A]">Face ID · biometria do seu celular</span>
+      <span className="l-rotulo text-[#ABA59A]">Rosto ou digital · biometria do seu celular</span>
     </div>
   );
 }

@@ -12,8 +12,8 @@ import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
 import { BarrasCotas, Numero } from '@/components/linha';
 import { Moldura, Titulo, Aviso, Linha, Carregando, Passo } from './pecas';
 import { transicionar, type Direcao } from './transicao';
-import { assinar, esquecerAcesso, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cliente/acesso';
-import { formatarCotas, formatarReais, MICRO, reaisParaCentavos } from '@/lib/dinheiro';
+import { assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cliente/acesso';
+import { formatarCotas, formatarReais, MICRO, paraCentesimo, reaisParaCentavos, valorResgateCentavos, PARAMETROS_CATALOGO } from '@/lib/dinheiro';
 import { LogoGlina } from '@/components/linha';
 
 type Posicao = {
@@ -21,9 +21,12 @@ type Posicao = {
   cotas: string;
   valorEstimado: string;
   valorEstimadoCentavos: number;
+  valorCotaCentavosUsd: number;
+  cambioMilesimos: number;
   liberadoEm: string | null;
   carenciaSegundos: number;
   tipoAcesso: 'passkey' | 'local';
+  pixPendente: { id: string; codigo: string; valor: string; expiraEm: string | null } | null;
   compras: { id: string; codigo: string; valor: string; cotas: string; em: string }[];
   resgates: { id: string; codigo: string; estado: string; cotas: string; valor: string; em: string }[];
 };
@@ -87,7 +90,11 @@ export function MinhasCotas() {
   }, []);
 
   useEffect(() => {
-     
+    try {
+      sessionStorage.setItem('glina-no-app', '1'); // permite que "← Voltar" das páginas avulsas volte para cá
+    } catch {
+      /* ok */
+    }
     carregar();
     const t = setInterval(() => setAgora(Date.now()), 1000);
     return () => clearInterval(t);
@@ -134,6 +141,7 @@ export function MinhasCotas() {
         const assinatura = await assinar(resgate.desafio.desafio);
         await postar(`/api/resgates/${resgate.id}/autorizar`, { desafioId: resgate.desafio.id, assinatura });
       }
+      setVisao(null);
       setAcompanhado(resgate.id);
       irPara('acompanhando');
     } catch (e) {
@@ -165,24 +173,45 @@ export function MinhasCotas() {
   /** Quantas cotas resgatar: tudo, metade ou um valor em reais digitado pela pessoa. */
   function escolha(p: Posicao): { cotasMicro: number; aviso: string | null } {
     if (modo === 'tudo') return { cotasMicro: p.cotasMicro, aviso: null };
-    if (modo === 'metade') return { cotasMicro: Math.floor(p.cotasMicro / 2), aviso: null };
+    // Metade em centésimos de cota: assim "resgatou" + "sobrou" somam exatamente o total da tela.
+    if (modo === 'metade') return { cotasMicro: paraCentesimo(Math.floor(p.cotasMicro / 2)), aviso: null };
     const centavos = reaisParaCentavos(valorOutro);
     if (!centavos) return { cotasMicro: 0, aviso: null };
     if (centavos > p.valorEstimadoCentavos) return { cotasMicro: 0, aviso: `Você tem cerca de ${p.valorEstimado}. Escolha um valor menor.` };
-    const cotasMicro = Math.floor((centavos / p.valorEstimadoCentavos) * p.cotasMicro);
+    // Arredonda para cima (sem passar do total): quem pede R$ 500 recebe pelo menos R$ 500.
+    const cotasMicro = Math.min(p.cotasMicro, paraCentesimo((centavos / p.valorEstimadoCentavos) * p.cotasMicro, 'cima'));
     if (cotasMicro < MICRO / 100) return { cotasMicro: 0, aviso: 'Esse valor é pequeno demais para resgatar.' };
     return { cotasMicro, aviso: null };
   }
 
-  /** Sair: apaga o acesso deste navegador e volta para a abertura do app. */
+  /** Quanto a pessoa recebe por um número de cotas: a mesma conta que o servidor faz no pedido. */
+  const reaisDe = (p: Posicao, cotasMicro: number) =>
+    formatarReais(valorResgateCentavos(cotasMicro, p.valorCotaCentavosUsd ?? 1000, { ...PARAMETROS_CATALOGO, cambioMilesimos: p.cambioMilesimos ?? PARAMETROS_CATALOGO.cambioMilesimos }));
+
+  /**
+   * Sair: encerra a sessão, mas mantém o acesso guardado neste aparelho. Assim, "Entrar" traz as
+   * cotas de volta. Quem quer trocar de pessoa usa "Não é você? Usar outro acesso" na entrada.
+   */
   async function sair() {
     try {
       await fetch('/api/sessao', { method: 'DELETE' });
     } catch {
-      /* sem conexão: o acesso local é apagado mesmo assim */
+      /* sem conexão: a sessão expira sozinha */
     }
-    esquecerAcesso();
-    location.href = '/app';
+    location.href = `/app${sessao ? `?s=${sessao}` : ''}`;
+  }
+
+  /** "Desistir" do Pix que ficou aberto: encerra a cobrança (nada foi cobrado). */
+  async function desistirDoPix(id: string) {
+    setOcupado(true);
+    try {
+      await postar(`/api/pedidos/${id}/desistir`, {});
+    } catch {
+      /* a cobrança vence sozinha em poucos minutos */
+    } finally {
+      setOcupado(false);
+      carregar();
+    }
   }
 
   function abrirResgate(id: string) {
@@ -204,13 +233,13 @@ export function MinhasCotas() {
 
   if (semSessao) {
     return (
-      <Moldura avatar="pensando">
+      <Moldura>
         <Titulo>
           Para ver suas cotas,
           <br />
           <span className="tom">entre primeiro.</span>
         </Titulo>
-        <FalaDaLina pose="pensando">Seu acesso fica no seu celular. É só confirmar com o rosto.</FalaDaLina>
+        <FalaDaLina pose="pensando">Seu acesso fica no seu celular. É só confirmar com o rosto ou a digital.</FalaDaLina>
         <Link href="/app" className="botao-principal mt-8">
           Entrar
         </Link>
@@ -245,7 +274,7 @@ export function MinhasCotas() {
             <li className="flex gap-3 border-b border-cacau-300 py-3">
               <span className="w-4 shrink-0 font-display font-semibold">1</span>
               <span>
-                <b>Esta decisão é só sua.</b> Ninguém — nem a Glina — consegue resgatar suas cotas por você.
+                <b>Esta decisão é só sua.</b> Ninguém, nem a Glina, consegue resgatar suas cotas por você.
               </span>
             </li>
             <li className="flex gap-3 border-b border-cacau-300 py-3">
@@ -276,9 +305,10 @@ export function MinhasCotas() {
 
   if (etapa === 'quantidade') {
     const { cotasMicro, aviso } = escolha(pos);
-    const opcoes: { id: 'tudo' | 'metade' | 'outro'; rotulo: string; valor: string }[] = [
-      { id: 'tudo', rotulo: 'Tudo', valor: pos.cotas },
-      { id: 'metade', rotulo: 'Metade', valor: formatarCotas(Math.floor(pos.cotasMicro / 2)) },
+    const metadeMicro = paraCentesimo(Math.floor(pos.cotasMicro / 2));
+    const opcoes: { id: 'tudo' | 'metade' | 'outro'; rotulo: string; valor: string; reais?: string }[] = [
+      { id: 'tudo', rotulo: 'Tudo', valor: pos.cotas, reais: `≈ ${pos.valorEstimado}` },
+      { id: 'metade', rotulo: 'Metade', valor: formatarCotas(metadeMicro), reais: `≈ ${reaisDe(pos, metadeMicro)}` },
       { id: 'outro', rotulo: 'Outro valor', valor: 'R$' },
     ];
     return (
@@ -299,6 +329,7 @@ export function MinhasCotas() {
               >
                 <div className="l-rotulo text-[11.5px] opacity-80">{o.rotulo}</div>
                 <div className="mt-1 font-numero text-[22px] font-medium tabular-nums">{o.valor}</div>
+                {o.reais && <div className="mt-0.5 font-numero text-[13px] tabular-nums opacity-80">{o.reais}</div>}
               </button>
             ))}
           </div>
@@ -319,7 +350,7 @@ export function MinhasCotas() {
                 />
               </div>
               <span className="mt-1.5 block text-[15px] text-tinta-suave">
-                {aviso ?? (cotasMicro > 0 ? `≈ ${formatarCotas(cotasMicro)} cotas` : 'Digite quanto quer receber de volta.')}
+                {aviso ?? (cotasMicro > 0 ? `≈ ${formatarCotas(cotasMicro)} cotas · você recebe cerca de ${reaisDe(pos, cotasMicro)}` : 'Digite quanto quer receber de volta.')}
               </span>
             </label>
           )}
@@ -351,7 +382,12 @@ export function MinhasCotas() {
         <div className="px-[22px] pb-5" style={{ paddingTop: 'max(18px, env(safe-area-inset-top))' }}>
           <div className="flex items-center justify-between">
             <AvatarLina pose="alerta" />
-            <button onClick={() => irPara('quantidade', 'tras')} className="py-2 font-display text-[16px] font-medium" aria-label="Voltar">
+            <button
+              onClick={() => irPara('quantidade', 'tras')}
+              disabled={ocupado}
+              className="py-2 font-display text-[16px] font-medium disabled:opacity-40"
+              aria-label="Voltar"
+            >
               ← Voltar
             </button>
           </div>
@@ -369,7 +405,7 @@ export function MinhasCotas() {
               </span>
               <h1 className="l-rotulo text-[14px]">Esta decisão é sua</h1>
             </div>
-            <button className="text-[16px] underline underline-offset-4" onClick={() => irPara('posicao', 'tras')}>
+            <button className="text-[16px] underline underline-offset-4 disabled:opacity-40" onClick={() => irPara('posicao', 'tras')} disabled={ocupado}>
               Agora não
             </button>
           </div>
@@ -405,7 +441,7 @@ export function MinhasCotas() {
           )}
           <div className="flex-1" />
           <button className="botao-principal coral" onClick={autorizar} disabled={ocupado} data-testid="autorizar-resgate">
-            {ocupado ? <Carregando texto="Aguardando sua confirmação…" /> : 'Assinar com Face ID'}
+            {ocupado ? <Carregando texto="Aguardando sua confirmação…" /> : 'Assinar'}
           </button>
           <p className="text-center text-[14px] opacity-85">Você não paga nada para assinar.</p>
         </div>
@@ -506,8 +542,36 @@ export function MinhasCotas() {
       <main className="surgir flex flex-1 flex-col" data-testid="minhas-cotas">
         <div className="mb-5 flex items-center gap-3">
           <AvatarLina pose="ola" />
-          <p className="text-[17px] leading-snug">Olá! Aqui está o seu investimento.</p>
+          <p className="text-[17px] leading-snug">
+            {pos.cotasMicro > 0 || pos.compras.length > 0
+              ? 'Olá! Aqui está o seu investimento.'
+              : 'Olá! Você ainda não tem cotas. Toque em Investir para começar.'}
+          </p>
         </div>
+
+        {pos.pixPendente && (
+          <section className="mb-6 border-[1.5px] border-tinta p-4" data-testid="pix-pendente">
+            <span className="l-rotulo">Pix aguardando pagamento</span>
+            <p className="mt-1 text-[16px] leading-snug">
+              Sua compra de <b>{pos.pixPendente.valor}</b> ainda não foi paga.
+              {pos.pixPendente.expiraEm && (
+                <> O código vale até {new Date(pos.pixPendente.expiraEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</>
+              )}
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <Link
+                className="botao-principal text-[15px]"
+                href={`/app?pedido=${encodeURIComponent(pos.pixPendente.id)}${sessao ? `&s=${sessao}` : ''}`}
+                data-testid="continuar-pix"
+              >
+                Pagar
+              </Link>
+              <button className="botao-secundario text-[15px]" onClick={() => desistirDoPix(pos.pixPendente!.id)} disabled={ocupado}>
+                Desistir
+              </button>
+            </div>
+          </section>
+        )}
 
         <span className="l-rotulo">Suas cotas</span>
         <Numero texto={pos.cotas} tamanho={64} />
@@ -556,8 +620,8 @@ export function MinhasCotas() {
           <details className="border-b border-cacau-300 py-3">
             <summary className="cursor-pointer select-none text-[16px] font-medium">Quem pode mexer nas minhas cotas?</summary>
             <p className="mt-2 text-[15.5px] leading-snug text-tinta-suave">
-              Só você, com o seu rosto ou digital. A Glina não consegue mover suas cotas. Ela só pode pausar o fundo se um órgão regulador
-              mandar — e isso fica registrado publicamente.
+              {pos.tipoAcesso === 'local' ? 'Só você, com o acesso guardado neste navegador.' : 'Só você, com o seu rosto ou a sua digital.'} A Glina não consegue mover
+              suas cotas. Ela só pode pausar o fundo se um órgão regulador mandar, e isso fica registrado publicamente.
             </p>
           </details>
           <Link href="/app/acesso" className="block py-3 text-[16px] font-medium">
