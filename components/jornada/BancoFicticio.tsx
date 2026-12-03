@@ -32,53 +32,53 @@ export function BancoFicticio({
     }
   }
 
+  // Visual de folha nativa do iPhone (fonte do sistema, lista agrupada, azul do sistema), para a pessoa
+  // sentir que saiu do app da Glina e está pagando no próprio celular. Sem marca de banco real.
+  const sistema = { fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif' };
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/45" role="dialog" aria-modal aria-label="Banco Fictício">
-      <div className="folha w-full max-w-[460px] rounded-t-[28px] bg-[#f4f2fb] px-5 pb-8 pt-3 text-[#1e1b3a] shadow-2xl">
-        <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-[#cfcbe6]" />
-        <div className="mb-5 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#4b3fb3] text-[15px] font-bold text-white">BF</span>
-            <div>
-              <div className="text-[15px] font-bold">Banco Fictício</div>
-              <div className="text-[12px] text-[#6c6890]">ambiente de demonstração</div>
-            </div>
-          </div>
-          <button onClick={aoFechar} className="rounded-lg px-2 py-1 text-[15px] text-[#4b3fb3]">
-            Fechar
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" role="dialog" aria-modal aria-label="Banco de teste" style={sistema}>
+      <div className="folha w-full max-w-[460px] rounded-t-[14px] bg-[#F2F2F7] px-4 pb-8 pt-2 text-black shadow-2xl">
+        <div className="mx-auto mb-2 h-[5px] w-9 rounded-full bg-[#C7C7CC]" aria-hidden />
+        <div className="relative mb-4 flex h-11 items-center justify-center">
+          <button onClick={aoFechar} className="absolute left-0 px-1 py-2 text-[17px] text-[#007AFF]">
+            Cancelar
           </button>
+          <span className="text-[17px] font-semibold">Pix</span>
         </div>
-        <div className="rounded-2xl bg-white p-5 shadow-sm">
-          <div className="text-[14px] text-[#6c6890]">Pagar com Pix</div>
-          <div className="mt-1 text-[34px] font-bold tabular-nums">{formatarReais(valorCentavos)}</div>
-          <div className="mt-4 space-y-1 text-[15px]">
-            <div className="flex justify-between">
-              <span className="text-[#6c6890]">Para</span>
-              <span className="font-semibold">Glina (demonstração)</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-[#6c6890]">Instituição</span>
-              <span>PSP Fictício</span>
-            </div>
-            <div className="flex justify-between gap-4">
-              <span className="text-[#6c6890]">Identificador</span>
-              <span className="truncate font-mono text-[12px]">{txid}</span>
-            </div>
+        <div className="mb-1 px-4 text-[13px] uppercase tracking-[0.02em] text-[#6D6D72]">Banco de teste · simula o app do seu banco</div>
+        <div className="rounded-[10px] bg-white px-4 py-4 text-center">
+          <div className="text-[13px] text-[#6D6D72]">Valor</div>
+          <div className="mt-0.5 text-[34px] font-bold tracking-tight tabular-nums">{formatarReais(valorCentavos)}</div>
+        </div>
+        <div className="mt-6 overflow-hidden rounded-[10px] bg-white text-[17px]">
+          <div className="flex items-center justify-between gap-4 px-4 py-[11px]">
+            <span>Para</span>
+            <span className="text-[#6D6D72]">Glina (demonstração)</span>
+          </div>
+          <div className="ml-4 h-px bg-[#C6C6C8]" />
+          <div className="flex items-center justify-between gap-4 px-4 py-[11px]">
+            <span>Instituição</span>
+            <span className="text-[#6D6D72]">PSP Fictício</span>
+          </div>
+          <div className="ml-4 h-px bg-[#C6C6C8]" />
+          <div className="flex items-center justify-between gap-4 px-4 py-[11px]">
+            <span className="shrink-0">Identificador</span>
+            <span className="truncate font-mono text-[13px] text-[#6D6D72]">{txid}</span>
           </div>
         </div>
         {recusa && (
-          <div role="alert" className="mt-4 rounded-2xl bg-[#fde8e8] px-4 py-3 text-[15px] text-[#8a1c1c]">
+          <div role="alert" className="mt-4 rounded-[10px] bg-white px-4 py-3 text-[15px] text-[#FF3B30]">
             {recusa}
           </div>
         )}
         <button
           onClick={pagar}
           disabled={enviando}
-          className="mt-5 flex min-h-[60px] w-full items-center justify-center rounded-2xl bg-[#4b3fb3] text-[19px] font-bold text-white disabled:opacity-60"
+          className="mt-6 flex min-h-[50px] w-full items-center justify-center rounded-[12px] bg-[#007AFF] text-[17px] font-semibold text-white disabled:opacity-60"
         >
           {enviando ? 'Enviando Pix…' : 'Pagar agora'}
         </button>
-        <p className="mt-3 text-center text-[12px] text-[#6c6890]">Nenhum dinheiro real é movimentado.</p>
+        <p className="mt-3 text-center text-[13px] text-[#6D6D72]">Banco de teste · nenhum dinheiro real é movimentado.</p>
       </div>
     </div>
   );

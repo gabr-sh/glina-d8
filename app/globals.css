@@ -276,3 +276,151 @@ input:focus-visible {
     animation: none;
   }
 }
+
+/* ───────── Transição entre telas (View Transitions) ─────────
+   Avançar: a tela sai para a esquerda e a nova entra pela direita. Voltar: o contrário. */
+@keyframes tela-sai-frente {
+  to {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes tela-entra-frente {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes tela-sai-tras {
+  to {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes tela-entra-tras {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+::view-transition-old(root) {
+  animation: tela-sai-frente 0.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+::view-transition-new(root) {
+  animation: tela-entra-frente 0.3s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+html[data-direcao='tras']::view-transition-old(root) {
+  animation-name: tela-sai-tras;
+}
+html[data-direcao='tras']::view-transition-new(root) {
+  animation-name: tela-entra-tras;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* O palco é lido por avaliadores, em tela grande: Poppins no texto (sem o zero cortado da Atkinson). */
+.palco {
+  font-family: var(--font-display);
+}
+
+/* ───────── Intro do app (components/IntroGlina.tsx) ─────────
+   Linha do tempo em % da duração (--intro, padrão 3,6 s):
+   0–19% o "g" surge · 19–44% respira · 44–66% desliza · 60–88% "lina" é desenhada · até 92% pausa · depois some. */
+.intro {
+  animation: intro-sai var(--intro) ease both;
+}
+.intro-g {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: intro-g var(--intro) cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.intro-traco {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: intro-traco var(--intro) cubic-bezier(0.3, 0, 0.2, 1) both;
+  animation-delay: calc(var(--intro) * 0.03 * var(--ordem));
+}
+.intro-ponto {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: intro-ponto var(--intro) ease both;
+}
+@keyframes intro-g {
+  0% {
+    opacity: 0;
+    transform: translateX(61px) scale(0.55);
+  }
+  19% {
+    opacity: 1;
+    transform: translateX(61px) scale(1);
+  }
+  31% {
+    transform: translateX(61px) scale(0.84);
+  }
+  44% {
+    transform: translateX(61px) scale(1);
+  }
+  66%,
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+@keyframes intro-traco {
+  0%,
+  60% {
+    stroke-dashoffset: 1;
+  }
+  76%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes intro-ponto {
+  0%,
+  80% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  87%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes intro-sai {
+  0%,
+  92% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.intro-reduzida {
+  animation: intro-fade 1.2s ease both;
+}
+.intro-reduzida .intro-g,
+.intro-reduzida .intro-traco,
+.intro-reduzida .intro-ponto {
+  animation: none;
+  opacity: 1;
+  stroke-dashoffset: 0;
+  transform: none;
+}
+@keyframes intro-fade {
+  0% {
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

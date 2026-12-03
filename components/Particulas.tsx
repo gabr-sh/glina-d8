@@ -23,7 +23,7 @@ type Ponto = { x0: number; y0: number; x1: number; y1: number; cor: string; atra
 
 const suavizar = (t: number) => 1 - Math.pow(1 - t, 3);
 
-export function HachurasDePontos({ alturas, altura, cores, cor = '#8A6E4C', espessura = 1.5, alinhar = 'end', duracaoMs = 1800, atrasoMs = 150 }: Props) {
+export function HachurasDePontos({ alturas, altura, cores, cor = '#8A6E4C', espessura = 1.5, alinhar = 'end', duracaoMs = 4500, atrasoMs = 150 }: Props) {
   const caixa = useRef<HTMLDivElement>(null);
   const tela = useRef<HTMLCanvasElement>(null);
   const [pronto, setPronto] = useState(false);

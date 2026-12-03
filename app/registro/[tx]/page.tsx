@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { db } from '@/lib/db';
 import { formatarCotas, formatarDolares } from '@/lib/dinheiro';
+import { BotaoVoltar } from '@/components/BotaoVoltar';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Registro público (rede simulada)', robots: { index: false } };
@@ -31,7 +32,7 @@ export default async function Registro({ params }: { params: Promise<{ tx: strin
         ['Evento', 'CotasEmitidas(pagamentoId, para, quantidade, valorCotaCentavos)'],
         ['pagamentoId', emissao.pagamento_id],
         ['para', emissao.para],
-        ['quantidade', `${emissao.quantidade} (${formatarCotas(Number(emissao.quantidade), 6)} cotas)`],
+        ['quantidade', `${formatarCotas(Number(emissao.quantidade))} cotas · ${formatarCotas(Number(emissao.quantidade), 6)} no contrato (${emissao.quantidade} em micro-cotas)`],
         ['valorCotaCentavos', `${emissao.valor_cota_centavos} (${formatarDolares(emissao.valor_cota_centavos)})`],
         ['bloco (simulado)', emissao.bloco],
         ['horário', new Date(emissao.criado_em).toISOString()],
@@ -40,7 +41,7 @@ export default async function Registro({ params }: { params: Promise<{ tx: strin
         ['Evento', 'ResgateSolicitado(resgateId, cotista, quantidade, valorCotaCentavos, momento)'],
         ['resgateId', resgate!.resgate_id],
         ['cotista', resgate!.cotista],
-        ['quantidade', `${resgate!.quantidade} (${formatarCotas(Number(resgate!.quantidade), 6)} cotas)`],
+        ['quantidade', `${formatarCotas(Number(resgate!.quantidade))} cotas · ${formatarCotas(Number(resgate!.quantidade), 6)} no contrato (${resgate!.quantidade} em micro-cotas)`],
         ['valorCotaCentavos', String(resgate!.valor_cota_centavos)],
         ['bloco (simulado)', resgate!.bloco],
         ['horário', new Date(resgate!.criado_em).toISOString()],
@@ -48,7 +49,8 @@ export default async function Registro({ params }: { params: Promise<{ tx: strin
   return (
     <div className="palco min-h-dvh px-5 py-10">
       <div className="mx-auto max-w-[760px]">
-        <p className="text-[13px] uppercase tracking-widest text-pessego-300">Registro público · rede simulada</p>
+        <BotaoVoltar destino="/app/cotas" className="mb-6 block py-2 text-creme-100" />
+        <p className="l-editorial text-pessego-300">Registro público · rede simulada</p>
         <h1 className="mt-2 break-all font-mono text-[18px] text-creme-50">{tx}</h1>
         <p className="mt-2 text-[14px] text-cacau-300">
           Esta demonstração está rodando no modo de rede simulada, que espelha as regras do contrato CotaGlina. Com as chaves configuradas, o mesmo
@@ -63,7 +65,7 @@ export default async function Registro({ params }: { params: Promise<{ tx: strin
           ))}
           <div className="grid gap-1 py-3 sm:grid-cols-[180px_1fr]">
             <dt className="text-[13px] text-cacau-300">status</dt>
-            <dd className="font-mono text-[13px] text-emerald-300">sucesso</dd>
+            <dd className="font-mono text-[13px] text-[#A9C6A1]">sucesso</dd>
           </div>
         </dl>
       </div>

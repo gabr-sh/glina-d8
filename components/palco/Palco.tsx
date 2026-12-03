@@ -344,7 +344,26 @@ export function Palco() {
                 <h3 className="text-[15px] font-bold text-creme-50">Tente quebrar</h3>
                 {caosAtivos.length > 0 && <span className="bg-[#C9704F]/15 px-2 py-0.5 text-[12px] text-[#E39A80]">{caosAtivos.length} ativo(s)</span>}
               </div>
-              <p className="mt-1 text-[13px] text-cacau-300">Ligue uma falha e faça uma compra. Vale para esta sessão.</p>
+              <p className="mt-1 text-[13px] text-cacau-300">Ligue uma falha por vez e faça uma compra. Vale só para esta sessão.</p>
+              {caosAtivos.length > 1 && (
+                <p className="mt-3 border-t border-[#D9B07A]/50 pt-2 text-[13px] text-[#D9B07A]">
+                  Há {caosAtivos.length} falhas ligadas: uma pode esconder o efeito da outra. Para ver cada defesa, teste uma de cada vez.
+                </p>
+              )}
+              {caosAtivos.length > 0 && (
+                <button
+                  onClick={() =>
+                    mudarCaos((x) => {
+                      for (const c of CAOS_BANCO) x.banco[c.chave] = false;
+                      for (const c of CAOS_REDE) x.rede[c.chave] = false;
+                    })
+                  }
+                  className="mt-3 w-full border border-white/20 px-3 py-2 text-[14px] text-creme-100 hover:bg-white/5"
+                  data-testid="desligar-caos"
+                >
+                  Desligar tudo
+                </button>
+              )}
               <GrupoCaos titulo="Banco (Pix)">
                 {CAOS_BANCO.map((c) => (
                   <Alavanca key={c.chave} titulo={c.titulo} defesa={c.defesa} ligado={!!painel?.caos.banco[c.chave]} aoMudar={(v) => mudarCaos((x) => (x.banco[c.chave] = v))} />

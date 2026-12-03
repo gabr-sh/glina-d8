@@ -11,6 +11,7 @@ import { AvatarLina } from '@/components/Lina';
 import { LogoGlina, Numero } from '@/components/linha';
 import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
 import { CompartilharRecibo } from '@/components/CompartilharRecibo';
+import { BotaoVoltar } from '@/components/BotaoVoltar';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Glina · Recibo', robots: { index: false } };
@@ -28,15 +29,15 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
   const linha = (r: string, v: React.ReactNode) => (
     <div className="flex items-baseline justify-between gap-4 border-b border-cacau-300 py-3 last:border-0">
       <span className="l-rotulo text-[12.5px] text-tinta-suave">{r}</span>
-      <span className="text-right text-[16px] tabular-nums">{v}</span>
+      <span className="text-right font-numero text-[16.5px] tabular-nums">{v}</span>
     </div>
   );
   return (
     <div className="mx-auto min-h-dvh max-w-[520px] bg-creme-200">
-      <div className="l-escuro flex items-center justify-between px-6 pb-4 pt-6">
+      <div className="l-escuro grid grid-cols-[1fr_auto_1fr] items-center px-6 pb-4 pt-6">
+        <BotaoVoltar className="justify-self-start py-2 text-creme-100" />
         <LogoGlina altura={26} cor="#C9A48A" />
-        <span className="l-rotulo text-[13px]">Comprovante</span>
-        <AvatarLina pose={concluido ? 'comemorando' : 'prancheta'} />
+        <AvatarLina pose={concluido ? 'comemorando' : 'prancheta'} className="justify-self-end" />
       </div>
       <div className="px-6 pb-10 pt-7">
         <h1 className="l-titulo text-[34px]">Recibo de investimento</h1>
@@ -66,7 +67,11 @@ export default async function Recibo({ params }: { params: Promise<{ id: string 
               <a href={link} target="_blank" rel="noreferrer" className="botao-principal mt-4 text-[17px]">
                 Conferir no registro público
               </a>
-              <p className="mt-2 text-[13.5px] text-tinta-suave">Abre uma página técnica, em inglês, mantida por outra empresa.</p>
+              <p className="mt-2 text-[13.5px] text-tinta-suave">
+                {p.rede === 'base-sepolia'
+                  ? 'Abre uma página técnica, em inglês, mantida por outra empresa.'
+                  : 'Abre a página técnica do registro. Nesta demonstração, ele está numa rede simulada.'}
+              </p>
             </>
           ) : (
             <p className="mt-2 text-[15px] text-tinta-suave">O registro aparece aqui assim que as cotas forem registradas.</p>
