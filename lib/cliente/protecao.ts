@@ -8,6 +8,7 @@ import { createWebAuthnCredential } from 'viem/account-abstraction';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { adotarAcesso, assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from './acesso';
 import { EMAIL_DE_TESTE, normalizarEmail } from '../emailDeTeste';
+import { chaveDoAparelho } from './aparelho';
 
 export type Mudanca =
   | { tipo: 'dispositivo'; credencialId: string; chavePublica: string; tipoChave: 'passkey' | 'local'; rotulo: string }
@@ -82,7 +83,7 @@ export const cancelarRecuperacao = () => mudarConta({ tipo: 'cancelar' });
 
 // ───────────────────────── "Perdi meu celular" ─────────────────────────
 
-const CHAVE_PENDENTE = 'glina-recuperacao-v1';
+const CHAVE_PENDENTE = chaveDoAparelho('glina-recuperacao-v1');
 type Pendente = { id: string; acesso: AcessoLocal };
 
 export function recuperacaoPendente(): Pendente | null {

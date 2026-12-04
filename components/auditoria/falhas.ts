@@ -39,6 +39,12 @@ export type Falha = {
   onde: string; // caminho no código
   testes: string[];
   caos?: { banco?: Partial<ConfigCaos['banco']>; rede?: Partial<ConfigCaos['rede']> };
+  /** Falha provocada pelo próprio celular emulado (o piloto recebe a instrução), não pelo servidor. */
+  piloto?: { adulterar?: boolean };
+  /** Só dá para provar ao vivo se esta publicação tiver a peça (ver `capacidades` no placar). */
+  exige?: 'liquidacaoAtomica' | 'recuperacao';
+  /** Tem um ensaio próprio, com dois celulares (o perdido e o novo). */
+  ensaio?: 'dois-aparelhos';
 };
 
 export const FASE: Record<Fase, { rotulo: string; icone: string; cor: string }> = {
@@ -624,9 +630,13 @@ export const FALHAS: Falha[] = [
       },
     ],
     celular: { titulo: 'Não deu certo', tom: 'desta vez.', texto: 'Nenhuma cobrança foi gerada. Tente de novo com o seu rosto ou digital.', cor: 'erro' },
-    resolucao: ['O servidor verifica a assinatura P-256 da passkey sobre exatamente o texto mostrado.', 'Assinatura feita em outro site (phishing) é recusada: a passkey está presa ao domínio.'],
+    resolucao: [
+      'Ao vivo: o celular emulado assina um texto com um caractere trocado. O servidor confere a assinatura com o texto original e com a chave registrada da pessoa, recusa e não gera cobrança.',
+      'Com a passkey é igual: assinatura P-256 sobre o texto exato. A feita em outro site (phishing) também é recusada, porque a passkey está presa ao domínio. Essa parte não dá para provocar daqui; a prova é o teste.',
+    ],
     onde: 'lib/autenticacao.ts · lib/servicos/pedidos.ts',
     testes: ['recusa se o texto (desafio) for outro', 'recusa assinatura feita em outro site (phishing)', 'assinatura de outra pessoa no consentimento → recusada'],
+    piloto: { adulterar: true },
   },
   {
     id: 'perda-celular',
@@ -690,12 +700,14 @@ export const FALHAS: Falha[] = [
       'RecoveryLock: nenhum resgate durante a espera',
       'navegador: outro aparelho, guardiões, espera e acesso restaurado; o aparelho perdido perde a sessão',
     ],
+    exige: 'recuperacao',
+    ensaio: 'dois-aparelhos',
   },
   {
     id: 'atomica',
     grupo: 'Nível difícil',
     titulo: 'Liquidação atômica',
-    pergunta: 'Pix e cota acontecem "tudo ou nada"?',
+    pergunta: 'E se alguém mudar os termos já aprovados (por exemplo, dobrar as cotas) antes de chegarem à rede?',
     status: 'parcial',
     roteiro: [
       {
@@ -720,26 +732,45 @@ export const FALHAS: Falha[] = [
       {
         no: 'blockchain',
         de: 'patrocinio',
-        tom: 'cadeia',
+        tom: 'erro',
+        fase: 'falha',
+        barrado: true,
+        carga: 'cotas ×2',
+        titulo: 'Termos adulterados no caminho',
+        detalhe: 'a quantidade dobrou depois das assinaturas',
+        narra: 'Problema: depois das assinaturas, alguém dobra a quantidade de cotas no caminho até a rede, tentando emitir mais do que o Pix pagou.',
+      },
+      {
+        no: 'blockchain',
+        tom: 'alerta',
         fase: 'defesa',
-        carga: 'liquidarPedido',
-        titulo: 'Aprovar + emitir numa transação',
-        detalhe: 'o contrato confere as duas assinaturas',
-        narra: 'Na rede, uma única transação confere as duas assinaturas, aprova a conta e emite as cotas. Termos alterados, assinatura do papel errado ou a mesma chave nas duas: recusado.',
+        efeito: 'escudo',
+        titulo: 'Contrato recusa a liquidação inteira',
+        detalhe: 'liquidarPedido: AtestacaoInvalida',
+        narra: 'Defesa: liquidarPedido confere as duas assinaturas sobre os termos recebidos. Elas valiam para a quantidade original, então nada acontece: nem aprovação da conta, nem emissão. É tudo ou nada.',
       },
       {
         no: 'banco',
         de: 'servidor',
+        tom: 'alerta',
+        fase: 'defesa',
+        carga: 'devolver',
+        titulo: 'Devolução presa ao Pix original',
+        detalhe: 'uma só, nunca acima do valor, confirmada pelo PSP',
+        narra: 'O pedido vai para FALHA_EMISSAO e o Pix volta por uma devolução rastreada: presa ao Pix original, uma só, e só conta como devolvida quando o PSP confirma.',
+      },
+      {
+        no: 'recibo',
         tom: 'ok',
         fase: 'desfecho',
-        carga: 'repasse',
-        titulo: 'Repasse só com o bloco final',
-        detalhe: 'se falhar de vez: devolução rastreada',
-        narra: 'O dinheiro só vai ao emissor depois que o bloco da emissão fica final. Se a emissão falhar de vez, a devolução é presa ao Pix original, uma só, e só conta quando o PSP confirma.',
+        titulo: 'Nenhuma cota pela metade',
+        detalhe: 'sem adulteração: aprovar + emitir numa transação',
+        narra: 'Resultado: ou as cotas chegam inteiras, numa única transação, e o repasse espera o bloco ficar final; ou nada é emitido e o Pix volta.',
       },
     ],
     celular: { titulo: 'Nenhuma cota', tom: 'pela metade.', texto: 'Ou as cotas chegam inteiras, ou o Pix volta.', cor: 'ok' },
     resolucao: [
+      'Ao vivo: depois das duas atestações, o servidor dobra a quantidade de propósito antes de enviar à rede. A rede confere as assinaturas, recusa a liquidação inteira e o Pix volta pela devolução rastreada.',
       'Atômico na rede: liquidarPedido aprova a conta e emite numa única transação, e só com as atestações de compliance e de pagamento (chaves diferentes) sobre os termos exatos.',
       'Entre Pix e rede não existe atomicidade real (são dois sistemas): o dinheiro fica segregado até a entrega comprovada, o repasse espera a finalização do bloco e a falha definitiva vira devolução rastreada (pedida → no PSP → concluída).',
       'Testado: contrato no Hardhat e todo o fluxo do servidor em rede simulada. Falta: publicar o CotaGlina v2 na Base Sepolia e ligar a um PSP com conta segregada de verdade.',
@@ -750,7 +781,10 @@ export const FALHAS: Falha[] = [
       'termos alterados, papel errado ou a mesma chave nas duas → recusada',
       'repasse só depois da finalização; rede sem confirmar → sem devolução indevida',
       'devolução presa ao Pix original, uma só, nunca acima do valor',
+      'termos adulterados depois das atestações → liquidação recusada e Pix devolvido',
     ],
+    caos: { rede: { adulterarTermos: true } },
+    exige: 'liquidacaoAtomica',
   },
 ];
 

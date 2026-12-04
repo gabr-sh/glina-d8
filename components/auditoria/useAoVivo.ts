@@ -25,6 +25,8 @@ export type Placar = {
   bancoEfemero: boolean;
   /** Página do contrato no explorador público; nulo na rede simulada. */
   contratoLink?: string | null;
+  /** O que esta publicação consegue provar ao vivo (sem a peça, o palco mostra a animação). */
+  capacidades?: { liquidacaoAtomica: boolean; recuperacao: boolean };
 };
 
 const CHAVE = 'glina-sessao-palco';

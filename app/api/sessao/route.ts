@@ -1,6 +1,5 @@
 import { cookies } from 'next/headers';
-import { COOKIE_SESSAO } from '@/lib/autenticacao';
-import { contexto, ok, rota, usuarioAtual } from '@/lib/http';
+import { contexto, cookieDeSessao, ok, rota, usuarioAtual } from '@/lib/http';
 
 export const GET = rota(async () => {
   const ctx = await contexto();
@@ -14,6 +13,6 @@ export const GET = rota(async () => {
 });
 
 export const DELETE = rota(async () => {
-  (await cookies()).delete(COOKIE_SESSAO);
+  (await cookies()).delete(await cookieDeSessao());
   return ok({ saiu: true });
 });

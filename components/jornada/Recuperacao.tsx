@@ -161,6 +161,7 @@ export function Recuperacao() {
             esquecerRecuperacao();
             setS(null);
           }}
+          data-testid="recuperacao-cancelada"
         >
           Começar de novo
         </button>

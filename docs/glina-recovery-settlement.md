@@ -91,6 +91,20 @@ falha definitiva ─► devolução SOLICITADA → PENDENTE (no PSP) → CONCLUI
 
 ---
 
+## Na página de auditoria ("Tente quebrar", seção Por dentro)
+
+- **Perdi o celular · ensaio com dois aparelhos.** Um quadro por cima da página mostra dois celulares emulados lado a lado, cada um com a própria sessão e a própria chave ([lib/cliente/aparelho.ts](../lib/cliente/aparelho.ts): nome da janela → armazenamento separado + cabeçalho `x-glina-aparelho` → cookie de sessão próprio). O ensaio toca nos botões do app de verdade:
+  1. o celular antigo compra cotas e ativa a recuperação;
+  2. o celular novo usa "Perdi meu celular" (já na primeira tela do app);
+  3. os guardiões aprovam;
+  4. durante a espera, o antigo vê o alerta com as cotas bloqueadas, e há um botão para simular o golpe e cancelar;
+  5. o novo entra com as mesmas cotas e o antigo perde a sessão.
+- **Liquidação atômica · ao vivo.** A alavanca `rede.adulterarTermos` dobra a quantidade depois das duas atestações. A rede recusa a liquidação inteira (`AtestacaoInvalida`), nada é emitido e o Pix volta pela devolução rastreada.
+- **Assinatura adulterada · ao vivo.** O piloto do celular emulado assina o texto com um caractere trocado. O servidor recusa, grava `assinatura_recusada` e não gera cobrança.
+  - Correção: antes, esse evento era gravado dentro da transação desfeita pelo erro, e a recusa não ficava no registro.
+- **Animação de apoio.** O que esta publicação não consegue provar ao vivo (sem o contrato v2 na rede, por exemplo) toca o roteiro no diagrama. A tela diz que é "animação (não é o servidor)".
+  - O placar informa `capacidades` (`liquidacaoAtomica`, `recuperacao`), e o painel decide entre ao vivo e animação.
+
 ## O que está provado e o que falta
 
 | | Contrato (Hardhat) | Servidor (rede simulada) | Navegador (e2e) | Base Sepolia |

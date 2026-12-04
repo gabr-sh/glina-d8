@@ -127,6 +127,22 @@ describe('Glina Settlement', () => {
     expect(s).toMatchObject({ saldo: 'DEVOLVIDO', devolucao: { estado: 'CONCLUIDA' } });
   });
 
+  it('termos adulterados depois das atestações (quantidade dobrada): a rede recusa tudo e o Pix volta', async () => {
+    const ctx = await novoCtx();
+    await definirCaos(ctx, 't', (c) => (c.rede.adulterarTermos = true));
+    const { pedido } = await pago(ctx, 't');
+    expect(await estado(ctx, pedido.id)).toBe('FALHA_EMISSAO');
+    expect(await emissoesNaRede(ctx, pedido.pagamento_id_rede!)).toBe(0); // nem aprovação, nem emissão
+    const ev = await ctx.db.query<{ tipo: string; para_estado: string | null; detalhe: { erro?: string } }>(
+      'SELECT tipo, para_estado, detalhe FROM eventos WHERE pedido_id = $1 ORDER BY id',
+      [pedido.id],
+    );
+    expect(ev.some((e) => e.tipo === 'liquidacao_atestada')).toBe(true);
+    expect(ev.some((e) => e.tipo === 'termos_adulterados')).toBe(true);
+    expect(ev.find((e) => e.para_estado === 'FALHA_EMISSAO')?.detalhe.erro).toMatch(/AtestacaoInvalida/);
+    expect((await situacaoLiquidacao(ctx.db, pedido.id)).devolucao).toMatchObject({ estado: 'SOLICITADA', valorCentavos: 100_000 });
+  });
+
   it('devolução duplicada: o mesmo Pix original só é devolvido uma vez, e nunca acima do valor recebido', async () => {
     const ctx = await novoCtx();
     await definirCaos(ctx, 's', (c) => (c.rede.rejeitar = true));

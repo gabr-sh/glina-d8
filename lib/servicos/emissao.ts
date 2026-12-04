@@ -72,11 +72,20 @@ export async function processarEmissao(ctx: Ctx, pedidoId: string): Promise<stri
     // 3. Glina Settlement: termos congelados + atestações de compliance e de pagamento
     //    (reaproveitados em toda tentativa). Aprovação e emissão vão numa única transação.
     const para = (await enderecoDoUsuario(ctx, reivindicado.usuario_id)) as Address;
-    const liquidacao = await prepararLiquidacao(ctx, reivindicado, para);
+    let liquidacao = await prepararLiquidacao(ctx, reivindicado, para);
+    let quantidade = BigInt(reivindicado.cotas_micro);
+    // Falha de teste "termos adulterados": depois das duas atestações, alguém dobra a quantidade no
+    // caminho até a rede. Quem confere é a rede (o contrato, ou a simulada com as mesmas regras): as
+    // assinaturas não valem para os termos novos e a liquidação inteira é recusada.
+    if (caos.rede.adulterarTermos && liquidacao) {
+      quantidade = quantidade * 2n;
+      liquidacao = { ...liquidacao, termos: { ...liquidacao.termos, quantidade } };
+      await registrarEvento(ctx.db, { pedidoId, sessao, tipo: 'termos_adulterados', detalhe: { quantidade: quantidade.toString() } });
+    }
 
     // 4. Emite, salvando o hash assim que a transação sai.
     const { txHash } = await rede.emitir(
-      { pagamentoId, para, quantidade: BigInt(reivindicado.cotas_micro), liquidacao: liquidacao ?? undefined },
+      { pagamentoId, para, quantidade, liquidacao: liquidacao ?? undefined },
       async (tx) => {
         await ctx.db.query('UPDATE pedidos SET emissao_tx = $2 WHERE id = $1', [pedidoId, tx]);
         await registrarEvento(ctx.db, { pedidoId, sessao, tipo: 'emissao_enviada', detalhe: { txHash: tx } });

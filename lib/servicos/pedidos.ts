@@ -106,7 +106,7 @@ export async function confirmarConsentimento(
   p: { usuario: Usuario; pedidoId: string; desafioId: string; assinatura: AssinaturaCliente; origem?: string },
 ) {
   const caos = await lerCaos(ctx.db, (await buscarPedido(ctx.db, p.pedidoId))?.sessao_demo);
-  return ctx.db.tx(async (q) => {
+  const resultado = await ctx.db.tx(async (q) => {
     const r = await q.query<Pedido>('SELECT * FROM pedidos WHERE id = $1 FOR UPDATE', [p.pedidoId]);
     const pedido = r[0];
     if (!pedido || pedido.usuario_id !== p.usuario.id) throw new ErroNegocio('Pedido não encontrado.', 404, 'nao_encontrado');
@@ -115,10 +115,10 @@ export async function confirmarConsentimento(
     const desafio = await consumirDesafio(q, p.desafioId, 'consentimento', p.pedidoId);
     if (!desafio) throw new ErroNegocio('A confirmação expirou. Toque em confirmar de novo.', 409, 'desafio_expirado');
     const ok = await verificarAssinatura(desafio.desafio as `0x${string}`, await chaveDaCredencial(ctx.db, p.usuario, p.assinatura.credencialId), p.assinatura, p.origem);
-    if (!ok) {
-      await registrarEvento(q, { pedidoId: pedido.id, sessao: pedido.sessao_demo, tipo: 'assinatura_recusada' });
-      throw new ErroNegocio('Não conseguimos confirmar que foi você. Tente de novo.', 401, 'assinatura_invalida');
-    }
+    // Recusada: o desafio fica consumido (não serve para uma segunda tentativa) e o evento é gravado
+    // fora desta transação, que termina aqui sem erro; se fosse gravado aqui dentro e depois o erro
+    // desfizesse a transação, a recusa sumiria do registro.
+    if (!ok) return { recusada: true as const, pedido };
     await registrarEvento(q, { pedidoId: pedido.id, sessao: pedido.sessao_demo, tipo: 'consentimento_verificado', detalhe: { tipo: p.assinatura.tipo } });
 
     if (!p.usuario.kyc_aprovado) {
@@ -146,6 +146,11 @@ export async function confirmarConsentimento(
     );
     return (await q.query<Pedido>('SELECT * FROM pedidos WHERE id = $1', [pedido.id]))[0];
   });
+  if ('recusada' in resultado) {
+    await registrarEvento(ctx.db, { pedidoId: resultado.pedido.id, sessao: resultado.pedido.sessao_demo, tipo: 'assinatura_recusada' });
+    throw new ErroNegocio('Não conseguimos confirmar que foi você. Tente de novo.', 401, 'assinatura_invalida');
+  }
+  return resultado;
 }
 
 /**

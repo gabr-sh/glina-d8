@@ -163,6 +163,8 @@ function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null, pedi
     // Glina Settlement
     case 'liquidacao_atestada':
       return { ...base, no: 'servidor', tom: 'ok', carga: '✍✍ 2 atestações', titulo: 'Liquidação atestada', detalhe: 'compliance + pagamento (chaves diferentes) assinam os termos exatos' };
+    case 'termos_adulterados':
+      return { ...base, no: 'patrocinio', de: 'servidor', tom: 'erro', carga: 'cotas ×2', titulo: 'Termos adulterados (teste)', detalhe: 'a quantidade dobrou depois das duas atestações' };
     case 'atestacao_recusada':
       return { ...base, no: 'servidor', tom: 'erro', titulo: 'Atestação recusada', detalhe: 'Pix ou cadastro não conferem: nenhuma emissão' };
     case 'repasse_liberado':

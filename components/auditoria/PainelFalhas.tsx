@@ -7,8 +7,9 @@
 // Agora não há desenho. Escolher uma falha liga a falha DE VERDADE no servidor, só nesta sessão,
 // e "Simular falha ao vivo" faz o celular emulado comprar sozinho: o que o diagrama mostra é o que o
 // servidor registrou. Cada falha abre embaixo dela mesma, com o botão e uma chave para ligar a falha
-// e fazer a compra à mão. As falhas que não dá para provocar pelo navegador (perder o celular, a
-// liquidação atômica, a assinatura de outra pessoa) aparecem como explicação + o teste que prova.
+// e fazer a compra à mão. "Perdi o celular" tem um ensaio próprio, com dois celulares (o perdido e o
+// novo). O que não dá para provocar nesta publicação (por exemplo, sem o contrato v2 na rede) vira
+// uma animação do roteiro no diagrama, sempre dita como animação, com o teste que prova embaixo.
 
 import { useState, type ReactNode } from 'react';
 
@@ -26,8 +27,10 @@ export type EstadoPiloto = {
 
 const GRUPOS = ['Pix e webhook', 'Rede', 'Assinatura e acesso', 'Nível difícil'] as const;
 
-/** Dá para provocar ao vivo quando existe uma alavanca de caos no servidor para ela. */
-export const aoVivo = (f: Falha | null) => !f || !!f.caos;
+type Capacidades = { liquidacaoAtomica: boolean; recuperacao: boolean } | undefined;
+
+/** Dá para provocar ao vivo: existe uma alavanca (no servidor ou no piloto) e esta publicação tem a peça. */
+export const aoVivo = (f: Falha | null, caps?: Capacidades) => !f || ((!!f.caos || !!f.piloto) && (!f.exige || !!caps?.[f.exige]));
 
 const TEXTO_ETAPA: Record<EstadoPiloto['etapa'], string> = {
   reiniciando: 'Abrindo uma sessão nova…',
@@ -44,6 +47,9 @@ export function PainelFalhas({
   piloto,
   aoReproduzir,
   aoParar,
+  animando,
+  aoAnimar,
+  aoAbrirEnsaio,
 }: {
   vivo: AoVivo;
   /** `null` = jornada normal, sem falha. */
@@ -52,7 +58,12 @@ export function PainelFalhas({
   piloto: EstadoPiloto | null;
   aoReproduzir: (f: Falha | null) => void;
   aoParar: () => void;
+  /** Falha cuja animação está tocando no diagrama (ou null). */
+  animando: Falha | null;
+  aoAnimar: (f: Falha | null) => void;
+  aoAbrirEnsaio: () => void;
 }) {
+  const caps = vivo.placar?.capacidades;
   // Item aberto na lista ('normal' = jornada normal). Um por vez: abrir outro fecha o anterior.
   const [aberto, setAberto] = useState<string | null>(null);
   const rodando = !!piloto && piloto.etapa !== 'fim';
@@ -78,22 +89,72 @@ export function PainelFalhas({
     const id = (t: string) => (aberta ? t : undefined);
     const deste = pilotoDe(f);
     const rodandoAqui = deste && rodando;
-    if (!aoVivo(f) && f) {
+    const botaoAnimacao = (f: Falha, principal: boolean) => {
+      const tocando = animando?.id === f.id;
+      return (
+        <button
+          type="button"
+          onClick={() => aoAnimar(tocando ? null : f)}
+          onMouseDown={semFocoNoClique}
+          className={
+            principal
+              ? `min-h-[44px] px-4 font-display text-[14px] font-semibold ${tocando ? 'text-creme-50 ring-1 ring-white/30 hover:bg-white/5' : 'bg-[#D9B07A] text-tinta hover:bg-[#E3BE8C]'}`
+              : 'self-start text-left text-[12.5px] text-cacau-300 underline underline-offset-4 hover:text-creme-100'
+          }
+          data-testid={id('ver-animacao')}
+        >
+          {tocando ? '■ Parar a animação' : principal ? '▶ Ver a animação no diagrama' : 'ou veja a animação do roteiro'}
+        </button>
+      );
+    };
+    const prova = (f: Falha) => (
+      <>
+        <ul className="list-disc space-y-1 pl-4">
+          {f.resolucao.slice(0, 2).map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+        <p>
+          <span className="text-cacau-500">Código:</span> <code className="text-pessego-300">{f.onde}</code>
+        </p>
+        <p>
+          <span className="text-cacau-500">Testes:</span> {f.testes.join(' · ')}
+        </p>
+      </>
+    );
+    // Perdi o celular: ensaio com dois celulares, o perdido e o novo.
+    if (f?.ensaio) {
+      const pode = !!caps?.recuperacao;
       return (
         <div className="flex flex-col gap-2 text-[12.5px] leading-snug text-cacau-300">
           <p className="text-[13px] font-semibold leading-snug text-creme-50">{f.pergunta}</p>
-          <p className="text-[#D9B07A]">Não dá para provocar pelo navegador. A prova é o teste automatizado:</p>
-          <ul className="list-disc space-y-1 pl-4">
-            {f.resolucao.slice(0, 2).map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-          <p>
-            <span className="text-cacau-500">Código:</span> <code className="text-pessego-300">{f.onde}</code>
+          <button
+            type="button"
+            disabled={!pode}
+            onClick={aoAbrirEnsaio}
+            onMouseDown={semFocoNoClique}
+            className="min-h-[44px] bg-pessego-500 px-4 font-display text-[14px] font-semibold text-tinta hover:bg-pessego-400 disabled:cursor-not-allowed disabled:opacity-40"
+            data-testid={id('abrir-ensaio')}
+          >
+            ▶ Simular ao vivo em dois aparelhos
+          </button>
+          {!pode && <p className="text-[#D9B07A]">O contrato de recuperação ainda não está publicado nesta rede. Enquanto isso, veja a animação; rodando local, o ensaio funciona.</p>}
+          {botaoAnimacao(f, !pode)}
+          {prova(f)}
+        </div>
+      );
+    }
+    if (!aoVivo(f, caps) && f) {
+      return (
+        <div className="flex flex-col gap-2 text-[12.5px] leading-snug text-cacau-300">
+          <p className="text-[13px] font-semibold leading-snug text-creme-50">{f.pergunta}</p>
+          <p className="text-[#D9B07A]">
+            {f.exige
+              ? 'Esta publicação ainda não tem o contrato v2 na rede, então aqui o roteiro é uma animação. Rodando local (rede simulada), dá para provocar ao vivo.'
+              : 'Não dá para provocar pelo navegador: o diagrama mostra a animação do roteiro, e a prova é o teste automatizado.'}
           </p>
-          <p>
-            <span className="text-cacau-500">Testes:</span> {f.testes.join(' · ')}
-          </p>
+          {botaoAnimacao(f, true)}
+          {prova(f)}
         </div>
       );
     }
@@ -127,6 +188,7 @@ export function PainelFalhas({
             {ligadaAqui ? 'Falha ligada: faça a compra no celular' : 'Ligar a falha e fazer eu mesmo'}
           </button>
         )}
+        {f && !rodandoAqui && botaoAnimacao(f, false)}
         {deste && piloto && (
           <p className="text-[12.5px] leading-snug text-[#D9B07A]" aria-live="polite" data-testid={id('piloto-estado')}>
             {piloto.mensagem ?? TEXTO_ETAPA[piloto.etapa]}
@@ -154,8 +216,8 @@ export function PainelFalhas({
               <ItemFalha
                 key={f.id}
                 titulo={f.titulo}
-                sub={aoVivo(f) ? 'ao vivo' : 'explicação e teste'}
-                aoVivo={aoVivo(f)}
+                sub={f.ensaio ? (caps?.recuperacao ? 'ao vivo · 2 aparelhos' : 'animação e teste') : aoVivo(f, caps) ? 'ao vivo' : 'animação e teste'}
+                aoVivo={f.ensaio ? !!caps?.recuperacao : aoVivo(f, caps)}
                 aberto={aberto === f.id}
                 ligada={vivo.falhaAtiva?.id === f.id}
                 onClick={() => alternar(f.id, f)}

@@ -17,6 +17,7 @@ export type ConfigCaos = {
     indisponivel: boolean; // toda tentativa de emissão falha antes de enviar
     quedaAposEnvio: boolean; // a emissão é enviada, mas a resposta se perde (1ª tentativa)
     rejeitar: boolean; // a rede rejeita a emissão
+    adulterarTermos: boolean; // alguém dobra a quantidade dos termos já atestados, no caminho até a rede
   };
 };
 
@@ -30,7 +31,7 @@ export const CAOS_PADRAO: ConfigCaos = {
     recusarPagamento: false,
     cobrancaCurta: false,
   },
-  rede: { indisponivel: false, quedaAposEnvio: false, rejeitar: false },
+  rede: { indisponivel: false, quedaAposEnvio: false, rejeitar: false, adulterarTermos: false },
 };
 
 export async function lerCaos(q: Consulta, sessao: string | null | undefined): Promise<ConfigCaos> {

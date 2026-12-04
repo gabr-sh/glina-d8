@@ -102,7 +102,7 @@ export function Jornada() {
    * Piloto automático, comandado pelo palco (seção Por dentro). Só existe quando o app roda dentro
    * do celular emulado: fora de um iframe, o app nem escuta. `pagar: false` deixa o Pix vencer.
    */
-  const [piloto, setPiloto] = useState<{ pagar: boolean } | null>(null);
+  const [piloto, setPiloto] = useState<{ pagar: boolean; email?: string; adulterar?: boolean } | null>(null);
   const [sistema, setSistema] = useState<Sistema>('outro');
   const fimRef = useRef<number | null>(null);
 
@@ -409,7 +409,11 @@ export function Jornada() {
     setErro(null);
     setOcupado(true);
     try {
-      const assinatura = await assinar(pedido.desafio.desafio);
+      // Falha de teste "assinatura adulterada" (só pelo piloto do palco): o celular assina um texto com
+      // um caractere trocado, como se alguém o tivesse alterado no caminho. Quem decide é o servidor,
+      // que confere a assinatura sobre o texto original e recusa.
+      const texto = piloto?.adulterar ? adulterarTexto(pedido.desafio.desafio) : pedido.desafio.desafio;
+      const assinatura = await assinar(texto);
       const v = await postar<VisaoPedido>(`/api/pedidos/${pedido.id}/consentimento`, { desafioId: pedido.desafio.id, assinatura });
       setVisao(v);
       irPara('pix');
@@ -454,9 +458,11 @@ export function Jornada() {
     if (window.parent === window) return;
     function aoReceber(e: MessageEvent) {
       if (e.source !== window.parent || e.origin !== location.origin) return;
-      const m = e.data as { fonte?: string; comando?: string; pagar?: boolean } | undefined;
+      const m = e.data as { fonte?: string; comando?: string; pagar?: boolean; email?: string; adulterar?: boolean } | undefined;
       if (m?.fonte !== 'glina-palco') return;
-      if (m.comando === 'piloto') setPiloto({ pagar: m.pagar !== false });
+      if (m.comando === 'piloto') {
+        setPiloto({ pagar: m.pagar !== false, email: typeof m.email === 'string' ? m.email : undefined, adulterar: m.adulterar === true });
+      }
       if (m.comando === 'parar') setPiloto(null);
     }
     window.addEventListener('message', aoReceber);
@@ -478,7 +484,8 @@ export function Jornada() {
       email: () => {
         // E-mail fixo do teste do desafio: o mesmo e-mail volta à mesma conta neste navegador, então as
         // cotas das reproduções se somam no Início (e, da segunda vez, o app diz "que bom te ver de novo").
-        const email = EMAIL_DO_PILOTO;
+        // O ensaio "Perdi o celular" manda um e-mail próprio, para a conta ser só daquele ensaio.
+        const email = piloto?.email ?? EMAIL_DO_PILOTO;
         setEmailTexto(email);
         void entrarComEmail(email);
       },
@@ -638,6 +645,14 @@ export function Jornada() {
           <button className="py-1 text-center text-[16px] text-creme-200 underline underline-offset-4" onClick={entrarDeNovo} disabled={ocupado}>
             {ocupado ? 'Entrando…' : 'Já tenho acesso · Entrar'}
           </button>
+          {/* Quem perdeu o aparelho chega aqui num celular novo, sem acesso: o caminho tem de estar já na primeira tela. */}
+          <Link
+            href={'/app/recuperar' + (sessao ? `?s=${sessao}` : '')}
+            className="-mt-2 py-1 text-center text-[15px] text-[#ABA59A] underline underline-offset-4"
+            data-testid="perdi-celular-abertura"
+          >
+            Perdi meu celular
+          </Link>
           {erro && <p className="text-center text-[15px] text-pessego-300">{erro}</p>}
           <span className="text-center text-[14px] text-[#ABA59A]">Simulação com dados fictícios</span>
         </div>
@@ -1589,6 +1604,12 @@ const RITMO_DO_PILOTO_MS = 2500;
 
 /** E-mail que o piloto automático digita no acesso por e-mail. */
 const EMAIL_DO_PILOTO = 'testedesafio@glina.com';
+
+/** Troca o último caractere do desafio (hex): o mesmo pedido, um texto diferente. */
+function adulterarTexto<T extends string>(desafio: T): T {
+  const ultimo = desafio.slice(-1);
+  return (desafio.slice(0, -1) + (ultimo === '0' ? '1' : '0')) as T;
+}
 
 /** Conta ao palco que o piloto terminou (o palco só escuta mensagens vindas deste iframe). */
 function avisarFimDoPiloto(mensagem: string) {

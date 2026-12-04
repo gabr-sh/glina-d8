@@ -5,6 +5,8 @@ import { lerCaos } from '../caos';
 import { precisaProcessarEmissao, type Pedido } from './pedidos';
 import { processarEmissao } from './emissao';
 import { avancarLiquidacao, precisaAvancarLiquidacao } from './liquidacao';
+import { liquidacaoConfigurada } from '../rede/liquidacao';
+import { recuperacaoDisponivel } from '../rede/recuperacao';
 import { config, EXPLORADOR_BASE_SEPOLIA } from '../config';
 
 export async function painelDaSessao(ctx: Ctx, sessao: string) {
@@ -125,5 +127,11 @@ export async function placar(ctx: Ctx) {
     // Endereço público do contrato, para o palco linkar direto no explorador. Na rede simulada
     // (CI e modo local) não existe contrato publicado, então vai nulo e o palco diz isso.
     contratoLink: ctx.rede.nome === 'base-sepolia' && config.cotaGlinaAddress ? `${EXPLORADOR_BASE_SEPOLIA}/address/${config.cotaGlinaAddress}` : null,
+    // O que esta publicação consegue provar ao vivo. Sem o contrato v2 (ou sem as chaves), o palco
+    // mostra a animação do roteiro em vez de fingir um teste ao vivo.
+    capacidades: {
+      liquidacaoAtomica: liquidacaoConfigurada() && (await ctx.rede.aceitaLiquidacao().catch(() => false)),
+      recuperacao: recuperacaoDisponivel(),
+    },
   };
 }
