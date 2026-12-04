@@ -523,7 +523,7 @@ export async function avancarRecuperacao(ctx: Ctx, id: string) {
 
 function resumoPublico(r: Recuperacao) {
   const c = r.endereco_conta;
-  return { ...resumo(r), conta: c.slice(0, 6) + '…' + c.slice(-4), rede: rede() };
+  return { ...resumo(r), conta: c.slice(0, 6) + '…' + c.slice(-4), rede: rede(), esperaSegundos: config.recuperacaoEsperaSegundos };
 }
 
 /** Status para quem está recuperando (o id do pedido, longo e aleatório, é a credencial dele). */

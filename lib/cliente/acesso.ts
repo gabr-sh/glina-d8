@@ -176,3 +176,12 @@ export async function criarAcessoPorEmail(email: string, sessao?: string | null)
   guardarAcessoDoEmail(limpo, novo);
   return { acesso: novo, voltou: false };
 }
+
+/**
+ * Passa a usar uma chave nova neste aparelho (a que entrou por uma recuperação de acesso).
+ * No acesso por e-mail, o e-mail passa a apontar para ela.
+ */
+export function adotarAcesso(a: AcessoLocal) {
+  salvarAcesso(a);
+  if (a.tipo === 'local' && a.email) guardarAcessoDoEmail(a.email, a);
+}

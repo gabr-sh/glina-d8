@@ -748,6 +748,9 @@ export function Jornada() {
             <button className="block w-full py-2 text-center text-[16px] text-tinta-suave underline underline-offset-4" onClick={usarOutroAcesso} disabled={ocupado}>
               Não é você? Usar outro acesso
             </button>
+            <Link href="/app/recuperar" className="block w-full py-1 text-center text-[16px] text-tinta-suave underline underline-offset-4" data-testid="perdi-celular">
+              Perdi meu celular
+            </Link>
           </div>
         </div>
       </Moldura>

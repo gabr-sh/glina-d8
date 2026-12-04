@@ -16,6 +16,7 @@ import { transicionar, type Direcao } from './transicao';
 import { assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cliente/acesso';
 import { formatarCotas, formatarReais, MICRO, paraCentesimo, reaisParaCentavos, valorResgateCentavos, PARAMETROS_CATALOGO } from '@/lib/dinheiro';
 import { LogoGlina } from '@/components/linha';
+import { AlertaRecuperacao } from './Protecao';
 
 type Posicao = {
   cotasMicro: number;
@@ -558,6 +559,8 @@ export function MinhasCotas() {
             </p>
           </div>
 
+          <AlertaRecuperacao />
+
           {pos.pixPendente && (
             <section className="mb-6 border-[1.5px] border-tinta p-4" data-testid="pix-pendente">
               <span className="l-rotulo">Pix aguardando pagamento</span>
@@ -633,8 +636,8 @@ export function MinhasCotas() {
                 suas cotas. Ela só pode pausar o fundo se um órgão regulador mandar, e isso fica registrado publicamente.
               </p>
             </details>
-            <Link href="/app/acesso" className="block py-3 text-[16px] font-medium">
-              E se eu perder o celular? ›
+            <Link href="/app/acesso" className="block py-3 text-[16px] font-medium" data-testid="proteger-acesso">
+              Proteger meu acesso · e se eu perder o celular? ›
             </Link>
           </section>
         </main>
