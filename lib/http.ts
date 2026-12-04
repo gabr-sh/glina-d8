@@ -1,10 +1,10 @@
 // Utilidades das rotas de API.
 
 import { after, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { db } from './db';
 import { ctxPadrao, ErroNegocio, type Ctx } from './servicos/contexto';
-import { COOKIE_SESSAO, emitirSessao, lerSessao } from './autenticacao';
+import { COOKIE_SESSAO, emitirSessao, lerSessaoCompleta } from './autenticacao';
 import { buscarUsuario, type Usuario } from './servicos/usuarios';
 
 export async function contexto(): Promise<Ctx> {
@@ -20,9 +20,22 @@ export async function contexto(): Promise<Ctx> {
   );
 }
 
+/**
+ * Nome do cookie de sessão. No ensaio "Perdi o celular" do palco, dois celulares emulados dividem o
+ * mesmo navegador; cada um avisa qual é (cabeçalho) e tem o próprio cookie. O cabeçalho só escolhe
+ * entre cookies do próprio navegador: não dá acesso a nada de outra pessoa.
+ */
+export async function cookieDeSessao() {
+  const a = (await headers()).get('x-glina-aparelho');
+  return a === 'antigo' || a === 'novo' ? `${COOKIE_SESSAO}_${a}` : COOKIE_SESSAO;
+}
+
 export async function usuarioAtual(ctx: Ctx): Promise<Usuario | null> {
-  const id = lerSessao((await cookies()).get(COOKIE_SESSAO)?.value);
-  return buscarUsuario(ctx.db, id);
+  const s = lerSessaoCompleta((await cookies()).get(await cookieDeSessao())?.value);
+  const u = await buscarUsuario(ctx.db, s?.u ?? null);
+  // Depois de uma recuperação de acesso, o aparelho perdido perde a sessão também.
+  if (u?.sessoes_validas_desde && s && s.iat * 1000 < new Date(u.sessoes_validas_desde).getTime()) return null;
+  return u;
 }
 
 export async function exigirUsuario(ctx: Ctx): Promise<Usuario> {
@@ -33,7 +46,7 @@ export async function exigirUsuario(ctx: Ctx): Promise<Usuario> {
 
 export async function abrirSessao(usuarioId: string) {
   const s = emitirSessao(usuarioId);
-  (await cookies()).set(COOKIE_SESSAO, s.valor, {
+  (await cookies()).set(await cookieDeSessao(), s.valor, {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',

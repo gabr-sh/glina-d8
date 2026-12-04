@@ -25,6 +25,8 @@ export type Placar = {
   bancoEfemero: boolean;
   /** Página do contrato no explorador público; nulo na rede simulada. */
   contratoLink?: string | null;
+  /** O que esta publicação consegue provar ao vivo (sem a peça, o palco mostra a animação). */
+  capacidades?: { liquidacaoAtomica: boolean; recuperacao: boolean };
 };
 
 const CHAVE = 'glina-sessao-palco';
@@ -180,16 +182,42 @@ export function useAoVivo() {
   }, [reiniciar]);
 
   const atual = painel?.pedidos[0];
+  /** A defesa já aconteceu (Pix vencido, rede fora, aviso falso…): o cronômetro para ali, com o motivo. */
+  const parada = useMemo(() => {
+    if (!atual || atual.concluidoEm) return null;
+    const ev = (painel?.eventos ?? [])
+      .filter((e) => e.pedido_id === atual.id && (PARADAS[e.tipo] || (e.tipo === 'transicao' && e.para_estado && PARADAS[e.para_estado])))
+      // Pendente por resposta perdida (não por rede fora) se resolve sozinho em segundos: o relógio segue.
+      .filter((e) => e.para_estado !== 'EMISSAO_PENDENTE' || e.detalhe?.motivo === 'rede_indisponivel')
+      .sort((a, b) => Number(a.id) - Number(b.id))[0];
+    if (!ev) return null;
+    return { em: new Date(ev.criado_em).getTime(), motivo: PARADAS[ev.tipo] ?? PARADAS[ev.para_estado!] };
+  }, [atual, painel?.eventos]);
   const segundos = useMemo(() => {
     if (!atual) return null;
-    const fim = atual.concluidoEm ? new Date(atual.concluidoEm).getTime() : agora;
-    return (fim - new Date(atual.inicio).getTime()) / 1000;
-  }, [atual, agora]);
+    const fim = atual.concluidoEm ? new Date(atual.concluidoEm).getTime() : (parada?.em ?? agora);
+    return Math.max(0, (fim - new Date(atual.inicio).getTime()) / 1000);
+  }, [atual, agora, parada]);
 
   const linkApp = sessao && origem ? `${origem}/app?s=${sessao}` : '';
 
-  return { sessao, origem, painel, placar, telas, segundos, atual, linkApp, geracao, mudarCaos, ligarFalha, falhaAtiva, reiniciar, recomecarDoZero, atualizar };
+  return { sessao, origem, painel, placar, telas, segundos, parada, atual, linkApp, geracao, mudarCaos, ligarFalha, falhaAtiva, reiniciar, recomecarDoZero, atualizar };
 }
+
+/**
+ * Onde cada falha mostra a defesa (estado final ou evento) e o que dizer a quem avalia, para ninguém
+ * ficar olhando um cronômetro que não vai parar.
+ */
+const PARADAS: Record<string, string> = {
+  EMISSAO_PENDENTE: 'Rede fora: o Pix chegou e o dinheiro ficou protegido. Desligue a falha para ver o registro retomar sozinho.',
+  EXPIRADO: 'O Pix venceu: estado final, nenhuma cota. Um Pix pago depois é devolvido.',
+  VALOR_DIVERGENTE: 'Valor diferente do pedido: nenhuma cota, e o Pix volta para quem pagou.',
+  FALHA_EMISSAO: 'A rede recusou o registro: nenhuma cota e o Pix é devolvido. Nada de sucesso falso.',
+  RECUSADO: 'Pedido recusado antes do Pix: nada foi cobrado.',
+  banco_recusou_pagamento: 'O banco recusou o pagamento: nenhum dinheiro saiu, nenhuma cota foi emitida.',
+  assinatura_recusada: 'A assinatura não confere com o texto: o servidor barrou antes de gerar o Pix.',
+  aviso_recusado: 'Aviso de pagamento falso barrado: o pedido continua esperando o Pix de verdade.',
+};
 
 export type AoVivo = ReturnType<typeof useAoVivo>;
 

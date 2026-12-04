@@ -274,6 +274,26 @@ describe('como testar (guia oficial)', () => {
     ).rejects.toThrow(/confirmar que foi você/);
   });
 
+  it('texto adulterado no consentimento → recusado, registrado e sem cobrança; o mesmo desafio não serve de novo', async () => {
+    const ctx = await novoCtx();
+    const dono = await novoInvestidor(ctx);
+    const criado = await criarPedido(ctx, { usuario: dono.usuario, valorCentavos: 50_000, sessao: 'adult', inicioJornada: null });
+    const d = criado.desafio.desafio;
+    const adulterado = (d.slice(0, -1) + (d.endsWith('0') ? '1' : '0')) as typeof d;
+    await expect(
+      confirmarConsentimento(ctx, { usuario: dono.usuario, pedidoId: criado.id, desafioId: criado.desafio.id, assinatura: await dono.assinar(adulterado) }),
+    ).rejects.toThrow(/confirmar que foi você/);
+    // A recusa fica no registro (antes, a transação desfeita apagava o evento).
+    const ev = await ctx.db.query<{ tipo: string }>('SELECT tipo FROM eventos WHERE pedido_id = $1', [criado.id]);
+    expect(ev.map((e) => e.tipo)).toContain('assinatura_recusada');
+    const p = (await ctx.db.query<{ estado: string; txid: string | null }>('SELECT estado, txid FROM pedidos WHERE id = $1', [criado.id]))[0];
+    expect(p).toMatchObject({ estado: 'AGUARDANDO_CONSENTIMENTO', txid: null });
+    // Desafio consumido: nem a assinatura certa reaproveita o mesmo desafio.
+    await expect(
+      confirmarConsentimento(ctx, { usuario: dono.usuario, pedidoId: criado.id, desafioId: criado.desafio.id, assinatura: await dono.assinar(d) }),
+    ).rejects.toThrow(/expirou/);
+  });
+
   it('a rede de verdade também recusa: o contrato simulado barra o mesmo pagamento', async () => {
     const ctx = await novoCtx();
     const rede = new RedeSimulada(ctx.db, 0);

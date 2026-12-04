@@ -138,6 +138,8 @@ function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null, pedi
       return { ...base, no: 'banco', de: 'servidor', tom: 'info', carga: pedido ? `Pix ${reais(pedido.valorCentavos)}` : 'Pix', titulo: 'Banco recebeu o Pix', detalhe: 'webhook assinado a caminho' };
     case 'banco_recusou_pagamento':
       return { ...base, no: 'banco', de: 'servidor', tom: 'erro', titulo: 'Banco recusou o pagamento', detalhe: 'nenhum webhook: o app nunca mostra sucesso' };
+    case 'aviso_recusado':
+      return { ...base, no: 'webhook', de: 'banco', tom: 'erro', barrado: true, carga: '↯ HMAC ✕', titulo: 'Webhook forjado barrado', detalhe: 'assinatura errada → 401, o pedido não muda' };
     case 'webhook_repetido_ignorado':
       return { ...base, no: 'webhook', de: 'banco', tom: 'alerta', titulo: 'Webhook repetido bloqueado', detalhe: `mesmo endToEndId ${curto(String(d.endToEndId ?? ''), 12)} → nenhuma emissão nova` };
     case 'pix_apos_vencimento_devolvido':
@@ -160,6 +162,34 @@ function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null, pedi
       if (para === 'RECUSADO') return { ...base, no: 'servidor', tom: 'erro', titulo: 'Pedido recusado', detalhe: trans };
       return { ...base, no: 'servidor', tom: 'info', titulo: para || e.tipo, detalhe: trans };
     }
+    // Glina Settlement
+    case 'liquidacao_atestada':
+      return { ...base, no: 'servidor', tom: 'ok', carga: '✍✍ 2 atestações', titulo: 'Liquidação atestada', detalhe: 'compliance + pagamento (chaves diferentes) assinam os termos exatos' };
+    case 'termos_adulterados':
+      return { ...base, no: 'patrocinio', de: 'servidor', tom: 'erro', carga: 'cotas ×2', titulo: 'Termos adulterados (teste)', detalhe: 'a quantidade dobrou depois das duas atestações' };
+    case 'atestacao_recusada':
+      return { ...base, no: 'servidor', tom: 'erro', titulo: 'Atestação recusada', detalhe: 'Pix ou cadastro não conferem: nenhuma emissão' };
+    case 'repasse_liberado':
+      return { ...base, no: 'banco', de: 'servidor', tom: 'ok', carga: 'repasse', titulo: 'Repasse liberado', detalhe: 'só depois de o bloco da emissão ficar final' };
+    case 'devolucao_solicitada':
+      return { ...base, no: 'servidor', tom: 'alerta', titulo: 'Devolução pedida', detalhe: `presa ao Pix original ${curto(String(d.endToEndOriginal ?? ''), 12)} · uma só` };
+    case 'devolucao_enviada_ao_psp':
+      return { ...base, no: 'banco', de: 'servidor', tom: 'alerta', carga: 'devolver', titulo: 'Devolução no PSP', detalhe: 'pedir não é devolver: aguardando confirmação' };
+    case 'devolucao_concluida':
+      return { ...base, no: 'banco', tom: 'ok', titulo: 'Devolução concluída', detalhe: 'o PSP confirmou' };
+    // Glina Recovery
+    case 'recuperacao_solicitada':
+      return { ...base, no: 'servidor', de: 'celular', tom: 'alerta', carga: '🔑 chave nova', titulo: 'Recuperação pedida', detalhe: 'aguardando 2 de 3 guardiões' };
+    case 'identidade_verificada':
+      return { ...base, no: 'servidor', tom: 'info', titulo: 'Identidade conferida', detalhe: 'Verificação Glina (simulada na demonstração)' };
+    case 'guardiao_aprovou':
+      return { ...base, no: 'blockchain', de: 'servidor', tom: 'cadeia', titulo: 'Guardião aprovou', detalhe: `${String(d.papel ?? '')} · assinatura presa à chave nova, à antiga e ao nonce` };
+    case 'recuperacao_em_espera':
+      return { ...base, no: 'blockchain', tom: 'alerta', titulo: 'Espera de segurança', detalhe: 'cotas bloqueadas · dá para cancelar' };
+    case 'recuperacao_cancelada':
+      return { ...base, no: 'blockchain', tom: 'ok', titulo: 'Recuperação cancelada', detalhe: 'nada mudou na conta · cotas liberadas' };
+    case 'recuperacao_concluida':
+      return { ...base, no: 'blockchain', tom: 'ok', titulo: 'Chave trocada', detalhe: 'a nova entrou e a perdida saiu, na mesma transação' };
     default:
       return { ...base, no: 'servidor', tom: 'info', titulo: e.tipo.replaceAll('_', ' ') };
   }
@@ -262,7 +292,7 @@ export function marcosDaJornada(painel: Painel | null, telas: TelaAvisada[]): Ma
     { id: 'valor', titulo: 'Escolher o valor', sub: 'prévia com todos os custos', feito: !!atual },
     { id: 'assinar', titulo: 'Assinar em português', sub: 'o texto lido é o assinado', feito: tem('consentimento_verificado'), erro: tem('assinatura_recusada') },
     { id: 'pix', titulo: 'Pagar o Pix', sub: 'banco simulado', feito: tem('banco_pagou') || pago, erro: tem('banco_recusou') || estado === 'EXPIRADO' },
-    { id: 'webhook', titulo: 'Webhook confirma', sub: 'autêntico e uma vez só', feito: pago, erro: estado === 'VALOR_DIVERGENTE' },
+    { id: 'webhook', titulo: 'Webhook confirma', sub: 'autêntico e uma vez só', feito: pago, erro: estado === 'VALOR_DIVERGENTE' || tem('aviso_recusado') },
     { id: 'cadeia', titulo: 'Gravado na blockchain', sub: 'carteira criada sem aparecer', feito: estado === 'CONCLUIDO', erro: estado === 'FALHA_EMISSAO' || estado === 'EMISSAO_PENDENTE' },
     { id: 'recibo', titulo: 'Recibo com link auditável', sub: 'o que pagou, quantas cotas, onde conferir', feito: estado === 'CONCLUIDO' },
     { id: 'resgate', titulo: 'Resgate assinado', sub: 'a decisão aparece de propósito', feito: resgateFeito },

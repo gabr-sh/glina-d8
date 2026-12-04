@@ -23,6 +23,6 @@ export default defineConfig({
     url: `http://localhost:${PORTA}/api/config`,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
-    env: { CARENCIA_SEGUNDOS: '0', MODO_REDE: 'simulada', SIM_LATENCIA_MS: '600' },
+    env: { CARENCIA_SEGUNDOS: '0', MODO_REDE: 'simulada', SIM_LATENCIA_MS: '600', RECUPERACAO_ESPERA_SEGUNDOS: '6' },
   },
 });

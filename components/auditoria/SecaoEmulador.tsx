@@ -5,14 +5,20 @@
 // (telas avisadas pelo próprio app) e cada evento do servidor acende a peça correspondente.
 // "Expandir" só troca o layout do mesmo elemento (o iframe não recarrega e a jornada continua).
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Diagrama } from './Diagrama';
 import { acessoDaSessao, passosAoVivo, type TipoAcesso } from './arquitetura';
 import { Sequencia } from './Sequencia';
 import { BotaoControle, CabecalhoSecao, Cronometro, IphoneEscalado, Registro, useEspacoDisponivel } from './pecas';
 import type { AoVivo } from './useAoVivo';
-import type { Falha } from './falhas';
+import { FASE, type Falha } from './falhas';
 import { PainelFalhas, type EstadoPiloto } from './PainelFalhas';
+import { EnsaioRecuperacao } from './EnsaioRecuperacao';
+import { TourPorDentro } from './TourPorDentro';
+
+/** Ritmo da animação de roteiro: um passo a cada 3,4 s (dá tempo de ler a legenda). */
+const RITMO_ANIMACAO_MS = 3400;
 
 export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const [expandido, setExpandido] = useState(false);
@@ -31,10 +37,31 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   /** Piloto automático: o palco manda o app (no iframe) comprar sozinho. */
   const [piloto, setPiloto] = useState<EstadoPiloto | null>(null);
   const ligando = useRef(false);
+  /** Animação do roteiro de uma falha (quando não dá para provocar ao vivo nesta publicação). */
+  const [animacao, setAnimacao] = useState<{ falha: Falha; passo: number } | null>(null);
+  const [ensaio, setEnsaio] = useState(false);
+  /** Tour da Lina pela seção (abre sozinho a cada carregamento; "Ver tutorial" abre de novo). */
+  const [tour, setTour] = useState(false);
+  const secao = useRef<HTMLElement>(null);
+  const abrirTour = useCallback(() => setTour(true), []);
+  const fecharTour = useCallback(() => setTour(false), []);
 
-  const passos = useMemo(() => passosAoVivo(vivo.painel, vivo.telas), [vivo.painel, vivo.telas]);
+  const passosVivos = useMemo(() => passosAoVivo(vivo.painel, vivo.telas), [vivo.painel, vivo.telas]);
+  // Tocando uma animação, o diagrama mostra o roteiro (e a legenda diz que é animação, não o servidor).
+  const passos = useMemo(
+    () => (animacao ? animacao.falha.roteiro.slice(0, animacao.passo + 1).map((p, i) => ({ ...p, id: `anim-${animacao.falha.id}-${i}` })) : passosVivos),
+    [animacao, passosVivos],
+  );
+  const passoAnimado = animacao ? animacao.falha.roteiro[animacao.passo] : null;
+  const fimDaAnimacao = !!animacao && animacao.passo >= animacao.falha.roteiro.length - 1;
+  useEffect(() => {
+    if (!animacao || fimDaAnimacao) return;
+    const t = setTimeout(() => setAnimacao((a) => a && { ...a, passo: a.passo + 1 }), RITMO_ANIMACAO_MS);
+    return () => clearTimeout(t);
+  }, [animacao, fimDaAnimacao]);
+  const animar = (f: Falha | null) => setAnimacao(f ? { falha: f, passo: 0 } : null);
   // Último passo com transação na rede (emissão ou resgate) desta sessão.
-  const ultimaGravacao = useMemo(() => [...passos].reverse().find((p) => p.link)?.link ?? null, [passos]);
+  const ultimaGravacao = useMemo(() => [...passosVivos].reverse().find((p) => p.link)?.link ?? null, [passosVivos]);
   const acesso = acessoDaSessao(vivo.painel, vivo.telas);
 
   useEffect(() => {
@@ -79,6 +106,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   // Nada é encenado: o app, o banco de teste e o servidor são os de sempre; só os toques são automáticos.
   async function reproduzir(f: Falha | null) {
     if (piloto && piloto.etapa !== 'fim') return;
+    setAnimacao(null);
     ligando.current = false;
     setPiloto({ falha: f, etapa: 'reiniciando', sessaoAntiga: vivo.sessao });
     setReiniciando(true);
@@ -114,19 +142,21 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
     if (etapaPiloto !== 'aguardando-app' || !respondeu) return;
     const t = setTimeout(() => {
       const pagar = !falhaPiloto?.caos?.banco?.cobrancaCurta;
-      celular.current?.contentWindow?.postMessage({ fonte: 'glina-palco', comando: 'piloto', pagar }, location.origin);
+      // Assinatura adulterada: quem troca o texto é o próprio celular (o servidor só confere).
+      const adulterar = !!falhaPiloto?.piloto?.adulterar;
+      celular.current?.contentWindow?.postMessage({ fonte: 'glina-palco', comando: 'piloto', pagar, adulterar }, location.origin);
       setPiloto((p) => p && { ...p, etapa: 'rodando' });
     }, 700);
     return () => clearTimeout(t);
   }, [etapaPiloto, falhaPiloto, respondeu]);
 
   // Rede fora do ar (de propósito) deixa a compra aguardando para sempre, como deve ser: depois de
-  // 75 s o painel encerra o piloto e explica, em vez de ficar "rodando" indefinidamente.
+  // 40 s o painel encerra o piloto e explica, em vez de ficar "rodando" indefinidamente.
   useEffect(() => {
     if (etapaPiloto !== 'rodando') return;
     const t = setTimeout(
       () => setPiloto((p) => p && p.etapa === 'rodando' ? { ...p, etapa: 'fim', mensagem: 'Pronto: o app ficou aguardando, como deveria. Veja o diagrama.' } : p),
-      75_000,
+      40_000,
     );
     return () => clearTimeout(t);
   }, [etapaPiloto]);
@@ -150,12 +180,21 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const alturaCelular = expandido ? espaco.alturaJanela - 96 : Math.min(espaco.alturaJanela - 132, 900);
   // 30% (e não 40%): a lista de falhas ocupa uma coluna à esquerda do celular.
   const larguraCelular = largo ? (foco && expandido ? espaco.largura : espaco.largura * 0.3) : Math.min(espaco.largura, 430);
-  // O diagrama não passa de ~55% da janela: cronômetro e registro ficam à vista logo abaixo.
-  const alturaDiagrama = expandido ? espaco.alturaJanela * 0.5 : Math.min(espaco.alturaJanela * 0.55, 560);
-  const alturaRegistro = Math.max(240, alturaCelular - alturaDiagrama - 110);
+  // Raio-x: a altura sai da largura que sobra ao lado do celular (menos a coluna do cronômetro), para o
+  // desenho não deixar faixa vazia, e nunca passa de metade da janela: o registro, embaixo, tem de caber
+  // na mesma tela que o celular.
+  const larguraIphone = Math.min(larguraCelular, (alturaCelular * 416) / 870);
+  // Coluna do cronômetro: mais estreita até 1600 px, para sobrar largura ao desenho.
+  const colunaCronometro = espaco.largura >= 1500 ? 230 : 190;
+  const larguraRaioX = espaco.largura - 280 - larguraIphone - 2 * 16 - 24 - colunaCronometro - 12;
+  const alturaDiagrama = largo
+    ? Math.max(200, Math.min((larguraRaioX * 650) / 1000, espaco.alturaJanela * (expandido ? 0.5 : 0.46), alturaCelular - 290, 520))
+    : Math.min(espaco.alturaJanela * 0.55, 560);
+  // Cabeçalho e legenda do raio-x (~80) + vão (16) + título do registro e atalhos (~90).
+  const alturaRegistro = Math.max(100, alturaCelular - alturaDiagrama - 186);
 
   return (
-    <section id="emulador" className="pt-16">
+    <section id="emulador" ref={secao} className="pt-16">
       <CabecalhoSecao numero="02" rotulo="Por dentro, ao vivo" titulo={<>Use o app real, ou tente quebrar. Veja a arquitetura reagir.</>}>
         Escolha uma falha e toque em Simular falha ao vivo: o celular compra sozinho, a falha acontece de verdade no servidor e o diagrama mostra onde
         bateu e como o sistema se defendeu. Tudo o que aparece aqui vem do registro desta sessão.
@@ -163,7 +202,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
 
       <div ref={grade} className={`grade-emulador ${expandido ? 'expandida' : ''} ${foco ? 'foco' : ''}`} data-testid="emulador">
         {/* Barra de controles */}
-        <div className="area-barra flex flex-wrap items-center gap-2">
+        <div className="area-barra flex flex-wrap items-center gap-2" data-tour="barra">
           <BotaoControle onClick={reiniciarSimulacao} titulo="Sessão nova e acesso novo: diagrama, registro e cronômetro do zero">
             {reiniciando ? '… reiniciando' : '↻ Reiniciar simulação'}
           </BotaoControle>
@@ -173,6 +212,19 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
               {'{ } Ver dados crus ↗'}
             </BotaoControle>
           )}
+          {/* Volta ao tutorial: destacado, com o rosto da Lina, para quem pulou achar fácil. */}
+          <button
+            type="button"
+            onClick={() => setTour(true)}
+            title="A Lina mostra cada parte desta seção"
+            data-testid="abrir-tour"
+            className="flex items-center gap-2 bg-pessego-500/15 py-1 pl-1 pr-3 text-[13.5px] font-semibold text-pessego-300 ring-1 ring-pessego-400/50 transition-colors hover:bg-pessego-500 hover:text-creme-50"
+          >
+            <span className="grid h-7 w-7 place-items-center overflow-hidden rounded-full bg-creme-100">
+              <Image src="/lina/rosto.webp" alt="" width={28} height={28} className="h-7 w-7 object-cover" />
+            </span>
+            Ver tutorial
+          </button>
           <span className="ml-auto flex gap-2">
             {expandido && (
               <BotaoControle onClick={() => setFoco((v) => !v)} ativo={foco}>
@@ -187,16 +239,28 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
 
         {/* Lateral: só o cronômetro e como a pessoa entrou. A tela atual já está no celular, as etapas
             no diagrama e no registro, e a falha ligada no painel de falhas: repetir aqui só ocupava espaço. */}
-        <div className="area-passos cartao-palco flex flex-col gap-4 p-4">
-          <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} />
-          <JeitosDeEntrar acesso={acesso} />
-        </div>
 
         {/* Falhas: ao lado do celular */}
-        <PainelFalhas vivo={vivo} escolhida={escolhida} aoEscolher={setEscolhida} piloto={piloto} aoReproduzir={reproduzir} aoParar={pararPiloto} />
+        <PainelFalhas
+          vivo={vivo}
+          escolhida={escolhida}
+          aoEscolher={setEscolhida}
+          piloto={piloto}
+          aoReproduzir={reproduzir}
+          aoParar={pararPiloto}
+          animando={animacao?.falha ?? null}
+          aoAnimar={animar}
+          aoAbrirEnsaio={() => {
+            pararPiloto();
+            setAnimacao(null);
+            setEnsaio(true);
+          }}
+        />
+        {ensaio && <EnsaioRecuperacao vivo={vivo} aoFechar={() => setEnsaio(false)} />}
+        <TourPorDentro secao={secao} aberto={tour && !ensaio} aoAbrir={abrirTour} aoFechar={fecharTour} />
 
         {/* Celular */}
-        <div className="area-celular flex justify-center">
+        <div className="area-celular flex justify-center" data-tour="celular">
           <IphoneEscalado largura={larguraCelular} alturaMax={alturaCelular}>
             {vivo.sessao && !reiniciando ? (
               <iframe
@@ -227,10 +291,10 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
         </div>
 
         {/* Diagrama */}
-        <div className="area-diagrama cartao-palco p-3">
+        <div className="area-diagrama cartao-palco p-3" data-tour="diagrama">
           <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2">
             <span className="flex items-center gap-3">
-              <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Raio-x · sessão {vivo.sessao}</span>
+              <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">{animacao ? 'Raio-x · animação (não é o servidor)' : `Raio-x · sessão ${vivo.sessao}`}</span>
               <span className="flex ring-1 ring-white/15" role="tablist" aria-label="Como ver a arquitetura">
                 {(
                   [
@@ -259,11 +323,40 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
               <Legenda cor="#8FB8D9" texto="blockchain" />
             </span>
           </div>
-          {vista === 'mapa' ? (
-            <Diagrama passos={passos} rotulo="Raio-x da arquitetura ao vivo" alturaMax={alturaDiagrama} acesso={acesso} />
-          ) : (
-            <Sequencia passos={passos} alturaMax={alturaDiagrama} />
+          {animacao && passoAnimado && (
+            <div className="mx-2 mb-2 flex items-start gap-3 border-l-2 bg-black/25 px-3 py-2" style={{ borderColor: FASE[passoAnimado.fase].cor }} aria-live="polite" data-testid="legenda-animacao">
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] uppercase tracking-[0.12em]" style={{ color: FASE[passoAnimado.fase].cor }}>
+                  Animação do roteiro · {animacao.falha.titulo} · {FASE[passoAnimado.fase].icone} {FASE[passoAnimado.fase].rotulo} · {animacao.passo + 1}/{animacao.falha.roteiro.length}
+                </div>
+                <p className="mt-0.5 text-[13.5px] leading-snug text-creme-100">{passoAnimado.narra}</p>
+              </div>
+              <span className="flex shrink-0 gap-2 text-[12px]">
+                {fimDaAnimacao && (
+                  <button type="button" onClick={() => animar(animacao.falha)} className="text-cacau-300 underline underline-offset-4 hover:text-creme-100">
+                    ↻ De novo
+                  </button>
+                )}
+                <button type="button" onClick={() => animar(null)} className="text-cacau-300 underline underline-offset-4 hover:text-creme-100" data-testid="sair-animacao">
+                  ✕ Voltar ao ao vivo
+                </button>
+              </span>
+            </div>
           )}
+          {/* Desenho à esquerda; no espaço da direita, o cronômetro "do Pix à cota" e como a pessoa entrou. */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+            <div className="min-w-0 lg:flex-1">
+              {vista === 'mapa' ? (
+                <Diagrama passos={passos} rotulo="Raio-x da arquitetura ao vivo" alturaMax={alturaDiagrama} acesso={acesso} ajustarAltura={largo} />
+              ) : (
+                <Sequencia passos={passos} alturaMax={alturaDiagrama} />
+              )}
+            </div>
+            <div className="area-passos flex flex-col gap-3 lg:shrink-0" style={largo ? { width: colunaCronometro } : undefined} data-tour="passos">
+              <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} parada={vivo.parada?.motivo} />
+              <JeitosDeEntrar acesso={acesso} />
+            </div>
+          </div>
           <p className="px-2 pt-1 text-center text-[12px] text-cacau-500">
             O usuário só vê o celular. Todo o resto acontece sem termo técnico na tela.
             {vista === 'mapa' && ' A esteira embaixo ilustra o ritmo da rede; o bloco azul é a sua compra.'}
@@ -271,13 +364,13 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
         </div>
 
         {/* Registro */}
-        <div className="area-registro cartao-palco p-4">
+        <div className="area-registro cartao-palco p-4" data-tour="registro">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Registro passo a passo</span>
-            <span className="text-[11px] text-cacau-500">{passos.length} passos</span>
+            <span className="text-[11px] text-cacau-500">{passosVivos.length} passos</span>
           </div>
           <RegistrosNaRede contrato={vivo.placar?.contratoLink ?? null} ultimaGravacao={ultimaGravacao} rede={vivo.placar?.rede} />
-          <Registro passos={passos} alto={expandido ? 9999 : alturaRegistro} />
+          <Registro passos={passosVivos} alto={expandido ? 9999 : alturaRegistro} />
         </div>
       </div>
     </section>

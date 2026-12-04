@@ -4,6 +4,9 @@ import type { Ctx } from './contexto';
 import { lerCaos } from '../caos';
 import { precisaProcessarEmissao, type Pedido } from './pedidos';
 import { processarEmissao } from './emissao';
+import { avancarLiquidacao, precisaAvancarLiquidacao } from './liquidacao';
+import { liquidacaoConfigurada } from '../rede/liquidacao';
+import { recuperacaoDisponivel } from '../rede/recuperacao';
 import { config, EXPLORADOR_BASE_SEPOLIA } from '../config';
 
 export async function painelDaSessao(ctx: Ctx, sessao: string) {
@@ -19,6 +22,13 @@ export async function painelDaSessao(ctx: Ctx, sessao: string) {
   ]);
   // A tela do computador também move a reconciliação (não depende só do celular).
   for (const p of pedidos) if (precisaProcessarEmissao(p)) ctx.agendar(() => processarEmissao(ctx, p.id));
+  for (const p of pedidos) if (precisaAvancarLiquidacao(p)) ctx.agendar(() => avancarLiquidacao(ctx, p.id));
+  const devolucoes = pedidos.length
+    ? await ctx.db.query<{ pedido_id: string; id: string; estado: string; valor_centavos: number }>(
+        'SELECT pedido_id, id, estado, valor_centavos FROM devolucoes WHERE pedido_id = ANY($1)',
+        [pedidos.map((p) => p.id)],
+      )
+    : [];
 
   const auditoria = resgates.length
     ? await ctx.db.query('SELECT resgate_id, verificacao, aprovado, detalhe, criado_em FROM custodia_auditoria WHERE resgate_id = ANY($1) ORDER BY id', [
@@ -45,6 +55,9 @@ export async function painelDaSessao(ctx: Ctx, sessao: string) {
       criadoEm: p.criado_em,
       inicio: p.inicio_jornada_cliente ?? p.criado_em,
       concluidoEm: p.concluido_em,
+      saldo: p.saldo,
+      atestada: !!p.termos_liquidacao,
+      devolucao: devolucoes.find((d) => d.pedido_id === p.id) ?? null,
     })),
     eventos,
     entregas,
@@ -67,7 +80,16 @@ export async function placar(ctx: Ctx) {
             (SELECT COUNT(*) FROM pedidos)::text AS total
      FROM d`,
   );
-  const [defesas] = await ctx.db.query<{ repetidos: string; forjados: string; divergentes: string; vencidos: string; reconciliadas: string; falhas: string }>(
+  const [defesas] = await ctx.db.query<{
+    repetidos: string;
+    forjados: string;
+    divergentes: string;
+    vencidos: string;
+    reconciliadas: string;
+    falhas: string;
+    repasses: string;
+    devolucoes_concluidas: string;
+  }>(
     `SELECT
        (SELECT COUNT(*) FROM entregas_webhook WHERE resultado = 'repetido')::text AS repetidos,
        (SELECT COUNT(*) FROM entregas_webhook WHERE resultado = 'assinatura_invalida')::text AS forjados,
@@ -75,7 +97,9 @@ export async function placar(ctx: Ctx) {
        (SELECT COUNT(*) FROM pedidos WHERE estado = 'EXPIRADO')::text AS vencidos,
        (SELECT COUNT(*) FROM eventos WHERE tipo = 'transicao' AND para_estado = 'CONCLUIDO'
           AND detalhe->>'via' IN ('reconciliacao', 'recusa_duplicada_reconciliada'))::text AS reconciliadas,
-       (SELECT COUNT(*) FROM pedidos WHERE estado = 'FALHA_EMISSAO')::text AS falhas`,
+       (SELECT COUNT(*) FROM pedidos WHERE estado = 'FALHA_EMISSAO')::text AS falhas,
+       (SELECT COUNT(*) FROM pedidos WHERE saldo = 'LIBERADO_AO_EMISSOR')::text AS repasses,
+       (SELECT COUNT(*) FROM devolucoes WHERE estado = 'CONCLUIDA')::text AS devolucoes_concluidas`,
   );
   const [duplicadas] = await ctx.db.query<{ n: string }>(
     `SELECT COUNT(*)::text AS n FROM (
@@ -95,11 +119,19 @@ export async function placar(ctx: Ctx) {
     emissoesReconciliadas: Number(defesas.reconciliadas),
     falhasDeEmissaoDevolvidas: Number(defesas.falhas),
     emissoesDuplicadas: Number(duplicadas.n),
+    repassesLiberadosAposFinalizacao: Number(defesas.repasses),
+    devolucoesConcluidas: Number(defesas.devolucoes_concluidas),
     rede: ctx.rede.descricao,
     modoRede: config.modoRede,
     bancoEfemero: ctx.db.efemero,
     // Endereço público do contrato, para o palco linkar direto no explorador. Na rede simulada
     // (CI e modo local) não existe contrato publicado, então vai nulo e o palco diz isso.
     contratoLink: ctx.rede.nome === 'base-sepolia' && config.cotaGlinaAddress ? `${EXPLORADOR_BASE_SEPOLIA}/address/${config.cotaGlinaAddress}` : null,
+    // O que esta publicação consegue provar ao vivo. Sem o contrato v2 (ou sem as chaves), o palco
+    // mostra a animação do roteiro em vez de fingir um teste ao vivo.
+    capacidades: {
+      liquidacaoAtomica: liquidacaoConfigurada() && (await ctx.rede.aceitaLiquidacao().catch(() => false)),
+      recuperacao: recuperacaoDisponivel(),
+    },
   };
 }

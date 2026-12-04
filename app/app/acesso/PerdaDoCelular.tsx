@@ -47,9 +47,10 @@ export function PerdaDoCelular() {
       <section>
         <h2 className="l-rotulo">{t.conta}</h2>
         <p className="mt-1 text-tinta-suave">
-          Este é o caso que ainda não resolvemos nesta demonstração, e preferimos dizer isso claramente. No produto, a proposta é ter
-          <b> pessoas de confiança</b> que você escolhe (por exemplo, um familiar e a própria Glina) e que, juntas e depois de um prazo de espera, podem
-          ajudar a trocar o seu acesso, sem nunca poder resgatar por você.
+          Duas proteções a mais, que você ativa abaixo. <b>Outro aparelho</b>: uma segunda chave da mesma conta (outro celular, um computador). E a{' '}
+          <b>recuperação de emergência</b>: 2 de 3 guardiões que você escolhe (sua chave de emergência, uma pessoa de confiança e a Verificação Glina)
+          podem trocar a chave perdida por uma nova, depois de uma espera em que as cotas ficam paradas e você pode cancelar. Nenhum guardião consegue
+          resgatar por você, nem a Glina.
         </p>
       </section>
       <section className="l-escuro p-4">

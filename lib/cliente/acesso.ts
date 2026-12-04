@@ -15,10 +15,11 @@ import { createWebAuthnCredential } from 'viem/account-abstraction';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import type { AssinaturaCliente } from '../autenticacao';
 import { EMAIL_DE_TESTE, normalizarEmail } from '../emailDeTeste';
+import { aparelhoDoEnsaio, chaveDoAparelho } from './aparelho';
 
-const CHAVE = 'glina-acesso-v1';
+const CHAVE = chaveDoAparelho('glina-acesso-v1');
 /** Chaves dos acessos por e-mail deste navegador, por endereço. A "atual" continua em CHAVE. */
-const CHAVE_EMAILS = 'glina-acessos-email-v1';
+const CHAVE_EMAILS = chaveDoAparelho('glina-acessos-email-v1');
 
 export type AcessoLocal =
   | { tipo: 'passkey'; credencialId: string; chavePublica: Hex }
@@ -52,6 +53,7 @@ export function esquecerAcesso() {
 }
 
 export async function biometriaDisponivel() {
+  if (aparelhoDoEnsaio()) return false; // ensaio do palco: chave de teste, sem pedir o rosto
   try {
     return (
       typeof window !== 'undefined' &&
@@ -175,4 +177,13 @@ export async function criarAcessoPorEmail(email: string, sessao?: string | null)
   const novo = (await criarAcessoSemBiometria(sessao, limpo)) as AcessoPorEmail;
   guardarAcessoDoEmail(limpo, novo);
   return { acesso: novo, voltou: false };
+}
+
+/**
+ * Passa a usar uma chave nova neste aparelho (a que entrou por uma recuperação de acesso).
+ * No acesso por e-mail, o e-mail passa a apontar para ela.
+ */
+export function adotarAcesso(a: AcessoLocal) {
+  salvarAcesso(a);
+  if (a.tipo === 'local' && a.email) guardarAcessoDoEmail(a.email, a);
 }

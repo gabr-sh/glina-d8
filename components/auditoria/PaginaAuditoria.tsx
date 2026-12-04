@@ -5,7 +5,7 @@
 // · 05 pedido × entregue + placar. Uma única sessão de demonstração liga as seções.
 
 import { useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
+import Image from 'next/image';
 import { LogoGlina } from '@/components/linha';
 import { SecaoEmulador } from './SecaoEmulador';
 import { SecaoEntrega } from './SecaoEntrega';
@@ -97,22 +97,9 @@ export function PaginaAuditoria() {
         <SecaoEmulador vivo={vivo} />
         <SecaoPessoas />
         <SecaoEntrega placar={vivo.placar} numero={TEM_ESTUDO ? '04' : '03'} />
-
-        <footer className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-[13px] text-cacau-300">
-          <span>Hacklab Glina 2026 · Desafio 08 · dados, pagamentos e cotas fictícios · rede de teste ({vivo.placar?.rede ?? '…'})</span>
-          <span className="flex gap-4">
-            <a href={`${REPO}/blob/main/docs/USO-DE-IA.md`} target="_blank" rel="noreferrer" className="hover:text-creme-50">
-              Uso de IA
-            </a>
-            <Link href="/palco-classico" className="hover:text-creme-50">
-              Painel clássico
-            </Link>
-            <Link href="/app" className="hover:text-creme-50">
-              Abrir o app
-            </Link>
-          </span>
-        </footer>
       </main>
+
+      <Creditos rede={vivo.placar?.rede} />
     </div>
   );
 }
@@ -134,4 +121,72 @@ function useSecaoVisivel() {
     return () => obs.disconnect();
   }, []);
   return atual;
+}
+
+/**
+ * Fecho da página: Glina × Supernova (a equipe) × Desafio Hacklab, numa faixa escura de borda a
+ * borda. A logo da Supernova é o PNG sem fundo (public/marcas/supernova.png), em branco e laranja,
+ * e por isso a faixa é sempre escura; a Glina entra no creme da navegação.
+ */
+function Creditos({ rede }: { rede?: string }) {
+  return (
+    <section aria-label="Créditos" className="relative mt-10 overflow-hidden border-t border-white/10 bg-cacau-950">
+      {/* Órbitas ao fundo, no traço da logo da Supernova */}
+      <div className="pointer-events-none absolute left-1/2 top-1/2 h-[560px] w-[1100px] -translate-x-1/2 -translate-y-1/2 opacity-60" aria-hidden>
+        <div className="orbita-creditos absolute inset-0 rounded-[50%] border border-white/[0.06]" style={{ transform: 'rotate(-8deg)' }} />
+        <div className="absolute inset-[70px] rotate-[-14deg] rounded-[50%] border border-pessego-400/[0.12]" />
+        <div className="absolute inset-x-[220px] inset-y-[160px] rotate-[6deg] rounded-[50%] border border-[#F28C28]/[0.10]" />
+      </div>
+
+      <div className="relative mx-auto max-w-[1840px] px-4 py-16 sm:px-6 sm:py-20 xl:px-10">
+        <p className="text-center l-editorial text-pessego-400">Hacklab Glina 2026 · Desafio 08</p>
+        <div className="mt-8 flex flex-col items-center justify-center gap-8 md:flex-row md:gap-12" data-testid="creditos-marcas">
+          <div className="flex h-[96px] items-center">
+            <LogoGlina altura={64} cor="#EAE6DC" />
+          </div>
+          <Vezes />
+          <div className="flex h-[96px] items-center">
+            <Image src="/marcas/supernova.png" alt="Supernova" width={646} height={264} className="h-[92px] w-auto" />
+          </div>
+          <Vezes />
+          <div className="flex h-[96px] items-center">
+            <SeloDesafio />
+          </div>
+        </div>
+        <p className="mx-auto mt-10 max-w-[560px] text-center text-[15px] leading-relaxed text-cacau-300">
+          Feito pela equipe <span className="font-semibold text-creme-50">Supernova</span> para o desafio da Glina: do Pix à cota em 60 segundos, sem
+          esconder nada de quem avalia.
+        </p>
+      </div>
+
+      <div className="relative border-t border-white/[0.07]">
+        <div className="mx-auto flex max-w-[1840px] flex-wrap items-center justify-between gap-3 px-4 py-5 text-[12.5px] text-cacau-500 sm:px-6 xl:px-10">
+          <span>Dados, pagamentos e cotas fictícios · rede de teste: {rede ?? '…'}</span>
+          <span>© 2026 Supernova</span>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Vezes() {
+  return (
+    <span className="font-display text-[30px] font-light text-pessego-400/70" aria-hidden>
+      ×
+    </span>
+  );
+}
+
+/** O desafio não tem logo própria: um selo tipográfico no mesmo traço da página. */
+function SeloDesafio() {
+  return (
+    <div className="flex items-center gap-4 border border-creme-200/30 px-5 py-3">
+      <span className="l-numero text-[54px] leading-none text-creme-50">08</span>
+      <span className="h-12 w-px bg-creme-200/25" />
+      <span className="leading-tight">
+        <span className="block font-display text-[20px] font-semibold tracking-[0.14em] text-creme-50 uppercase">Hacklab</span>
+        <span className="block text-[12px] uppercase tracking-[0.22em] text-pessego-300">Desafio Glina</span>
+      </span>
+    </div>
+  );
 }

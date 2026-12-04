@@ -56,12 +56,88 @@ export const COTA_GLINA_ABI = [
   {
     "inputs": [
       {
+        "internalType": "bytes32",
+        "name": "papelEsperado",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "address",
+        "name": "assinante",
+        "type": "address"
+      }
+    ],
+    "name": "AtestacaoInvalida",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "assinante",
+        "type": "address"
+      }
+    ],
+    "name": "AtestadoresIguais",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint64",
+        "name": "expiracao",
+        "type": "uint64"
+      }
+    ],
+    "name": "AutorizacaoExpirada",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "conta",
+        "type": "address"
+      }
+    ],
+    "name": "ContaEmRecuperacao",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "address",
         "name": "conta",
         "type": "address"
       }
     ],
     "name": "ContaNaoAprovada",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "ECDSAInvalidSignature",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "length",
+        "type": "uint256"
+      }
+    ],
+    "name": "ECDSAInvalidSignatureLength",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "s",
+        "type": "bytes32"
+      }
+    ],
+    "name": "ECDSAInvalidSignatureS",
     "type": "error"
   },
   {
@@ -178,6 +254,11 @@ export const COTA_GLINA_ABI = [
   },
   {
     "inputs": [],
+    "name": "InvalidShortString",
+    "type": "error"
+  },
+  {
+    "inputs": [],
     "name": "MotivoObrigatorio",
     "type": "error"
   },
@@ -190,6 +271,33 @@ export const COTA_GLINA_ABI = [
       }
     ],
     "name": "PagamentoJaProcessado",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "pedidoId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "PedidoJaLiquidado",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "assinado",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "vigente",
+        "type": "uint256"
+      }
+    ],
+    "name": "PrecoDivergente",
     "type": "error"
   },
   {
@@ -206,6 +314,17 @@ export const COTA_GLINA_ABI = [
       }
     ],
     "name": "ResgateJaRegistrado",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "string",
+        "name": "str",
+        "type": "string"
+      }
+    ],
+    "name": "StringTooLong",
     "type": "error"
   },
   {
@@ -231,6 +350,25 @@ export const COTA_GLINA_ABI = [
       }
     ],
     "name": "Approval",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "conta",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "bool",
+        "name": "bloqueado",
+        "type": "bool"
+      }
+    ],
+    "name": "BloqueioPorRecuperacao",
     "type": "event"
   },
   {
@@ -298,6 +436,12 @@ export const COTA_GLINA_ABI = [
   },
   {
     "anonymous": false,
+    "inputs": [],
+    "name": "EIP712DomainChanged",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
     "inputs": [
       {
         "indexed": true,
@@ -332,6 +476,49 @@ export const COTA_GLINA_ABI = [
       }
     ],
     "name": "Paused",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "pedidoId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "pagamentoRef",
+        "type": "bytes32"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "investidor",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "quantidade",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "compliance",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "atestador",
+        "type": "address"
+      }
+    ],
+    "name": "PedidoLiquidado",
     "type": "event"
   },
   {
@@ -544,7 +731,46 @@ export const COTA_GLINA_ABI = [
   },
   {
     "inputs": [],
+    "name": "LIQUIDACAO_TYPEHASH",
+    "outputs": [
+      {
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "PAGAMENTO_ATESTADOR_ROLE",
+    "outputs": [
+      {
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "PRECIFICADOR_ROLE",
+    "outputs": [
+      {
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "RECUPERACAO_ROLE",
     "outputs": [
       {
         "internalType": "bytes32",
@@ -709,6 +935,24 @@ export const COTA_GLINA_ABI = [
   {
     "inputs": [
       {
+        "internalType": "address",
+        "name": "conta",
+        "type": "address"
+      },
+      {
+        "internalType": "bool",
+        "name": "bloqueado",
+        "type": "bool"
+      }
+    ],
+    "name": "definirBloqueioPorRecuperacao",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "uint64",
         "name": "novaCarencia",
         "type": "uint64"
@@ -717,6 +961,68 @@ export const COTA_GLINA_ABI = [
     "name": "definirCarencia",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "eip712Domain",
+    "outputs": [
+      {
+        "internalType": "bytes1",
+        "name": "fields",
+        "type": "bytes1"
+      },
+      {
+        "internalType": "string",
+        "name": "name",
+        "type": "string"
+      },
+      {
+        "internalType": "string",
+        "name": "version",
+        "type": "string"
+      },
+      {
+        "internalType": "uint256",
+        "name": "chainId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "address",
+        "name": "verifyingContract",
+        "type": "address"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "salt",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "uint256[]",
+        "name": "extensions",
+        "type": "uint256[]"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "name": "emRecuperacao",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -806,6 +1112,57 @@ export const COTA_GLINA_ABI = [
   {
     "inputs": [
       {
+        "components": [
+          {
+            "internalType": "bytes32",
+            "name": "pedidoId",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "address",
+            "name": "investidor",
+            "type": "address"
+          },
+          {
+            "internalType": "uint256",
+            "name": "quantidade",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "valorCotaCentavos",
+            "type": "uint256"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "pagamentoRef",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "uint64",
+            "name": "expiracao",
+            "type": "uint64"
+          }
+        ],
+        "internalType": "struct CotaGlina.Liquidacao",
+        "name": "l",
+        "type": "tuple"
+      }
+    ],
+    "name": "hashLiquidacao",
+    "outputs": [
+      {
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "address",
         "name": "",
         "type": "address"
@@ -820,6 +1177,61 @@ export const COTA_GLINA_ABI = [
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "components": [
+          {
+            "internalType": "bytes32",
+            "name": "pedidoId",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "address",
+            "name": "investidor",
+            "type": "address"
+          },
+          {
+            "internalType": "uint256",
+            "name": "quantidade",
+            "type": "uint256"
+          },
+          {
+            "internalType": "uint256",
+            "name": "valorCotaCentavos",
+            "type": "uint256"
+          },
+          {
+            "internalType": "bytes32",
+            "name": "pagamentoRef",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "uint64",
+            "name": "expiracao",
+            "type": "uint64"
+          }
+        ],
+        "internalType": "struct CotaGlina.Liquidacao",
+        "name": "l",
+        "type": "tuple"
+      },
+      {
+        "internalType": "bytes",
+        "name": "assinaturaCompliance",
+        "type": "bytes"
+      },
+      {
+        "internalType": "bytes",
+        "name": "assinaturaPagamento",
+        "type": "bytes"
+      }
+    ],
+    "name": "liquidarPedido",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -889,6 +1301,25 @@ export const COTA_GLINA_ABI = [
   {
     "inputs": [],
     "name": "paused",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "name": "pedidoLiquidado",
     "outputs": [
       {
         "internalType": "bool",
@@ -1094,6 +1525,19 @@ export const COTA_GLINA_ABI = [
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "versao",
+    "outputs": [
+      {
+        "internalType": "uint8",
+        "name": "",
+        "type": "uint8"
+      }
+    ],
+    "stateMutability": "pure",
     "type": "function"
   }
 ] as const;

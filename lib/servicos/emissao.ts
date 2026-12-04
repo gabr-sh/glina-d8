@@ -14,8 +14,8 @@ import type { Pedido } from './pedidos';
 import { transicionarPedido, registrarEvento } from '../estados';
 import { comCaos, ErroJaEmitido, ErroRedeIndisponivel, ErroResultadoDesconhecido, ErroTransacaoRejeitada } from '../rede';
 import { lerCaos } from '../caos';
-import { gerarEndToEndId } from '../pix';
-import type { Hex } from 'viem';
+import { AtestacaoRecusada, prepararLiquidacao, solicitarDevolucao } from './liquidacao';
+import type { Address, Hex } from 'viem';
 
 export async function processarEmissao(ctx: Ctx, pedidoId: string): Promise<string> {
   // 1. Reivindica (compare-and-set). Retomada só se a tentativa anterior estiver parada.
@@ -52,7 +52,15 @@ export async function processarEmissao(ctx: Ctx, pedidoId: string): Promise<stri
   const sessao = reivindicado.sessao_demo;
 
   const concluir = async (txHash: string, via: string) => {
-    await transicionarPedido(ctx.db, pedidoId, 'EMITINDO', 'CONCLUIDO', { emissao_tx: txHash, concluido_em: new Date(), erro: null }, { via, txHash });
+    // O dinheiro continua segregado até o bloco da emissão ficar finalizado (avancarLiquidacao).
+    await transicionarPedido(
+      ctx.db,
+      pedidoId,
+      'EMITINDO',
+      'CONCLUIDO',
+      { emissao_tx: txHash, concluido_em: new Date(), erro: null, saldo: 'AGUARDANDO_FINALIZACAO', saldo_atualizado_em: new Date() },
+      { via, txHash },
+    );
     return 'concluido';
   };
 
@@ -61,9 +69,23 @@ export async function processarEmissao(ctx: Ctx, pedidoId: string): Promise<stri
     const existente = await rede.buscarEmissao(pagamentoId, reivindicado.emissao_tx);
     if (existente) return await concluir(existente.txHash, 'reconciliacao');
 
-    // 3. Emite, salvando o hash assim que a transação sai.
+    // 3. Glina Settlement: termos congelados + atestações de compliance e de pagamento
+    //    (reaproveitados em toda tentativa). Aprovação e emissão vão numa única transação.
+    const para = (await enderecoDoUsuario(ctx, reivindicado.usuario_id)) as Address;
+    let liquidacao = await prepararLiquidacao(ctx, reivindicado, para);
+    let quantidade = BigInt(reivindicado.cotas_micro);
+    // Falha de teste "termos adulterados": depois das duas atestações, alguém dobra a quantidade no
+    // caminho até a rede. Quem confere é a rede (o contrato, ou a simulada com as mesmas regras): as
+    // assinaturas não valem para os termos novos e a liquidação inteira é recusada.
+    if (caos.rede.adulterarTermos && liquidacao) {
+      quantidade = quantidade * 2n;
+      liquidacao = { ...liquidacao, termos: { ...liquidacao.termos, quantidade } };
+      await registrarEvento(ctx.db, { pedidoId, sessao, tipo: 'termos_adulterados', detalhe: { quantidade: quantidade.toString() } });
+    }
+
+    // 4. Emite, salvando o hash assim que a transação sai.
     const { txHash } = await rede.emitir(
-      { pagamentoId, para: (await enderecoDoUsuario(ctx, reivindicado.usuario_id)) as string, quantidade: BigInt(reivindicado.cotas_micro) },
+      { pagamentoId, para, quantidade, liquidacao: liquidacao ?? undefined },
       async (tx) => {
         await ctx.db.query('UPDATE pedidos SET emissao_tx = $2 WHERE id = $1', [pedidoId, tx]);
         await registrarEvento(ctx.db, { pedidoId, sessao, tipo: 'emissao_enviada', detalhe: { txHash: tx } });
@@ -78,9 +100,17 @@ export async function processarEmissao(ctx: Ctx, pedidoId: string): Promise<stri
       if (existente) return await concluir(existente.txHash, 'recusa_duplicada_reconciliada');
     }
     if (e instanceof ErroTransacaoRejeitada) {
-      const devolucao = gerarEndToEndId().replace(/^E/, 'D');
-      await transicionarPedido(ctx.db, pedidoId, 'EMITINDO', 'FALHA_EMISSAO', { erro: msg, devolucao }, { erro: msg, devolucaoSimulada: devolucao });
+      // Rejeição definitiva (nada foi gravado na rede): compensa com a devolução rastreada do Pix original.
+      await ctx.db.tx(async (q) => {
+        if (await transicionarPedido(q, pedidoId, 'EMITINDO', 'FALHA_EMISSAO', { erro: msg }, { erro: msg })) {
+          await solicitarDevolucao(q, { pedidoId, sessao, endToEndOriginal: reivindicado.end_to_end_id!, motivo: 'emissao_rejeitada' });
+        }
+      });
       return 'falhou';
+    }
+    if (e instanceof AtestacaoRecusada) {
+      // Sem atestação não há emissão; o dinheiro fica segregado e o caso vai para revisão (nunca sucesso).
+      await registrarEvento(ctx.db, { pedidoId, sessao, tipo: 'atestacao_recusada', detalhe: { motivo: msg } });
     }
     // 5. Indisponível ou resultado desconhecido: fica pendente; a próxima consulta reconcilia.
     const motivo = e instanceof ErroResultadoDesconhecido ? 'resultado_desconhecido' : e instanceof ErroRedeIndisponivel ? 'rede_indisponivel' : 'erro_inesperado';

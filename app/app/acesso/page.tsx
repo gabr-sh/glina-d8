@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Lina } from '@/components/Lina';
 import { BotaoVoltar } from '@/components/BotaoVoltar';
 import { PerdaDoCelular } from './PerdaDoCelular';
+import { Protecao } from '@/components/jornada/Protecao';
 
 // Sempre a versão mais nova: sem isso, o "voltar" do navegador pode reabrir uma cópia antiga
 // da página guardada no aparelho (com o código de uma publicação anterior).
@@ -23,6 +24,7 @@ export default function PaginaAcesso() {
         <span className="tom">o celular?</span>
       </h1>
       <PerdaDoCelular />
+      <Protecao />
     </div>
   );
 }

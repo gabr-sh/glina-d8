@@ -90,6 +90,20 @@ body {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%23F4F2ED' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E")
     center / 20px no-repeat;
 }
+/* Dois botões lado a lado (Investir · Resgatar): texto, recuo e seta acompanham a largura da tela,
+   para a seta caber dentro do botão mesmo num celular estreito (320 px). */
+.botao-principal.compacto {
+  min-width: 0;
+  gap: 4px;
+  padding: 5px 5px 5px 14px;
+  font-size: clamp(15px, 4.6vw, 17px);
+}
+.botao-principal.compacto::after {
+  width: clamp(34px, 10.5vw, 42px);
+  height: clamp(34px, 10.5vw, 42px);
+  border-radius: 999px;
+  background-size: 16px;
+}
 .botao-principal.claro {
   background: var(--color-creme-100);
   color: var(--color-tinta);
@@ -494,35 +508,40 @@ html:has(.pagina-auditoria) body {
 }
 
 /* Celular emulado: o mesmo elemento muda de layout ao expandir (o iframe não recarrega).
-   Telas largas: lista de falhas | iPhone | diagrama em cima e, embaixo, o cronômetro (coluna
-   estreita) ao lado do registro. Telas estreitas: tudo empilhado. */
+   Telas largas: lista de falhas | iPhone | raio-x em cima (com o cronômetro no canto direito) e o
+   registro embaixo, na largura toda. Telas estreitas: tudo empilhado. */
 .grade-emulador {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'barra' 'celular' 'falhas' 'diagrama' 'passos' 'registro';
+  grid-template-areas: 'barra' 'celular' 'falhas' 'diagrama' 'registro';
   align-items: start;
 }
 .grade-emulador > .area-falhas { grid-area: falhas; }
 .grade-emulador > .area-barra { grid-area: barra; }
-.grade-emulador > .area-passos { grid-area: passos; }
 .grade-emulador > .area-celular { grid-area: celular; }
 .grade-emulador > .area-diagrama { grid-area: diagrama; }
 .grade-emulador > .area-registro { grid-area: registro; }
 @media (min-width: 1024px) {
   .grade-emulador {
     /* Lista de falhas à esquerda do celular (o antigo "Tente quebrar" agora mora aqui). */
-    grid-template-columns: minmax(240px, 280px) auto minmax(220px, 260px) minmax(0, 1fr);
+    grid-template-columns: minmax(240px, 280px) auto minmax(0, 1fr);
     grid-template-areas:
-      'barra barra barra barra'
-      'falhas celular diagrama diagrama'
-      'falhas celular passos registro';
+      'barra barra barra'
+      'falhas celular diagrama'
+      'falhas celular registro';
     grid-template-rows: auto auto 1fr;
   }
-  .grade-emulador > .area-passos,
   .grade-emulador > .area-registro,
   .grade-emulador > .area-falhas {
     align-self: stretch;
+  }
+  /* A lista de falhas é mais alta que o celular: com contain: size ela não empurra a grade (a altura
+     vem do celular) e rola por dentro. Sem isso, o registro descia para fora da tela. */
+  .grade-emulador > .area-falhas {
+    contain: size;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 .grade-emulador.expandida {
@@ -541,7 +560,6 @@ html:has(.pagina-auditoria) body {
     overflow: hidden;
     grid-template-rows: auto auto minmax(0, 1fr);
   }
-  .grade-emulador.expandida > .area-passos,
   .grade-emulador.expandida > .area-registro,
   .grade-emulador.expandida > .area-falhas {
     overflow: auto;
@@ -556,7 +574,6 @@ html:has(.pagina-auditoria) body {
 .grade-emulador.expandida.foco > .area-celular {
   justify-content: center;
 }
-.grade-emulador.expandida.foco > .area-passos,
 .grade-emulador.expandida.foco > .area-falhas,
 .grade-emulador.expandida.foco > .area-diagrama,
 .grade-emulador.expandida.foco > .area-registro {
@@ -817,4 +834,94 @@ html:has(.pagina-auditoria) body {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
   }
+}
+
+/* Tour da seção Por dentro: o contorno do foco pulsa de leve e a Lina chega com um pulinho. */
+@keyframes tour-foco {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 164, 138, 0.45); }
+  50% { box-shadow: 0 0 0 8px rgba(201, 164, 138, 0); }
+}
+.tour-foco {
+  animation: tour-foco 1.8s ease-in-out infinite;
+}
+@keyframes tour-lina {
+  0% { transform: translateY(14px) scale(0.96); opacity: 0; }
+  60% { transform: translateY(-4px) scale(1); opacity: 1; }
+  100% { transform: translateY(0); }
+}
+.tour-lina {
+  animation: tour-lina 0.5s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-foco,
+  .tour-lina {
+    animation: none;
+  }
+}
+
+/* Seção Pedido × entregue: itens surgem em cascata, o anel acende gomo a gomo, o placar desliza. */
+.revelar {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.55s ease-out, transform 0.55s ease-out;
+}
+.revelar.visto {
+  opacity: 1;
+  transform: none;
+}
+.gomo-anel {
+  transition: opacity 0.35s ease-out;
+}
+.arco-placar {
+  transition: stroke-dashoffset 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.marcador-placar {
+  transition: left 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes tempo-entrega {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.tempo-entrega {
+  animation: tempo-entrega linear both;
+}
+@keyframes detalhe-entrega {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.detalhe-entrega {
+  animation: detalhe-entrega 0.35s ease-out both;
+}
+/* Créditos: a órbita gira devagar atrás das marcas. */
+@keyframes orbita-creditos {
+  to { transform: rotate(360deg); }
+}
+.orbita-creditos {
+  animation: orbita-creditos 60s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .revelar,
+  .gomo-anel,
+  .arco-placar,
+  .marcador-placar {
+    transition: none;
+  }
+  .revelar {
+    opacity: 1;
+    transform: none;
+  }
+  .tempo-entrega,
+  .detalhe-entrega,
+  .orbita-creditos {
+    animation: none;
+  }
+}
+
+/* Inglês: a página só aparece depois que o tradutor passou (ver components/Tradutor.tsx). */
+@keyframes idioma-mostrar {
+  to { visibility: visible; }
+}
+html.idioma-en:not(.idioma-pronto) body {
+  visibility: hidden;
+  animation: idioma-mostrar 0s 1.5s forwards;
 }

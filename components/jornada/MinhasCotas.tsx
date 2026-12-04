@@ -16,6 +16,8 @@ import { transicionar, type Direcao } from './transicao';
 import { assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cliente/acesso';
 import { formatarCotas, formatarReais, MICRO, paraCentesimo, reaisParaCentavos, valorResgateCentavos, PARAMETROS_CATALOGO } from '@/lib/dinheiro';
 import { LogoGlina } from '@/components/linha';
+import { AlertaRecuperacao } from './Protecao';
+import { GlosaAssinada } from '@/components/GlosaAssinada';
 
 type Posicao = {
   cotasMicro: number;
@@ -432,9 +434,10 @@ export function MinhasCotas() {
           </ol>
           <section className="border-[1.5px] border-[#FFF3EC]/70 p-3.5">
             <h2 className="l-rotulo mb-1.5 text-[12px] opacity-85">O texto que você assina</h2>
-            <p className="text-[16px] leading-snug" data-testid="texto-resgate">
+            <p translate="no" className="text-[16px] leading-snug" data-testid="texto-resgate">
               {resgate.texto}
             </p>
+            <GlosaAssinada texto={resgate.texto} />
           </section>
           {erro && (
             <div role="alert" className="bg-[#FFF3EC] px-4 py-3 text-[16px] leading-snug text-erro">
@@ -558,6 +561,8 @@ export function MinhasCotas() {
             </p>
           </div>
 
+          <AlertaRecuperacao />
+
           {pos.pixPendente && (
             <section className="mb-6 border-[1.5px] border-tinta p-4" data-testid="pix-pendente">
               <span className="l-rotulo">Pix aguardando pagamento</span>
@@ -569,7 +574,7 @@ export function MinhasCotas() {
               </p>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <Link
-                  className="botao-principal text-[15px]"
+                  className="botao-principal compacto"
                   href={`/app?pedido=${encodeURIComponent(pos.pixPendente.id)}${sessao ? `&s=${sessao}` : ''}`}
                   data-testid="continuar-pix"
                 >
@@ -583,7 +588,9 @@ export function MinhasCotas() {
           )}
 
           <span className="l-rotulo">Suas cotas</span>
-          <Numero texto={pos.cotas} tamanho={64} />
+          <div data-testid="total-cotas">
+            <Numero texto={pos.cotas} tamanho={64} />
+          </div>
           <span className="mt-1 text-[16px] text-tinta-suave">Cerca de {pos.valorEstimado} hoje · Fundo Global Glina (demonstração)</span>
           {pos.cotasMicro > 0 && (
             <div className="mt-4">
@@ -593,10 +600,10 @@ export function MinhasCotas() {
           )}
 
           <div className="mt-6 grid grid-cols-2 gap-3">
-            <Link href={linkInvestir} className="botao-principal text-[17px]" data-testid="investir">
+            <Link href={linkInvestir} className="botao-principal compacto" data-testid="investir">
               Investir
             </Link>
-            <button className="botao-principal claro border-[1.5px] border-tinta text-[17px]" disabled={!podeResgatar} onClick={() => irPara('lina')} data-testid="resgatar">
+            <button className="botao-principal compacto claro border-[1.5px] border-tinta" disabled={!podeResgatar} onClick={() => irPara('lina')} data-testid="resgatar">
               Resgatar
             </button>
           </div>
@@ -633,8 +640,8 @@ export function MinhasCotas() {
                 suas cotas. Ela só pode pausar o fundo se um órgão regulador mandar, e isso fica registrado publicamente.
               </p>
             </details>
-            <Link href="/app/acesso" className="block py-3 text-[16px] font-medium">
-              E se eu perder o celular? ›
+            <Link href="/app/acesso" className="block py-3 text-[16px] font-medium" data-testid="proteger-acesso">
+              Proteger meu acesso · e se eu perder o celular? ›
             </Link>
           </section>
         </main>
