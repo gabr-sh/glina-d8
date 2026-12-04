@@ -1,7 +1,19 @@
-// Copia a ABI compilada do CotaGlina para o app Next (lib/rede/abi.ts).
+// Copia as ABIs compiladas para o app Next (lib/rede/abi.ts e lib/rede/abi-recuperacao.ts).
 import { readFileSync, writeFileSync } from "node:fs";
 
-const artefato = JSON.parse(readFileSync("artifacts/contracts/CotaGlina.sol/CotaGlina.json", "utf8"));
-const saida = `// Gerado por contracts/scripts/exportar-abi.mjs — não edite à mão.\nexport const COTA_GLINA_ABI = ${JSON.stringify(artefato.abi, null, 2)} as const;\n`;
-writeFileSync("../lib/rede/abi.ts", saida);
-console.log("ABI exportada para lib/rede/abi.ts");
+const ler = (caminho) => JSON.parse(readFileSync(caminho, "utf8")).abi;
+const cabecalho = "// Gerado por contracts/scripts/exportar-abi.mjs — não edite à mão.\n";
+
+writeFileSync(
+  "../lib/rede/abi.ts",
+  `${cabecalho}export const COTA_GLINA_ABI = ${JSON.stringify(ler("artifacts/contracts/CotaGlina.sol/CotaGlina.json"), null, 2)} as const;\n`,
+);
+writeFileSync(
+  "../lib/rede/abi-recuperacao.ts",
+  `${cabecalho}export const RECOVERY_CONTROLLER_ABI = ${JSON.stringify(
+    ler("artifacts/contracts/GlinaRecoveryController.sol/GlinaRecoveryController.json"),
+    null,
+    2,
+  )} as const;\n`,
+);
+console.log("ABIs exportadas para lib/rede/abi.ts e lib/rede/abi-recuperacao.ts");
