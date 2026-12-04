@@ -572,7 +572,7 @@ export function MinhasCotas() {
               </p>
               <div className="mt-3 grid grid-cols-2 gap-3">
                 <Link
-                  className="botao-principal text-[15px]"
+                  className="botao-principal compacto"
                   href={`/app?pedido=${encodeURIComponent(pos.pixPendente.id)}${sessao ? `&s=${sessao}` : ''}`}
                   data-testid="continuar-pix"
                 >
@@ -586,7 +586,9 @@ export function MinhasCotas() {
           )}
 
           <span className="l-rotulo">Suas cotas</span>
-          <Numero texto={pos.cotas} tamanho={64} />
+          <div data-testid="total-cotas">
+            <Numero texto={pos.cotas} tamanho={64} />
+          </div>
           <span className="mt-1 text-[16px] text-tinta-suave">Cerca de {pos.valorEstimado} hoje · Fundo Global Glina (demonstração)</span>
           {pos.cotasMicro > 0 && (
             <div className="mt-4">
@@ -596,10 +598,10 @@ export function MinhasCotas() {
           )}
 
           <div className="mt-6 grid grid-cols-2 gap-3">
-            <Link href={linkInvestir} className="botao-principal text-[17px]" data-testid="investir">
+            <Link href={linkInvestir} className="botao-principal compacto" data-testid="investir">
               Investir
             </Link>
-            <button className="botao-principal claro border-[1.5px] border-tinta text-[17px]" disabled={!podeResgatar} onClick={() => irPara('lina')} data-testid="resgatar">
+            <button className="botao-principal compacto claro border-[1.5px] border-tinta" disabled={!podeResgatar} onClick={() => irPara('lina')} data-testid="resgatar">
               Resgatar
             </button>
           </div>

@@ -78,7 +78,7 @@ describe('Glina Recovery · segundo aparelho', () => {
 });
 
 describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () => {
-  it('ensaio do palco: espera de teste de 5 s, marcada como teste; fora do ensaio, a espera configurada', async () => {
+  it('ensaio do palco: espera de teste de 20 s, marcada como teste; fora do ensaio, a espera configurada', async () => {
     const ctx = await novoCtx();
     for (const ensaio of [true, false]) {
       const inv = await comRecuperacaoAtiva(ctx);
@@ -89,10 +89,10 @@ describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () =>
       expect(s.estado).toBe('EM_ESPERA');
       expect(s.esperaDeTeste).toBe(ensaio);
       if (ensaio) {
-        expect(s.esperaSegundos).toBe(5);
-        expect(s.segundosRestantes).toBeLessThanOrEqual(5);
+        expect(s.esperaSegundos).toBe(20);
+        expect(s.segundosRestantes).toBeLessThanOrEqual(20);
       } else {
-        expect(s.segundosRestantes).toBeGreaterThan(5);
+        expect(s.segundosRestantes).toBeGreaterThan(20);
       }
     }
   });

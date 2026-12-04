@@ -31,11 +31,23 @@ const ETAPAS = [
   {
     id: 'bloqueio',
     titulo: 'Espera com as cotas bloqueadas',
-    explica: 'Durante a espera ninguém resgata. O celular antigo vê o alerta e, se o pedido for de um golpista, cancela. Espera de teste: 5 segundos, só neste ensaio; no produto, 72 horas.',
+    explica: 'Durante a espera ninguém resgata. O celular antigo vê o alerta e, se o pedido for de um golpista, cancela. Espera de teste: 20 segundos, só neste ensaio; no produto, 72 horas.',
   },
   { id: 'troca', titulo: 'A chave é trocada', explica: 'Depois da espera, a chave nova entra e a perdida sai, na mesma operação. Mesmo endereço, mesmas cotas.' },
   { id: 'entrar', titulo: 'Acesso restaurado', explica: 'O celular novo vê as mesmas cotas. O antigo perde até a sessão que estava aberta.' },
 ] as const;
+
+type Fatos = {
+  email?: string;
+  conta?: string;
+  cotasAntes?: string;
+  cotasDepois?: string;
+  aprovaram?: string[];
+  esperaSegundos?: number;
+  estadoFinal?: string;
+};
+
+const NOME_GUARDIAO: Record<string, string> = { glina: 'a Verificação Glina', confianca: 'a pessoa de confiança', emergencia: 'a chave de emergência' };
 
 type Estado = 'preparando' | 'pronto' | 'rodando' | 'fim' | 'golpe-barrado' | 'erro';
 
@@ -52,6 +64,8 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
   const [perdido, setPerdido] = useState(false);
   const [semAcesso, setSemAcesso] = useState(false);
   const [contagem, setContagem] = useState<string | null>(null);
+  /** O que o ensaio observou, para o resumo no fim (lido dos celulares e do servidor, não escrito à mão). */
+  const [fatos, setFatos] = useState<Fatos>({});
   const [rodada, setRodada] = useState(0);
   const [tela, setTela] = useState({ l: 1440, a: 900 });
   const ativo = useRef(true);
@@ -187,6 +201,15 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
     setErro(null);
     golpe.current = false;
     const email = `ensaio.${novoCodigo().toLowerCase()}@exemplo.com`;
+    setFatos({ email });
+    const cotasNa = (r: React.RefObject<HTMLIFrameElement | null>) =>
+      r.current?.contentDocument?.querySelector('[data-testid="total-cotas"]')?.textContent?.trim() || undefined;
+    let idPedido: string | null = null;
+    const situacaoDoPedido = async () => {
+      if (!idPedido) return null;
+      const r = await fetch(`/api/recuperacao/${encodeURIComponent(idPedido)}`, { cache: 'no-store' }).catch(() => null);
+      return r?.ok ? ((await r.json()) as { conta?: string; aprovacoes: string[]; esperaSegundos?: number; esperaDeTeste?: boolean; estado: string }) : null;
+    };
     try {
       await vivo.ligarFalha(); // nenhuma outra falha ligada nesta sessão
 
@@ -206,6 +229,8 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
 
       setEtapa(2);
       await abrir(antigo, '/app/cotas');
+      await esperar(antigo, 'total-cotas', 30_000);
+      setFatos((f) => ({ ...f, cotasAntes: cotasNa(antigo) }));
       setPerdido(true);
       await pausa(3000);
 
@@ -214,6 +239,11 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
       await digitar(novo, 'recuperar-conta', email);
       await tocar(novo, 'pedir-recuperacao');
       await esperar(novo, 'recuperacao-andamento', 60_000);
+      try {
+        idPedido = (JSON.parse(localStorage.getItem('glina-recuperacao-v1@novo') ?? 'null') as { id?: string } | null)?.id ?? null;
+      } catch {
+        idPedido = null;
+      }
       await pausa(1500);
 
       setEtapa(4);
@@ -234,6 +264,11 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
           await abrir(antigo, '/app/acesso');
           await tocar(antigo, 'cancelar-recuperacao');
           await esperar(novo, 'recuperacao-cancelada', 60_000);
+          const sit = await situacaoDoPedido();
+          await abrir(antigo, '/app/cotas');
+          await esperar(antigo, 'total-cotas', 30_000);
+          setFatos((f) => ({ ...f, conta: sit?.conta, aprovaram: sit?.aprovacoes, esperaSegundos: sit?.esperaSegundos, cotasDepois: cotasNa(antigo), estadoFinal: sit?.estado }));
+          setPerdido(false);
           setEstado('golpe-barrado');
           return;
         }
@@ -250,6 +285,9 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
       setEtapa(7);
       await tocar(novo, 'entrar-recuperado');
       await esperar(novo, 'investir', 30_000);
+      await esperar(novo, 'total-cotas', 30_000);
+      const sit = await situacaoDoPedido();
+      setFatos((f) => ({ ...f, conta: sit?.conta, aprovaram: sit?.aprovacoes, esperaSegundos: sit?.esperaSegundos, cotasDepois: cotasNa(novo), estadoFinal: sit?.estado }));
       antigo.current?.contentWindow?.location.reload();
       await esperarTexto(antigo, 'entre primeiro');
       setSemAcesso(true);
@@ -269,6 +307,7 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
     setPerdido(false);
     setSemAcesso(false);
     setContagem(null);
+    setFatos({});
     setRodada((r) => r + 1);
   }
 
@@ -314,7 +353,7 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
             {etapa < 3 && <div className="absolute inset-0 z-10 bg-[#0d0c0a]/80" aria-hidden />}
           </Aparelho>
 
-          <aside className="cartao-palco flex w-[min(100%,440px)] flex-col gap-3 p-4" style={{ maxHeight: alturaCelular + 40 }}>
+          <aside className="cartao-palco flex w-[min(100%,440px)] flex-col gap-3 overflow-auto p-4" style={{ maxHeight: alturaCelular + 40 }}>
             <ol className="flex flex-col gap-1.5" data-testid="ensaio-etapas">
               {ETAPAS.map((e, i) => {
                 const feito = i < etapa || (estado === 'fim' && i <= etapa);
@@ -323,7 +362,7 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
                   <li key={e.id} className={`border-l-2 px-3 py-1.5 ${agora ? 'border-pessego-400 bg-pessego-500/[0.12]' : feito ? 'border-[#7FA37A]' : 'border-white/10'}`}>
                     <div className={`text-[13.5px] font-semibold ${agora ? 'text-creme-50' : feito ? 'text-[#A9C6A1]' : 'text-cacau-500'}`}>
                       {feito ? '✓' : agora ? '●' : '○'} {i + 1}. {e.titulo}
-                      {e.id === 'bloqueio' && <span className="ml-2 text-[11px] font-normal uppercase tracking-[0.1em] text-[#D9B07A]">teste · 5 s</span>}
+                      {e.id === 'bloqueio' && <span className="ml-2 text-[11px] font-normal uppercase tracking-[0.1em] text-[#D9B07A]">teste · 20 s</span>}
                       {agora && e.id === 'bloqueio' && contagem ? <span className="ml-2 font-numero tabular-nums text-[#D9B07A]">{contagem}</span> : null}
                     </div>
                     {agora && <p className="mt-0.5 text-[12.5px] leading-snug text-cacau-300">{e.explica}</p>}
@@ -348,16 +387,7 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
                 E se o pedido for de um golpista? Cancelar pelo celular antigo
               </button>
             )}
-            {estado === 'fim' && (
-              <p className="border-l-2 border-[#7FA37A] pl-3 text-[13px] leading-snug text-[#A9C6A1]" data-testid="ensaio-fim">
-                Mesma conta, mesmas cotas, chave nova. O celular perdido não abre mais nada, nem com a sessão que estava aberta.
-              </p>
-            )}
-            {estado === 'golpe-barrado' && (
-              <p className="border-l-2 border-[#7FA37A] pl-3 text-[13px] leading-snug text-[#A9C6A1]" data-testid="ensaio-golpe-barrado">
-                Golpe barrado: uma chave da conta cancelou durante a espera. Nada mudou na conta e as cotas foram liberadas.
-              </p>
-            )}
+            {(estado === 'fim' || estado === 'golpe-barrado') && <Resumo fatos={fatos} golpe={estado === 'golpe-barrado'} />}
             {estado === 'erro' && (
               <p className="border-l-2 border-[#E39A80] pl-3 text-[13px] leading-snug text-[#E39A80]" data-testid="ensaio-erro">
                 {erro}
@@ -409,5 +439,41 @@ function Aparelho({
         </IphoneEscalado>
       </div>
     </div>
+  );
+}
+
+/** O fim do ensaio, em linguagem simples: o que aconteceu, com os números que os celulares mostraram. */
+function Resumo({ fatos, golpe }: { fatos: Fatos; golpe: boolean }) {
+  const daConta = fatos.conta ? `da conta ${fatos.conta}` : 'da conta';
+  const aprovaram = (fatos.aprovaram ?? []).map((p) => NOME_GUARDIAO[p] ?? p);
+  const espera = fatos.esperaSegundos ? `${fatos.esperaSegundos} s de espera de teste (no produto, 72 h)` : 'a espera';
+  const linhas = golpe
+    ? [
+        `Alguém pediu para trocar a chave ${daConta} e ${aprovaram.length ? `${aprovaram.join(' e ')} aprovaram` : 'os guardiões aprovaram'}.`,
+        `Durante ${espera}, as cotas ficaram bloqueadas: ninguém conseguia resgatar.`,
+        'O celular antigo, que ainda era uma chave da conta, viu o alerta e tocou em "Não fui eu · Cancelar".',
+        `Resultado: o pedido foi cancelado e nada mudou na conta. A chave do "celular novo" não entrou${fatos.cotasDepois ? `, e as ${fatos.cotasDepois} cotas continuam lá, liberadas` : ' e as cotas foram liberadas'}.`,
+      ]
+    : [
+        `Antes: o celular antigo era a chave ${daConta}${fatos.cotasAntes ? `, com ${fatos.cotasAntes} cotas` : ''}.`,
+        `O celular foi perdido. No celular novo, uma chave nova pediu a recuperação e ${aprovaram.length ? `${aprovaram.join(' e ')} aprovaram` : '2 de 3 guardiões aprovaram'} (2 de 3; a chave de emergência nem foi usada).`,
+        `Durante ${espera}, as cotas ficaram bloqueadas e o celular antigo viu o alerta, podendo cancelar.`,
+        'Depois da espera, a chave perdida saiu e a nova entrou, na mesma operação.',
+        `Depois: o celular novo abre a mesma conta${fatos.cotasDepois ? `, com as mesmas ${fatos.cotasDepois} cotas` : ', com as mesmas cotas'}. O celular antigo perdeu até a sessão que estava aberta e agora pede para entrar.`,
+      ];
+  return (
+    <section className="border-l-2 border-[#7FA37A] bg-[#7FA37A]/[0.08] px-3 py-2.5" data-testid={golpe ? 'ensaio-golpe-barrado' : 'ensaio-fim'}>
+      <h3 className="text-[12px] uppercase tracking-[0.12em] text-[#A9C6A1]">{golpe ? 'O que aconteceu · golpe barrado' : 'O que aconteceu · acesso recuperado'}</h3>
+      <ol className="mt-1.5 list-decimal space-y-1 pl-4 text-[13px] leading-snug text-creme-100">
+        {linhas.map((l) => (
+          <li key={l}>{l}</li>
+        ))}
+      </ol>
+      <p className="mt-2 text-[12px] leading-snug text-cacau-300">
+        {golpe
+          ? 'Nenhum guardião, nem a Glina, consegue mover as cotas: o máximo que um pedido faz é esperar, e o dono pode cancelar.'
+          : 'Ninguém além do investidor ganhou poder sobre as cotas: os guardiões só aprovaram a troca de uma chave por outra.'}
+      </p>
+    </section>
   );
 }

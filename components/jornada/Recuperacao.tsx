@@ -234,7 +234,7 @@ export function Recuperacao() {
             </p>
             <p className="mt-1 text-[15.5px] leading-snug text-creme-200">
               {s.esperaDeTeste
-                ? `Espera de teste: ${textoEspera(s.esperaSegundos ?? 5)}, só neste ensaio; no produto, 72 horas. `
+                ? `Espera de teste: ${textoEspera(s.esperaSegundos ?? 20)}, só neste ensaio; no produto, 72 horas. `
                 : s.rede === 'simulada' && s.esperaSegundos
                   ? `Na demonstração, ${textoEspera(s.esperaSegundos)}; no produto, 72 horas. `
                   : ''}
