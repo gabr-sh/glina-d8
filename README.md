@@ -27,7 +27,7 @@ Para a cota ser de verdade do investidor, ele precisa controlar uma conta e assi
 ## O que dá para testar agora
 
 1. **A jornada no próprio celular** (QR na página inicial): rosto ou digital → valor (a partir de R$ 500) → prévia de custos → confirmação → Pix no banco de teste, que simula o Pix por biometria do Open Finance → recibo. Medimos do primeiro toque até o recibo.
-2. **O painel "Tente quebrar"**: ligue webhook duplicado, fora de ordem, forjado, valor divergente, pagamento recusado, cobrança vencendo em 20 s, rede indisponível, queda depois do envio ou transação rejeitada. Faça uma compra e veja a defesa acontecer.
+2. **"Tente quebrar", dentro de "Por dentro"**: escolha uma falha (webhook duplicado, fora de ordem, forjado, valor divergente, pagamento recusado, cobrança vencendo em 20 s, rede indisponível, queda depois do envio ou transação rejeitada) e toque em **Reproduzir ao vivo**. A falha é ligada de verdade no servidor, só naquela sessão, e o celular emulado faz a compra sozinho, passo a passo, pelo app e pelo servidor reais (só os toques são automáticos). O diagrama mostra o que o servidor registrou, e **Ver dados crus** abre o JSON da sessão para conferir. Perder o celular, liquidação atômica e assinatura de outra pessoa não dá para provocar pelo navegador: aparecem com a explicação e os testes que provam.
 3. **O resgate**: no *Início*, depois da carência (2 min na demo; 30 dias no texto do produto).
 4. **O exemplo do guia, à risca**: ligue "Exemplo do guia" no painel → R$ 100 viram 10 cotas; repetir o evento não emite mais 10.
 

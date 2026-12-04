@@ -9,17 +9,31 @@ import Link from 'next/link';
 import { LogoGlina } from '@/components/linha';
 import { SecaoEmulador } from './SecaoEmulador';
 import { SecaoEntrega } from './SecaoEntrega';
-import { SecaoFalhas } from './SecaoFalhas';
 import { SecaoPessoas, TEM_ESTUDO } from './SecaoPessoas';
 import { SecaoTeste } from './SecaoTeste';
 import { useAoVivo } from './useAoVivo';
 
 const REPO = 'https://github.com/gabr-sh/glina-d8';
+
+/**
+ * Barra de rolagem nas cores do palco. Fica aqui, num <style> que só existe nesta página, e não no
+ * globals.css: de lá, as regras ::-webkit-scrollbar não chegavam ao CSS servido (testado no Chrome)
+ * e a barra continuava a do sistema. Continua sendo a barra nativa (arrasta, clica, teclado, leitor de
+ * tela); muda só a cor. Chrome/Edge/Safari usam os pseudo-elementos, com hover no polegar; o
+ * Firefox usa scrollbar-color, dentro do @supports porque no Chrome 121+ essa propriedade ganha dos
+ * pseudo-elementos e apagaria o hover.
+ */
+const BARRA_DE_ROLAGEM = `
+html::-webkit-scrollbar { width: 12px; }
+html::-webkit-scrollbar-track { background: #26231f; border-left: 1px solid rgba(255, 255, 255, 0.06); }
+html::-webkit-scrollbar-thumb { background: #8a6e4c; border-radius: 6px; border: 3px solid #26231f; }
+html::-webkit-scrollbar-thumb:hover { background: #c9a48a; border-width: 2px; }
+@supports (-moz-appearance: none) { html { scrollbar-color: #8a6e4c #26231f; scrollbar-width: thin; } }
+`;
 // "Pessoas" só entra na navegação quando data/estudo.json tem participantes (ver SecaoPessoas).
 const SECOES = [
   { id: 'teste', rotulo: 'Teste' },
   { id: 'emulador', rotulo: 'Por dentro' },
-  { id: 'falhas', rotulo: 'Tente quebrar' },
   ...(TEM_ESTUDO ? [{ id: 'pessoas', rotulo: 'Pessoas' }] : []),
   { id: 'entrega', rotulo: 'Pedido × entregue' },
 ];
@@ -29,12 +43,17 @@ export function PaginaAuditoria() {
   const secaoAtual = useSecaoVisivel();
 
   return (
-    <div className="palco pagina-auditoria min-h-dvh">
+    // overflow-x-clip (e não hidden): corta a abóbada de borda a borda sem virar contêiner de
+    // rolagem, para a navegação continuar "sticky".
+    <div className="palco pagina-auditoria min-h-dvh overflow-x-clip">
+      <style>{BARRA_DE_ROLAGEM}</style>
       <nav className="sticky top-0 z-40 border-b border-white/10 bg-cacau-900/85 backdrop-blur">
-        <div className="mx-auto flex max-w-[1840px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 xl:px-10">
-          <a href="#teste" className="flex items-center gap-2.5">
-            <LogoGlina altura={22} cor="#C9A48A" />
-            <span className="font-display text-[14px] font-medium tracking-[0.08em] text-creme-200 uppercase">Hacklab · D-08</span>
+        <div className="mx-auto flex max-w-[1840px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 xl:px-10">
+          {/* A marca precisa aparecer: logo maior que o resto do cabeçalho, com um fio separando o rótulo do desafio. */}
+          <a href="#teste" className="flex items-center gap-3.5">
+            <LogoGlina altura={34} cor="#C9A48A" />
+            <span className="h-6 w-px bg-white/20" aria-hidden />
+            <span className="font-display text-[15px] font-medium tracking-[0.1em] text-creme-200 uppercase">Hacklab · D-08</span>
           </a>
           <div className="-mx-1 flex w-full items-center gap-1 overflow-x-auto whitespace-nowrap text-[13.5px] md:mx-0 md:w-auto">
             {SECOES.map((s, i) => (
@@ -61,9 +80,8 @@ export function PaginaAuditoria() {
       <main className="mx-auto max-w-[1840px] px-4 pb-10 sm:px-6 xl:px-10">
         <SecaoTeste vivo={vivo} />
         <SecaoEmulador vivo={vivo} />
-        <SecaoFalhas vivo={vivo} />
         <SecaoPessoas />
-        <SecaoEntrega placar={vivo.placar} numero={TEM_ESTUDO ? '05' : '04'} />
+        <SecaoEntrega placar={vivo.placar} numero={TEM_ESTUDO ? '04' : '03'} />
 
         <footer className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-[13px] text-cacau-300">
           <span>Hacklab Glina 2026 · Desafio 08 · dados, pagamentos e cotas fictícios · rede de teste ({vivo.placar?.rede ?? '…'})</span>

@@ -214,30 +214,23 @@ test('página de auditoria: o app abre e avança dentro do celular emulado (sem 
   await expect(page.getByTestId('painel-caos')).toBeVisible();
 });
 
-test('seção 3: a falha é contada etapa por etapa, com legenda e resumo no fim', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
+test('por dentro: escolher uma falha e reproduzir ao vivo — o celular compra sozinho e o servidor registra a defesa', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const secao = page.getByTestId('painel-caos');
-  await secao.getByRole('button', { name: /Webhook repetido/ }).last().click();
-  // Escolher a falha já reproduz; pausa para ir na mão.
-  await secao.getByTestId('falha-reproduzir').click();
-  const etapa = secao.getByTestId('falha-etapa');
-  const legenda = secao.getByTestId('legenda-falha');
-  const total = Number((await etapa.innerText()).match(/de (\d+)/)![1]);
-  let anterior = await legenda.innerText();
-  while ((await etapa.innerText()) !== `Etapa ${total} de ${total}`) {
-    await secao.getByTestId('falha-proxima').click();
-    await expect(legenda).not.toHaveText(anterior);
-    anterior = await legenda.innerText();
-  }
-  await expect(legenda).toContainText('O resultado');
-  await expect(secao.getByTestId('resumo-falha')).toContainText('O problema');
-  await expect(secao.getByTestId('resumo-falha')).toContainText('A defesa');
-  // Voltar uma etapa pelo teclado tira o resumo.
-  await secao.locator('[aria-label^="Simulação da falha"]').focus();
-  await page.keyboard.press('ArrowLeft');
-  await expect(etapa).toHaveText(`Etapa ${total - 1} de ${total}`);
-  await expect(secao.getByTestId('resumo-falha')).toHaveCount(0);
+  const painel = page.getByTestId('painel-caos');
+  await painel.getByRole('option', { name: /Webhook repetido/ }).click();
+  await painel.getByTestId('reproduzir-ao-vivo').click();
+  // Sessão nova, falha ligada no servidor, app comprando sozinho no celular emulado, até o recibo.
+  await expect(painel.getByTestId('piloto-estado')).toContainText('Pronto', { timeout: 90_000 });
+  const app = page.frameLocator('iframe[title="App Glina rodando no celular emulado"]');
+  await expect(app.getByTestId('recibo')).toBeVisible();
+  // "Ver dados crus" aponta para o registro desta sessão: o banco mandou o Pix duas vezes e a
+  // segunda entrega foi barrada (nada de animação roteirizada: é o que o servidor gravou).
+  const href = await page.getByRole('link', { name: /Ver dados crus/ }).getAttribute('href');
+  const dados = await (await page.request.get(href!)).json();
+  expect(dados.entregas.map((e: { resultado: string }) => e.resultado).sort()).toEqual(['processado', 'repetido']);
+  expect(dados.caos.banco.duplicarWebhook).toBe(true);
 });
 
 test('teste por e-mail: aceita qualquer e-mail válido, compra até o recibo e o mesmo e-mail volta à mesma conta', async ({ page }) => {

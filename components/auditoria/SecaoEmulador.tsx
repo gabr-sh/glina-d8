@@ -5,12 +5,14 @@
 // (telas avisadas pelo próprio app) e cada evento do servidor acende a peça correspondente.
 // "Expandir" só troca o layout do mesmo elemento (o iframe não recarrega e a jornada continua).
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Diagrama } from './Diagrama';
 import { acessoDaSessao, marcosDaJornada, passosAoVivo, TELA_APP, type TipoAcesso } from './arquitetura';
 import { Sequencia } from './Sequencia';
 import { BotaoControle, CabecalhoSecao, Cronometro, IphoneEscalado, Marcos, Registro, useEspacoDisponivel } from './pecas';
 import type { AoVivo } from './useAoVivo';
+import type { Falha } from './falhas';
+import { PainelFalhas, type EstadoPiloto } from './PainelFalhas';
 
 export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const [expandido, setExpandido] = useState(false);
@@ -23,6 +25,12 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const [montadoEm, setMontadoEm] = useState(() => Date.now());
   const [semResposta, setSemResposta] = useState(false);
   const chaveIframe = `${vivo.sessao}-${vivo.geracao}-${recarga}`;
+  const celular = useRef<HTMLIFrameElement>(null);
+  /** Falha escolhida na lista ("null" = jornada normal). */
+  const [escolhida, setEscolhida] = useState<Falha | null>(null);
+  /** Piloto automático: o palco manda o app (no iframe) comprar sozinho. */
+  const [piloto, setPiloto] = useState<EstadoPiloto | null>(null);
+  const ligando = useRef(false);
 
   const passos = useMemo(() => passosAoVivo(vivo.painel, vivo.telas), [vivo.painel, vivo.telas]);
   // Último passo com transação na rede (emissão ou resgate) desta sessão.
@@ -56,6 +64,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   /** Zera tudo: sessão nova, diagrama, registro e cronômetro do zero, e um acesso novo no app. */
   async function reiniciarSimulacao() {
     if (reiniciando) return;
+    pararPiloto();
     setReiniciando(true);
     try {
       await vivo.recomecarDoZero();
@@ -64,21 +73,94 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
     }
   }
 
+  // ── Piloto automático ──────────────────────────────────────────────────────────────────────
+  // 1. sessão nova (diagrama e cronômetro do zero, acesso novo no app);
+  // 2. liga a falha escolhida nessa sessão, no servidor (ou desliga tudo, na jornada normal);
+  // 3. quando o app no iframe avisa a primeira tela, manda o comando "piloto";
+  // 4. o app avança sozinho, um passo por segundo, com as mesmas funções dos botões, e avisa no fim.
+  // Nada é encenado: o app, o banco de teste e o servidor são os de sempre; só os toques são automáticos.
+  async function reproduzir(f: Falha | null) {
+    if (piloto && piloto.etapa !== 'fim') return;
+    ligando.current = false;
+    setPiloto({ falha: f, etapa: 'reiniciando', sessaoAntiga: vivo.sessao });
+    setReiniciando(true);
+    try {
+      await vivo.recomecarDoZero();
+    } finally {
+      setReiniciando(false);
+    }
+  }
+
+  function pararPiloto() {
+    celular.current?.contentWindow?.postMessage({ fonte: 'glina-palco', comando: 'parar' }, location.origin);
+    setPiloto(null);
+  }
+
+  // 2. A sessão nova já carregou o painel: liga a falha nela.
+  const etapaPiloto = piloto?.etapa;
+  const falhaPiloto = piloto?.falha;
+  const sessaoNova = !!vivo.sessao && vivo.sessao !== piloto?.sessaoAntiga && !!vivo.painel;
+  useEffect(() => {
+    if (etapaPiloto !== 'reiniciando' || !sessaoNova || reiniciando || ligando.current) return;
+    ligando.current = true;
+    // Fora do corpo do efeito (regra react-hooks/set-state-in-effect).
+    Promise.resolve().then(async () => {
+      setPiloto((p) => p && { ...p, etapa: 'ligando' });
+      await vivo.ligarFalha(falhaPiloto ?? undefined);
+      setPiloto((p) => p && { ...p, etapa: 'aguardando-app' });
+    });
+  }, [etapaPiloto, falhaPiloto, sessaoNova, reiniciando, vivo]);
+
+  // 3. O app abriu: manda o comando. Na cobrança vencida o piloto não paga (o Pix tem de vencer).
+  useEffect(() => {
+    if (etapaPiloto !== 'aguardando-app' || !respondeu) return;
+    const t = setTimeout(() => {
+      const pagar = !falhaPiloto?.caos?.banco?.cobrancaCurta;
+      celular.current?.contentWindow?.postMessage({ fonte: 'glina-palco', comando: 'piloto', pagar }, location.origin);
+      setPiloto((p) => p && { ...p, etapa: 'rodando' });
+    }, 700);
+    return () => clearTimeout(t);
+  }, [etapaPiloto, falhaPiloto, respondeu]);
+
+  // Rede fora do ar (de propósito) deixa a compra aguardando para sempre, como deve ser: depois de
+  // 75 s o painel encerra o piloto e explica, em vez de ficar "rodando" indefinidamente.
+  useEffect(() => {
+    if (etapaPiloto !== 'rodando') return;
+    const t = setTimeout(
+      () => setPiloto((p) => p && p.etapa === 'rodando' ? { ...p, etapa: 'fim', mensagem: 'Pronto: o app ficou aguardando, como deveria. Veja o diagrama.' } : p),
+      75_000,
+    );
+    return () => clearTimeout(t);
+  }, [etapaPiloto]);
+
+  // 4. O app avisa quando terminou (recibo, falha na tela ou Pix recusado pelo banco).
+  useEffect(() => {
+    function aoReceber(e: MessageEvent) {
+      if (e.origin !== location.origin || e.source !== celular.current?.contentWindow) return;
+      const m = e.data as { fonte?: string; estado?: string; mensagem?: string } | undefined;
+      if (m?.fonte !== 'glina-piloto' || m.estado !== 'fim') return;
+      setPiloto((p) => p && { ...p, etapa: 'fim', mensagem: m.mensagem ? `Pronto: ${m.mensagem}` : undefined });
+    }
+    window.addEventListener('message', aoReceber);
+    return () => window.removeEventListener('message', aoReceber);
+  }, []);
+
   // O iPhone cabe inteiro na janela (abaixo da navegação, ou abaixo da barra na tela cheia) e,
   // em telas largas, ocupa no máximo 40% da largura da seção; no celular, a largura toda.
   const largo = espaco.largura >= 1024;
   // Fora da tela cheia: janela − navegação fixa (52) − barra de controles (~46) − folgas.
   const alturaCelular = expandido ? espaco.alturaJanela - 96 : Math.min(espaco.alturaJanela - 132, 900);
-  const larguraCelular = largo ? (foco && expandido ? espaco.largura : espaco.largura * 0.4) : Math.min(espaco.largura, 430);
+  // 30% (e não 40%): a lista de falhas ocupa uma coluna à esquerda do celular.
+  const larguraCelular = largo ? (foco && expandido ? espaco.largura : espaco.largura * 0.3) : Math.min(espaco.largura, 430);
   // O diagrama não passa de ~55% da janela: cronômetro, marcos e registro ficam à vista logo abaixo.
   const alturaDiagrama = expandido ? espaco.alturaJanela * 0.5 : Math.min(espaco.alturaJanela * 0.55, 560);
   const alturaRegistro = Math.max(240, alturaCelular - alturaDiagrama - 110);
 
   return (
     <section id="emulador" className="pt-16">
-      <CabecalhoSecao numero="02" rotulo="Por dentro, ao vivo" titulo={<>Use o app real. Veja a arquitetura acender.</>}>
-        Cada toque e cada resposta do servidor aparecem no diagrama: quando o Pix é confirmado, quando algo é gravado na blockchain e qual link público
-        prova isso. Se der erro, você vê onde e o que o sistema fez.
+      <CabecalhoSecao numero="02" rotulo="Por dentro, ao vivo" titulo={<>Use o app real, ou tente quebrar. Veja a arquitetura reagir.</>}>
+        Escolha uma falha e toque em Reproduzir ao vivo: o celular compra sozinho, a falha acontece de verdade no servidor e o diagrama mostra onde
+        bateu e como o sistema se defendeu. Tudo o que aparece aqui vem do registro desta sessão.
       </CabecalhoSecao>
 
       <div ref={grade} className={`grade-emulador ${expandido ? 'expandida' : ''} ${foco ? 'foco' : ''}`} data-testid="emulador">
@@ -87,6 +169,12 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
           <BotaoControle onClick={reiniciarSimulacao} titulo="Sessão nova e acesso novo: diagrama, registro e cronômetro do zero">
             {reiniciando ? '… reiniciando' : '↻ Reiniciar simulação'}
           </BotaoControle>
+          {/* O mesmo JSON que alimenta o diagrama: pedidos, eventos, webhooks recebidos, caos e custódia. */}
+          {vivo.sessao && (
+            <BotaoControle href={`/api/painel/${vivo.sessao}`} titulo="Abre o registro bruto desta sessão, direto do servidor">
+              {'{ } Ver dados crus ↗'}
+            </BotaoControle>
+          )}
           <span className="ml-auto flex gap-2">
             {expandido && (
               <BotaoControle onClick={() => setFoco((v) => !v)} ativo={foco}>
@@ -117,21 +205,19 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
               </button>
             </div>
           ) : (
-            <p className="text-[12.5px] text-cacau-500">
-              Para ver o sistema se defender, escolha uma falha em{' '}
-              <a href="#falhas" className="text-pessego-300 underline">
-                Tente quebrar
-              </a>{' '}
-              e toque em “Fazer de verdade”.
-            </p>
+            <p className="text-[12.5px] text-cacau-500">Para ver o sistema se defender, escolha uma falha na lista ao lado do celular.</p>
           )}
         </div>
+
+        {/* Falhas: ao lado do celular */}
+        <PainelFalhas vivo={vivo} escolhida={escolhida} aoEscolher={setEscolhida} piloto={piloto} aoReproduzir={reproduzir} aoParar={pararPiloto} />
 
         {/* Celular */}
         <div className="area-celular flex justify-center">
           <IphoneEscalado largura={larguraCelular} alturaMax={alturaCelular}>
             {vivo.sessao && !reiniciando ? (
               <iframe
+                ref={celular}
                 key={chaveIframe}
                 src={`/app?s=${vivo.sessao}`}
                 title="App Glina rodando no celular emulado"
