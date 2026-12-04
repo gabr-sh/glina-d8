@@ -5,6 +5,7 @@
 // (telas avisadas pelo próprio app) e cada evento do servidor acende a peça correspondente.
 // "Expandir" só troca o layout do mesmo elemento (o iframe não recarrega e a jornada continua).
 
+import Image from 'next/image';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Diagrama } from './Diagrama';
 import { acessoDaSessao, passosAoVivo, type TipoAcesso } from './arquitetura';
@@ -39,7 +40,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   /** Animação do roteiro de uma falha (quando não dá para provocar ao vivo nesta publicação). */
   const [animacao, setAnimacao] = useState<{ falha: Falha; passo: number } | null>(null);
   const [ensaio, setEnsaio] = useState(false);
-  /** Tour da Lina pela seção (abre sozinho na primeira visita; "? Como usar" abre de novo). */
+  /** Tour da Lina pela seção (abre sozinho a cada carregamento; "Ver tutorial" abre de novo). */
   const [tour, setTour] = useState(false);
   const secao = useRef<HTMLElement>(null);
   const abrirTour = useCallback(() => setTour(true), []);
@@ -202,9 +203,19 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
               {'{ } Ver dados crus ↗'}
             </BotaoControle>
           )}
-          <BotaoControle onClick={() => setTour(true)} titulo="A Lina mostra cada parte desta seção">
-            ? Como usar
-          </BotaoControle>
+          {/* Volta ao tutorial: destacado, com o rosto da Lina, para quem pulou achar fácil. */}
+          <button
+            type="button"
+            onClick={() => setTour(true)}
+            title="A Lina mostra cada parte desta seção"
+            data-testid="abrir-tour"
+            className="flex items-center gap-2 bg-pessego-500/15 py-1 pl-1 pr-3 text-[13.5px] font-semibold text-pessego-300 ring-1 ring-pessego-400/50 transition-colors hover:bg-pessego-500 hover:text-creme-50"
+          >
+            <span className="grid h-7 w-7 place-items-center overflow-hidden rounded-full bg-creme-100">
+              <Image src="/lina/rosto.webp" alt="" width={28} height={28} className="h-7 w-7 object-cover" />
+            </span>
+            Ver tutorial
+          </button>
           <span className="ml-auto flex gap-2">
             {expandido && (
               <BotaoControle onClick={() => setFoco((v) => !v)} ativo={foco}>

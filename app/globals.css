@@ -855,3 +855,61 @@ html:has(.pagina-auditoria) body {
     animation: none;
   }
 }
+
+/* Seção Pedido × entregue: itens surgem em cascata, o anel acende gomo a gomo, o placar desliza. */
+.revelar {
+  opacity: 0;
+  transform: translateY(14px);
+  transition: opacity 0.55s ease-out, transform 0.55s ease-out;
+}
+.revelar.visto {
+  opacity: 1;
+  transform: none;
+}
+.gomo-anel {
+  transition: opacity 0.35s ease-out;
+}
+.arco-placar {
+  transition: stroke-dashoffset 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.marcador-placar {
+  transition: left 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+@keyframes tempo-entrega {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+.tempo-entrega {
+  animation: tempo-entrega linear both;
+}
+@keyframes detalhe-entrega {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+.detalhe-entrega {
+  animation: detalhe-entrega 0.35s ease-out both;
+}
+/* Créditos: a órbita gira devagar atrás das marcas. */
+@keyframes orbita-creditos {
+  to { transform: rotate(360deg); }
+}
+.orbita-creditos {
+  animation: orbita-creditos 60s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .revelar,
+  .gomo-anel,
+  .arco-placar,
+  .marcador-placar {
+    transition: none;
+  }
+  .revelar {
+    opacity: 1;
+    transform: none;
+  }
+  .tempo-entrega,
+  .detalhe-entrega,
+  .orbita-creditos {
+    animation: none;
+  }
+}

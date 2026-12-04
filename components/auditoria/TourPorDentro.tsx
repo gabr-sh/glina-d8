@@ -4,7 +4,7 @@
 //
 // Na primeira vez que a pessoa chega à seção, a tela escurece e borra em volta de uma área só (o
 // celular, o raio-x, a lista de falhas…), e a Lina explica para que serve, um passo de cada vez.
-// Dá para pular a qualquer momento e rever depois pelo botão "Como usar" da barra da seção.
+// Dá para pular a qualquer momento e rever depois pelo botão "Ver tutorial" da barra da seção.
 // O tour não muda nada na página: só cobre a tela enquanto está aberto.
 //
 // O "buraco" do foco são quatro painéis com desfoque em volta da área (o desfoque não deixa abrir um
@@ -106,26 +106,16 @@ const PASSOS: Passo[] = [
     titulo: 'Agora é com você!',
     texto: (
       <>
-        Comece pela <b>Jornada normal</b> ou escolha uma falha. Para rever este tour, toque em <b>? Como usar</b>, na barra da seção.
+        Comece pela <b>Jornada normal</b> ou escolha uma falha. Para rever este tour, toque em <b>Ver tutorial</b>, na barra da seção.
       </>
     ),
   },
 ];
 
-const CHAVE_VISTO = 'glina-tour-por-dentro-v1';
 const FOLGA = 10; // espaço entre a área e a borda do foco
 const MARGEM = 16;
 
 type Caixa = { x: number; y: number; w: number; h: number };
-
-/** Já viu (ou pulou) o tour neste navegador? */
-function jaViu() {
-  try {
-    return localStorage.getItem(CHAVE_VISTO) === '1';
-  } catch {
-    return true;
-  }
-}
 
 export function TourPorDentro({ secao, aberto, aoAbrir, aoFechar }: { secao: React.RefObject<HTMLElement | null>; aberto: boolean; aoAbrir: () => void; aoFechar: () => void }) {
   const [i, setI] = useState(0);
@@ -136,13 +126,14 @@ export function TourPorDentro({ secao, aberto, aoAbrir, aoFechar }: { secao: Rea
   const proximo = useRef<HTMLButtonElement>(null);
   const passo = PASSOS[i];
 
-  // Abre sozinho na primeira vez que a seção aparece. Em testes automatizados (navegador
+  // Abre sozinho toda vez que a página carrega, quando a seção aparece pela primeira vez (uma vez por
+  // carregamento; depois disso, o botão "Ver tutorial" reabre). Em testes automatizados (navegador
   // controlado), só com ?tour=1, para não cobrir a página dos outros testes.
   useEffect(() => {
     const el = secao.current;
     if (!el) return;
     const forcar = new URLSearchParams(location.search).get('tour') === '1';
-    if (!forcar && (jaViu() || navigator.webdriver)) return;
+    if (!forcar && navigator.webdriver) return;
     const obs = new IntersectionObserver(
       (es) => {
         if (es.some((e) => e.isIntersecting)) {
@@ -157,11 +148,6 @@ export function TourPorDentro({ secao, aberto, aoAbrir, aoFechar }: { secao: Rea
   }, [secao, aoAbrir]);
 
   const fechar = useCallback(() => {
-    try {
-      localStorage.setItem(CHAVE_VISTO, '1');
-    } catch {
-      /* navegação privada */
-    }
     setI(0);
     aoFechar();
   }, [aoFechar]);

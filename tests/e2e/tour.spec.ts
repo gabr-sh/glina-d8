@@ -19,8 +19,8 @@ test('tour da seção Por dentro: abre ao chegar na seção, passa por todas as 
   // Depois do tour, a seção funciona normalmente.
   await page.getByTestId('painel-caos').getByRole('button', { name: /Webhook repetido/ }).click();
   await expect(page.getByTestId('painel-caos').getByTestId('reproduzir-ao-vivo')).toBeVisible();
-  // "? Como usar" abre de novo; "Pular tutorial" fecha.
-  await page.getByRole('button', { name: /Como usar/ }).click();
+  // "Ver tutorial" abre de novo; "Pular tutorial" fecha.
+  await page.getByRole('button', { name: /Ver tutorial/ }).click();
   await expect(tour).toBeVisible();
   await page.getByTestId('tour-pular').click();
   await expect(tour).toHaveCount(0);
