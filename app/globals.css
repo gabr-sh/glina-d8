@@ -508,35 +508,40 @@ html:has(.pagina-auditoria) body {
 }
 
 /* Celular emulado: o mesmo elemento muda de layout ao expandir (o iframe não recarrega).
-   Telas largas: lista de falhas | iPhone | diagrama em cima e, embaixo, o cronômetro (coluna
-   estreita) ao lado do registro. Telas estreitas: tudo empilhado. */
+   Telas largas: lista de falhas | iPhone | raio-x em cima (com o cronômetro no canto direito) e o
+   registro embaixo, na largura toda. Telas estreitas: tudo empilhado. */
 .grade-emulador {
   display: grid;
   gap: 16px;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-areas: 'barra' 'celular' 'falhas' 'diagrama' 'passos' 'registro';
+  grid-template-areas: 'barra' 'celular' 'falhas' 'diagrama' 'registro';
   align-items: start;
 }
 .grade-emulador > .area-falhas { grid-area: falhas; }
 .grade-emulador > .area-barra { grid-area: barra; }
-.grade-emulador > .area-passos { grid-area: passos; }
 .grade-emulador > .area-celular { grid-area: celular; }
 .grade-emulador > .area-diagrama { grid-area: diagrama; }
 .grade-emulador > .area-registro { grid-area: registro; }
 @media (min-width: 1024px) {
   .grade-emulador {
     /* Lista de falhas à esquerda do celular (o antigo "Tente quebrar" agora mora aqui). */
-    grid-template-columns: minmax(240px, 280px) auto minmax(220px, 260px) minmax(0, 1fr);
+    grid-template-columns: minmax(240px, 280px) auto minmax(0, 1fr);
     grid-template-areas:
-      'barra barra barra barra'
-      'falhas celular diagrama diagrama'
-      'falhas celular passos registro';
+      'barra barra barra'
+      'falhas celular diagrama'
+      'falhas celular registro';
     grid-template-rows: auto auto 1fr;
   }
-  .grade-emulador > .area-passos,
   .grade-emulador > .area-registro,
   .grade-emulador > .area-falhas {
     align-self: stretch;
+  }
+  /* A lista de falhas é mais alta que o celular: com contain: size ela não empurra a grade (a altura
+     vem do celular) e rola por dentro. Sem isso, o registro descia para fora da tela. */
+  .grade-emulador > .area-falhas {
+    contain: size;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 }
 .grade-emulador.expandida {
@@ -555,7 +560,6 @@ html:has(.pagina-auditoria) body {
     overflow: hidden;
     grid-template-rows: auto auto minmax(0, 1fr);
   }
-  .grade-emulador.expandida > .area-passos,
   .grade-emulador.expandida > .area-registro,
   .grade-emulador.expandida > .area-falhas {
     overflow: auto;
@@ -570,7 +574,6 @@ html:has(.pagina-auditoria) body {
 .grade-emulador.expandida.foco > .area-celular {
   justify-content: center;
 }
-.grade-emulador.expandida.foco > .area-passos,
 .grade-emulador.expandida.foco > .area-falhas,
 .grade-emulador.expandida.foco > .area-diagrama,
 .grade-emulador.expandida.foco > .area-registro {

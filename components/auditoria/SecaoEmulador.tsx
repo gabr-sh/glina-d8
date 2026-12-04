@@ -180,9 +180,18 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const alturaCelular = expandido ? espaco.alturaJanela - 96 : Math.min(espaco.alturaJanela - 132, 900);
   // 30% (e não 40%): a lista de falhas ocupa uma coluna à esquerda do celular.
   const larguraCelular = largo ? (foco && expandido ? espaco.largura : espaco.largura * 0.3) : Math.min(espaco.largura, 430);
-  // O diagrama não passa de ~55% da janela: cronômetro e registro ficam à vista logo abaixo.
-  const alturaDiagrama = expandido ? espaco.alturaJanela * 0.5 : Math.min(espaco.alturaJanela * 0.55, 560);
-  const alturaRegistro = Math.max(240, alturaCelular - alturaDiagrama - 110);
+  // Raio-x: a altura sai da largura que sobra ao lado do celular (menos a coluna do cronômetro), para o
+  // desenho não deixar faixa vazia, e nunca passa de metade da janela: o registro, embaixo, tem de caber
+  // na mesma tela que o celular.
+  const larguraIphone = Math.min(larguraCelular, (alturaCelular * 416) / 870);
+  // Coluna do cronômetro: mais estreita até 1600 px, para sobrar largura ao desenho.
+  const colunaCronometro = espaco.largura >= 1500 ? 230 : 190;
+  const larguraRaioX = espaco.largura - 280 - larguraIphone - 2 * 16 - 24 - colunaCronometro - 12;
+  const alturaDiagrama = largo
+    ? Math.max(200, Math.min((larguraRaioX * 650) / 1000, espaco.alturaJanela * (expandido ? 0.5 : 0.46), alturaCelular - 290, 520))
+    : Math.min(espaco.alturaJanela * 0.55, 560);
+  // Cabeçalho e legenda do raio-x (~80) + vão (16) + título do registro e atalhos (~90).
+  const alturaRegistro = Math.max(100, alturaCelular - alturaDiagrama - 186);
 
   return (
     <section id="emulador" ref={secao} className="pt-16">
@@ -230,10 +239,6 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
 
         {/* Lateral: só o cronômetro e como a pessoa entrou. A tela atual já está no celular, as etapas
             no diagrama e no registro, e a falha ligada no painel de falhas: repetir aqui só ocupava espaço. */}
-        <div className="area-passos cartao-palco flex flex-col gap-4 p-4" data-tour="passos">
-          <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} />
-          <JeitosDeEntrar acesso={acesso} />
-        </div>
 
         {/* Falhas: ao lado do celular */}
         <PainelFalhas
@@ -338,11 +343,20 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
               </span>
             </div>
           )}
-          {vista === 'mapa' ? (
-            <Diagrama passos={passos} rotulo="Raio-x da arquitetura ao vivo" alturaMax={alturaDiagrama} acesso={acesso} />
-          ) : (
-            <Sequencia passos={passos} alturaMax={alturaDiagrama} />
-          )}
+          {/* Desenho à esquerda; no espaço da direita, o cronômetro "do Pix à cota" e como a pessoa entrou. */}
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+            <div className="min-w-0 lg:flex-1">
+              {vista === 'mapa' ? (
+                <Diagrama passos={passos} rotulo="Raio-x da arquitetura ao vivo" alturaMax={alturaDiagrama} acesso={acesso} ajustarAltura={largo} />
+              ) : (
+                <Sequencia passos={passos} alturaMax={alturaDiagrama} />
+              )}
+            </div>
+            <div className="area-passos flex flex-col gap-3 lg:shrink-0" style={largo ? { width: colunaCronometro } : undefined} data-tour="passos">
+              <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} />
+              <JeitosDeEntrar acesso={acesso} />
+            </div>
+          </div>
           <p className="px-2 pt-1 text-center text-[12px] text-cacau-500">
             O usuário só vê o celular. Todo o resto acontece sem termo técnico na tela.
             {vista === 'mapa' && ' A esteira embaixo ilustra o ritmo da rede; o bloco azul é a sua compra.'}

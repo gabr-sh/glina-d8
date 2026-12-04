@@ -37,6 +37,7 @@ export function Diagrama({
   alturaMax,
   acesso = null,
   animarInicio = true,
+  ajustarAltura = false,
 }: {
   passos: Passo[];
   compacto?: boolean;
@@ -45,6 +46,7 @@ export function Diagrama({
   acesso?: TipoAcesso | null;
   /** false: o que já está na lista ao montar é histórico e não anima (ex.: depois de voltar etapas). */
   animarInicio?: boolean;
+  ajustarAltura?: boolean;
 }) {
   const vistos = useRef<Set<string>>(new Set());
   const jaRodou = useRef(false);
@@ -133,7 +135,15 @@ export function Diagrama({
   const comecou = passos.length > 0;
 
   return (
-    <svg viewBox="0 0 1000 650" className="mx-auto block h-auto w-full select-none" style={alturaMax ? { maxHeight: alturaMax } : undefined} role="img" aria-label={rotulo}>
+    <svg
+      viewBox="0 0 1000 650"
+      className={`block select-none ${ajustarAltura ? '' : 'mx-auto h-auto w-full'}`}
+      // ajustarAltura: a altura manda e a largura sai da proporção, sem faixas vazias dos lados (o espaço
+      // que sobra à direita fica para o cronômetro).
+      style={ajustarAltura && alturaMax ? { height: alturaMax, width: 'auto', maxWidth: '100%' } : alturaMax ? { maxHeight: alturaMax } : undefined}
+      role="img"
+      aria-label={rotulo}
+    >
       <defs>
         <filter id="brilho" x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="7" result="b" />

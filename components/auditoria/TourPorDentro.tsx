@@ -51,8 +51,8 @@ const PASSOS: Passo[] = [
     texto: (
       <>
         Cada toque no celular e cada decisão do servidor acendem aqui, <b>na hora</b>. As peças em <b className="text-[#5E8DB3]">azul</b> são a
-        blockchain, o registro público onde as cotas ficam. Verde é ok, laranja é uma defesa agindo, vermelho é erro. Em cima, troque entre{' '}
-        <b>Mapa</b> e <b>Sequência</b>.
+        blockchain, o registro público onde as cotas ficam. Verde é ok, laranja é uma defesa agindo, vermelho é erro. No canto, o <b>cronômetro</b> mede do Pix às cotas (a meta é 60
+        segundos).
       </>
     ),
   },
@@ -79,13 +79,13 @@ const PASSOS: Passo[] = [
     ),
   },
   {
-    alvos: ['passos', 'registro'],
+    alvos: ['registro'],
     pose: 'pensando',
     titulo: 'O que o servidor gravou',
     texto: (
       <>
-        O <b>cronômetro</b> mede do Pix às cotas (a meta é 60 segundos). Ao lado, o <b>registro passo a passo</b>: tudo o que o servidor gravou nesta
-        sessão, com links para conferir na rede pública.
+        Embaixo do raio-x, o <b>registro passo a passo</b>: tudo o que o servidor gravou nesta sessão, o mais novo em cima, com links para conferir
+        na rede pública. Em cima do raio-x, troque entre <b>Mapa</b> e <b>Sequência</b>.
       </>
     ),
   },

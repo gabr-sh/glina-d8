@@ -13,7 +13,6 @@
 
 import { useState, type ReactNode } from 'react';
 
-import { Lina } from '@/components/Lina';
 import { FALHAS, type Falha } from './falhas';
 import type { AoVivo } from './useAoVivo';
 
@@ -229,78 +228,7 @@ export function PainelFalhas({
         ))}
       </div>
 
-      <OficinaDaLina />
     </div>
-  );
-}
-
-/**
- * Pé do painel, no espaço que sobra embaixo da lista: a Lina (mascote oficial, pose "prancheta",
- * a de macacão, sem nenhuma alteração no desenho dela) em pé no meio de peças desmontadas, e um
- * balão dando boas-vindas à oficina de testes. As peças são desenho nosso, nas cores do palco.
- * Só em telas largas, onde a coluna tem altura sobrando; no celular, a lista vem direto.
- */
-function OficinaDaLina() {
-  return (
-    <div className="mt-auto hidden flex-col items-center gap-1 pt-6 lg:flex" data-testid="oficina-lina">
-      {/* Balão de fala: cantos bem redondos e um rabicho curvo descendo até a cabeça da Lina. */}
-      <p className="relative mb-5 max-w-[240px] rounded-[22px] bg-creme-100 px-4 py-3 text-center text-[13.5px] leading-snug text-tinta">
-        <svg className="absolute -bottom-[16px] left-1/2 -ml-[8px]" width="26" height="18" viewBox="0 0 26 18" aria-hidden>
-          <path d="M4 0 Q9 10 1 18 Q17 11 22 0 Z" fill="#F4F2ED" />
-        </svg>
-        <span className="relative">
-          <b className="font-semibold">Bem-vindos à nossa oficina de testes!</b> Escolha uma peça e tente quebrar.
-        </span>
-      </p>
-      <div className="relative flex flex-col items-center">
-        <Lina pose="prancheta" tamanho={132} className="relative z-10" />
-        <PecasDesmontadas />
-      </div>
-    </div>
-  );
-}
-
-/** Peças soltas no chão da oficina: engrenagem, porca, parafuso, mola e uma chave de boca. Sobe 69 px
- *  por baixo da Lina para os pés dela pisarem na linha do chão (os pés ficam a ~11 px do pé da imagem). */
-function PecasDesmontadas() {
-  const dentes = Array.from({ length: 8 }, (_, k) => k * 45);
-  return (
-    <svg viewBox="0 0 240 62" className="-mt-[69px] h-auto w-full max-w-[240px]" aria-hidden>
-      <line x1="6" y1="58" x2="234" y2="58" stroke="#5E5750" strokeWidth="1.2" />
-      {/* engrenagem grande, encostada à esquerda */}
-      <g transform="translate(40 36)" stroke="#C9A48A" strokeWidth="1.6" fill="#2C2924">
-        {dentes.map((a) => (
-          <rect key={a} x="-3.5" y="-21" width="7" height="8" rx="1" transform={`rotate(${a})`} />
-        ))}
-        <circle r="15" />
-        <circle r="5" fill="none" />
-      </g>
-      {/* engrenagem pequena, por cima */}
-      <g transform="translate(66 46) rotate(12)" stroke="#8A6E4C" strokeWidth="1.4" fill="#2C2924">
-        {dentes.map((a) => (
-          <rect key={a} x="-2.5" y="-13" width="5" height="5" rx="1" transform={`rotate(${a})`} />
-        ))}
-        <circle r="9" />
-        <circle r="3" fill="none" />
-      </g>
-      {/* chave de boca deitada, à direita */}
-      <g transform="translate(150 50) rotate(-8)" stroke="#C9A48A" strokeWidth="1.6" fill="#2C2924" strokeLinejoin="round">
-        <path d="M0 -3 L56 -3 L56 3 L0 3 Z" />
-        <path d="M56 -8 a9 9 0 1 1 0 16 l0 -5 l7 0 l0 -6 l-7 0 z" />
-        <path d="M0 -7 a8 8 0 1 0 0 14 l0 -4 l-6 0 l0 -6 l6 0 z" />
-      </g>
-      {/* porca sextavada */}
-      <polygon points="214,40 223,45 223,55 214,60 205,55 205,45" transform="translate(0 -3)" stroke="#8A6E4C" strokeWidth="1.4" fill="#2C2924" />
-      <circle cx="214" cy="47" r="3.5" stroke="#8A6E4C" strokeWidth="1.2" fill="none" />
-      {/* parafuso caído */}
-      <g transform="translate(112 52) rotate(-20)" stroke="#8A6E4C" strokeWidth="1.3" fill="#2C2924">
-        <rect x="-4" y="-6" width="8" height="5" rx="1" />
-        <path d="M-2 -1 L-2 14 L2 14 L2 -1" />
-        <path d="M-2 3 L2 5 M-2 7 L2 9 M-2 11 L2 13" fill="none" />
-      </g>
-      {/* mola */}
-      <path d="M86 57 q4 -10 8 0 q4 -10 8 0 q4 -10 8 0" stroke="#5E5750" strokeWidth="1.4" fill="none" transform="translate(-6 -2) rotate(-6 98 52)" />
-    </svg>
   );
 }
 
