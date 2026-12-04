@@ -156,4 +156,78 @@ CREATE TABLE IF NOT EXISTS caos (
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS banco_conectado_em TIMESTAMPTZ;
 -- Acesso de teste por e-mail (fictício): só rótulo; quem assina é a chave guardada no navegador.
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS email TEXT;
+
+-- Glina Settlement: o dinheiro do Pix fica segregado até a emissão ser comprovada e finalizada.
+-- saldo: SEGREGADO (Pix conferido) → AGUARDANDO_FINALIZACAO (cotas emitidas) → LIBERADO_AO_EMISSOR
+--        ou DEVOLVIDO (emissão definitivamente impossível). termos_liquidacao: termos congelados
+--        e as duas atestações (compliance + pagamento), reaproveitados em toda nova tentativa.
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS saldo TEXT;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS saldo_atualizado_em TIMESTAMPTZ;
+ALTER TABLE pedidos ADD COLUMN IF NOT EXISTS termos_liquidacao JSONB;
+ALTER TABLE rede_simulada_emissoes ADD COLUMN IF NOT EXISTS pedido_id_rede TEXT UNIQUE;
+
+-- Devolução rastreada: pedir não é devolver. Uma devolução por Pix original (idempotente),
+-- nunca acima do valor recebido, com o próprio identificador e o estado confirmado pelo PSP.
+CREATE TABLE IF NOT EXISTS devolucoes (
+  id TEXT PRIMARY KEY,
+  end_to_end_original TEXT UNIQUE NOT NULL,
+  pedido_id TEXT,
+  sessao_demo TEXT,
+  valor_centavos INTEGER NOT NULL CHECK (valor_centavos > 0),
+  valor_original_centavos INTEGER NOT NULL,
+  motivo TEXT NOT NULL,
+  estado TEXT NOT NULL,
+  solicitada_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  enviada_em TIMESTAMPTZ,
+  concluida_em TIMESTAMPTZ,
+  CHECK (valor_centavos <= valor_original_centavos)
+);
+
+-- Glina Recovery: segundo aparelho, guardiões e pedidos de recuperação (espelho do que vai à rede).
+CREATE TABLE IF NOT EXISTS donos_conta (
+  id TEXT PRIMARY KEY,
+  usuario_id TEXT NOT NULL REFERENCES usuarios(id),
+  endereco_conta TEXT NOT NULL,
+  indice INTEGER NOT NULL,
+  tipo TEXT NOT NULL,
+  dono TEXT NOT NULL,
+  credencial_id TEXT,
+  rotulo TEXT NOT NULL,
+  ativo BOOLEAN NOT NULL DEFAULT true,
+  tx_hash TEXT,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  removido_em TIMESTAMPTZ,
+  UNIQUE (endereco_conta, indice)
+);
+
+CREATE TABLE IF NOT EXISTS recuperacao_config (
+  endereco_conta TEXT PRIMARY KEY,
+  usuario_id TEXT NOT NULL REFERENCES usuarios(id),
+  guardioes JSONB NOT NULL,
+  quorum INTEGER NOT NULL,
+  espera_segundos INTEGER NOT NULL,
+  tx_hash TEXT,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS recuperacoes (
+  id TEXT PRIMARY KEY,
+  endereco_conta TEXT NOT NULL,
+  usuario_id TEXT NOT NULL REFERENCES usuarios(id),
+  sessao_demo TEXT,
+  estado TEXT NOT NULL,
+  novo_dono TEXT NOT NULL,
+  nova_credencial_id TEXT NOT NULL,
+  nova_chave_publica TEXT NOT NULL,
+  novo_tipo TEXT NOT NULL,
+  indice_antigo INTEGER NOT NULL,
+  dono_antigo TEXT NOT NULL,
+  nonce INTEGER NOT NULL,
+  aprovacoes JSONB NOT NULL DEFAULT '[]',
+  executavel_em TIMESTAMPTZ,
+  tx_hashes JSONB NOT NULL DEFAULT '[]',
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX IF NOT EXISTS recuperacoes_ativa_idx ON recuperacoes (endereco_conta) WHERE estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA');
 `;

@@ -26,6 +26,7 @@ import { COTA_GLINA_ABI } from './abi';
 import type { Db } from '../db';
 import { config, EXPLORADOR_BASE_SEPOLIA } from '../config';
 import type { ConfigCaos } from '../caos';
+import { enderecoAtestador, enderecoCompliance, quemAssinou, type LiquidacaoAssinada } from './liquidacao';
 
 export class ErroRedeIndisponivel extends Error {
   constructor(msg = 'rede indisponível') {
@@ -49,10 +50,18 @@ export type RegistroResgate = {
 export interface Rede {
   readonly nome: 'simulada' | 'base-sepolia';
   readonly descricao: string;
+  /**
+   * Emite as cotas de um pagamento. Com `liquidacao` (Glina Settlement), aprova e emite numa única
+   * transação, e só se as duas atestações (compliance + pagamento) forem válidas para os termos.
+   */
   emitir(
-    p: { pagamentoId: Hex; para: string; quantidade: bigint },
+    p: { pagamentoId: Hex; para: string; quantidade: bigint; liquidacao?: LiquidacaoAssinada },
     aoEnviar: (txHash: string) => Promise<void>,
   ): Promise<Emissao>;
+  /** O bloco da emissão já está finalizado? (Só então o dinheiro segregado vai ao emissor.) */
+  finalizada(txHash: string): Promise<boolean>;
+  /** A rede aceita a liquidação atômica atestada (CotaGlina v2)? */
+  aceitaLiquidacao(): Promise<boolean>;
   /** Reconciliação: a emissão deste pagamento já existe na rede? */
   buscarEmissao(pagamentoId: Hex, dica?: string | null): Promise<Emissao | null>;
   /** Lê o evento ResgateSolicitado (validação da custódia). */
@@ -85,17 +94,54 @@ export class RedeSimulada implements Rede {
     return new Promise((r) => setTimeout(r, this.latenciaMs));
   }
 
-  async emitir(p: { pagamentoId: Hex; para: string; quantidade: bigint }, aoEnviar: (tx: string) => Promise<void>) {
+  async emitir(
+    p: { pagamentoId: Hex; para: string; quantidade: bigint; liquidacao?: LiquidacaoAssinada },
+    aoEnviar: (tx: string) => Promise<void>,
+  ) {
+    // Mesmas verificações do CotaGlina.liquidarPedido, antes de "enviar" (como o simulate da rede real).
+    if (p.liquidacao) await this.conferirLiquidacao(p);
     const txHash = this.hash('emissao:' + p.pagamentoId);
     await aoEnviar(txHash);
     await this.esperar();
     const r = await this.db.query(
-      `INSERT INTO rede_simulada_emissoes (pagamento_id, tx_hash, para, quantidade, valor_cota_centavos)
-       VALUES ($1, $2, $3, $4, $5) ON CONFLICT (pagamento_id) DO NOTHING RETURNING tx_hash`,
-      [p.pagamentoId, txHash, p.para, p.quantidade.toString(), VALOR_COTA_DEMO],
+      `INSERT INTO rede_simulada_emissoes (pagamento_id, tx_hash, para, quantidade, valor_cota_centavos, pedido_id_rede)
+       VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING RETURNING tx_hash`,
+      [p.pagamentoId, txHash, p.para, p.quantidade.toString(), VALOR_COTA_DEMO, p.liquidacao?.termos.pedidoId ?? null],
     );
-    if (!r.length) throw new ErroJaEmitido('PagamentoJaProcessado');
+    if (!r.length) throw new ErroJaEmitido(p.liquidacao ? 'PedidoJaLiquidado ou PagamentoJaProcessado' : 'PagamentoJaProcessado');
     return { txHash };
+  }
+
+  private async conferirLiquidacao(p: { pagamentoId: Hex; para: string; quantidade: bigint; liquidacao?: LiquidacaoAssinada }) {
+    const { termos, assinaturaCompliance, assinaturaPagamento } = p.liquidacao!;
+    if (termos.pagamentoRef !== p.pagamentoId || termos.investidor.toLowerCase() !== p.para.toLowerCase() || termos.quantidade !== p.quantidade) {
+      throw new ErroTransacaoRejeitada('termos da liquidação não batem com a emissão');
+    }
+    if (termos.quantidade <= 0n) throw new ErroTransacaoRejeitada('QuantidadeInvalida');
+    if (BigInt(Math.floor(Date.now() / 1000)) > termos.expiracao) throw new ErroTransacaoRejeitada('AutorizacaoExpirada');
+    if (termos.valorCotaCentavos !== BigInt(VALOR_COTA_DEMO)) throw new ErroTransacaoRejeitada('PrecoDivergente');
+    const compliance = await quemAssinou(termos, assinaturaCompliance);
+    const atestador = await quemAssinou(termos, assinaturaPagamento);
+    if (compliance !== enderecoCompliance()) throw new ErroTransacaoRejeitada('AtestacaoInvalida (compliance)');
+    if (atestador !== enderecoAtestador()) throw new ErroTransacaoRejeitada('AtestacaoInvalida (pagamento)');
+    if (compliance === atestador) throw new ErroTransacaoRejeitada('AtestadoresIguais');
+    const ja = await this.db.query('SELECT 1 FROM rede_simulada_emissoes WHERE pedido_id_rede = $1 OR pagamento_id = $2', [
+      termos.pedidoId,
+      termos.pagamentoRef,
+    ]);
+    if (ja.length) throw new ErroJaEmitido('PedidoJaLiquidado ou PagamentoJaProcessado');
+  }
+
+  async finalizada(txHash: string) {
+    const r = await this.db.query<{ idade: number }>(
+      'SELECT EXTRACT(EPOCH FROM (now() - criado_em))::float AS idade FROM rede_simulada_emissoes WHERE tx_hash = $1',
+      [txHash],
+    );
+    return !!r[0] && Number(r[0].idade) >= config.finalizacaoSimuladaSegundos;
+  }
+
+  async aceitaLiquidacao() {
+    return true;
   }
 
   async buscarEmissao(pagamentoId: Hex) {
@@ -163,26 +209,58 @@ export class RedeBaseSepolia implements Rede {
     });
   }
 
-  async emitir(p: { pagamentoId: Hex; para: string; quantidade: bigint }, aoEnviar: (tx: string) => Promise<void>) {
+  private versao?: Promise<number>;
+
+  /** CotaGlina publicado é v2 (tem liquidarPedido)? O v1 não tem `versao()` e cai no catch. */
+  async aceitaLiquidacao() {
+    this.versao ??= this.pub
+      .readContract({ address: this.endereco, abi: COTA_GLINA_ABI, functionName: 'versao' })
+      .then(Number)
+      .catch((e) => {
+        if (ehErroDeConexao(e)) {
+          this.versao = undefined; // tenta de novo na próxima
+          throw new ErroRedeIndisponivel(String((e as Error)?.message ?? e));
+        }
+        return 1;
+      });
+    return (await this.versao) >= 2;
+  }
+
+  async emitir(
+    p: { pagamentoId: Hex; para: string; quantidade: bigint; liquidacao?: LiquidacaoAssinada },
+    aoEnviar: (tx: string) => Promise<void>,
+  ) {
     const para = p.para as Address;
-    const chamadas = [
-      encodeFunctionData({ abi: COTA_GLINA_ABI, functionName: 'aprovarConta', args: [para] }),
-      encodeFunctionData({ abi: COTA_GLINA_ABI, functionName: 'emitir', args: [p.pagamentoId, para, p.quantidade] }),
-    ];
     let txHash: Hex;
     try {
       // Simula antes de enviar: erros de regra (ex.: PagamentoJaProcessado) aparecem sem gastar nada.
-      const { request } = await this.pub.simulateContract({
-        account: this.carteira.account,
-        address: this.endereco,
-        abi: COTA_GLINA_ABI,
-        functionName: 'multicall',
-        args: [chamadas],
-      });
-      txHash = await this.carteira.writeContract(request);
+      if (p.liquidacao) {
+        const { request } = await this.pub.simulateContract({
+          account: this.carteira.account,
+          address: this.endereco,
+          abi: COTA_GLINA_ABI,
+          functionName: 'liquidarPedido',
+          args: [p.liquidacao.termos, p.liquidacao.assinaturaCompliance, p.liquidacao.assinaturaPagamento],
+        });
+        txHash = await this.carteira.writeContract(request);
+      } else {
+        const { request } = await this.pub.simulateContract({
+          account: this.carteira.account,
+          address: this.endereco,
+          abi: COTA_GLINA_ABI,
+          functionName: 'multicall',
+          args: [
+            [
+              encodeFunctionData({ abi: COTA_GLINA_ABI, functionName: 'aprovarConta', args: [para] }),
+              encodeFunctionData({ abi: COTA_GLINA_ABI, functionName: 'emitir', args: [p.pagamentoId, para, p.quantidade] }),
+            ],
+          ],
+        });
+        txHash = await this.carteira.writeContract(request);
+      }
     } catch (e) {
       const m = String((e as Error)?.message ?? e);
-      if (m.includes('PagamentoJaProcessado')) throw new ErroJaEmitido(m);
+      if (m.includes('PagamentoJaProcessado') || m.includes('PedidoJaLiquidado')) throw new ErroJaEmitido(m);
       if (ehErroDeConexao(e)) throw new ErroRedeIndisponivel(m);
       throw new ErroTransacaoRejeitada(m);
     }
@@ -194,6 +272,18 @@ export class RedeBaseSepolia implements Rede {
     } catch (e) {
       if (e instanceof ErroTransacaoRejeitada) throw e;
       throw new ErroResultadoDesconhecido(String((e as Error)?.message ?? e));
+    }
+  }
+
+  async finalizada(txHash: string) {
+    try {
+      const [recibo, final] = await Promise.all([
+        this.pub.getTransactionReceipt({ hash: txHash as Hex }),
+        this.pub.getBlock({ blockTag: 'finalized' }),
+      ]);
+      return recibo.status === 'success' && recibo.blockNumber <= final.number;
+    } catch (e) {
+      throw new ErroRedeIndisponivel(String((e as Error)?.message ?? e));
     }
   }
 

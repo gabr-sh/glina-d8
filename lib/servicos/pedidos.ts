@@ -34,6 +34,10 @@ export type Pedido = {
   rede: string;
   erro: string | null;
   devolucao: string | null;
+  /** Glina Settlement: onde está o dinheiro (SEGREGADO, AGUARDANDO_FINALIZACAO, LIBERADO_AO_EMISSOR, EM_DEVOLUCAO, DEVOLVIDO). */
+  saldo: string | null;
+  saldo_atualizado_em: Date | null;
+  termos_liquidacao: unknown;
   inicio_jornada_cliente: Date | null;
   concluido_em: Date | null;
   criado_em: Date;

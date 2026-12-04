@@ -49,6 +49,41 @@ export const config = {
   get expiracaoCobrancaSegundos() {
     return Number(env('COBRANCA_EXPIRACAO_SEGUNDOS') ?? 600);
   },
+  // ── Glina Settlement ──
+  /** Chave de compliance (atesta a elegibilidade). Na rede real, obrigatória para a liquidação v2. */
+  get compliancePrivateKey() {
+    return (env('COMPLIANCE_PRIVATE_KEY') ?? (this.modoRede === 'simulada' ? CHAVES_DEMO.compliance : undefined)) as `0x${string}` | undefined;
+  },
+  /** Chave do atestador de pagamento (assina só depois de conferir o Pix). Diferente da de compliance. */
+  get atestadorPrivateKey() {
+    return (env('ATESTADOR_PRIVATE_KEY') ?? (this.modoRede === 'simulada' ? CHAVES_DEMO.atestador : undefined)) as `0x${string}` | undefined;
+  },
+  /** Rede simulada: segundos até o bloco da emissão ficar "finalizado" (libera o repasse). */
+  get finalizacaoSimuladaSegundos() {
+    return Number(env('FINALIZACAO_SIMULADA_SEGUNDOS') ?? 6);
+  },
+  /** PSP simulado: segundos até a devolução pedida ser liquidada. */
+  get devolucaoSimuladaSegundos() {
+    return Number(env('DEVOLUCAO_SIMULADA_SEGUNDOS') ?? 4);
+  },
+  // ── Glina Recovery ──
+  get recoveryControllerAddress() {
+    return env('RECOVERY_CONTROLLER_ADDRESS') as `0x${string}` | undefined;
+  },
+  /** Guardião "Verificação Glina": só assina depois de conferir a identidade de novo. */
+  get guardiaoGlinaPrivateKey() {
+    return (env('GUARDIAO_GLINA_PRIVATE_KEY') ?? (this.modoRede === 'simulada' ? CHAVES_DEMO.guardiaoGlina : undefined)) as `0x${string}` | undefined;
+  },
+  /** DEMONSTRAÇÃO: faz o papel da "pessoa de confiança" (no produto, é a carteira dela). */
+  get guardiaoConfiancaDemoPrivateKey() {
+    return (env('GUARDIAO_CONFIANCA_DEMO_PRIVATE_KEY') ?? (this.modoRede === 'simulada' ? CHAVES_DEMO.guardiaoConfianca : undefined)) as
+      | `0x${string}`
+      | undefined;
+  },
+  /** Espera entre o quórum e a troca da chave. Produto: 72 h; demonstração: 2 minutos. */
+  get recuperacaoEsperaSegundos() {
+    return Number(env('RECUPERACAO_ESPERA_SEGUNDOS') ?? 120);
+  },
   /** Origens aceitas na verificação das assinaturas de passkey. */
   get origensPermitidas(): string[] | undefined {
     const o = env('ORIGENS_PERMITIDAS');
@@ -57,3 +92,18 @@ export const config = {
 };
 
 export const EXPLORADOR_BASE_SEPOLIA = 'https://sepolia.basescan.org';
+
+/**
+ * Chaves PÚBLICAS de demonstração, usadas só na rede simulada (nunca na rede real: lá, sem as
+ * variáveis de ambiente, o servidor não usa a liquidação v2 nem a recuperação). Cada papel tem a
+ * sua chave, para a simulação seguir a mesma regra do contrato: compliance ≠ atestador.
+ */
+export const CHAVES_DEMO = {
+  compliance: '0x' + '11'.repeat(31) + '01',
+  atestador: '0x' + '11'.repeat(31) + '02',
+  guardiaoGlina: '0x' + '11'.repeat(31) + '03',
+  guardiaoConfianca: '0x' + '11'.repeat(31) + '04',
+} as const;
+
+/** Endereço usado como "contrato" no domínio EIP-712 da rede simulada. */
+export const CONTRATO_SIMULADO = '0x00000000000000000000000000000000000c07a1' as const;

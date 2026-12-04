@@ -14,7 +14,8 @@ import type { Pedido } from './pedidos';
 import { expirarSeVencido } from './pedidos';
 import { processarEmissao } from './emissao';
 import { transicionarPedido, registrarEvento } from '../estados';
-import { verificarAssinaturaWebhook, pixParaCentavos, gerarEndToEndId, type CorpoWebhookPix } from '../pix';
+import { verificarAssinaturaWebhook, pixParaCentavos, type CorpoWebhookPix } from '../pix';
+import { solicitarDevolucao } from './liquidacao';
 import { config } from '../config';
 
 export type ResultadoPix =
@@ -101,7 +102,10 @@ async function processarPix(ctx: Ctx, pix: CorpoWebhookPix['pix'][number]): Prom
     };
 
     if (!pedido) {
-      await registrar('cobranca_desconhecida');
+      // Dinheiro sem cobrança conhecida: registrado e devolvido ao pagador (rastreado).
+      if (await registrar('cobranca_desconhecida')) {
+        await solicitarDevolucao(q, { pedidoId: null, sessao: null, endToEndOriginal: pix.endToEndId, motivo: 'cobranca_desconhecida' });
+      }
       return { ...base, resultado: 'cobranca_desconhecida' as const, pedidoId: null };
     }
 
@@ -112,8 +116,7 @@ async function processarPix(ctx: Ctx, pix: CorpoWebhookPix['pix'][number]): Prom
     // 4. Validações de negócio.
     if (pedido.estado === 'EXPIRADO') {
       if (!(await registrar('vencido'))) return { ...base, resultado: 'repetido' as const, estado: pedido.estado, pedidoId: null };
-      const devolucao = gerarEndToEndId().replace(/^E/, 'D');
-      await q.query('UPDATE pedidos SET devolucao = $2 WHERE id = $1', [pedido.id, devolucao]);
+      const devolucao = await solicitarDevolucao(q, { pedidoId: pedido.id, sessao: pedido.sessao_demo, endToEndOriginal: pix.endToEndId, motivo: 'pix_apos_vencimento' });
       await registrarEvento(q, { pedidoId: pedido.id, sessao: pedido.sessao_demo, tipo: 'pix_apos_vencimento_devolvido', detalhe: { endToEndId: pix.endToEndId, devolucao } });
       return { ...base, resultado: 'vencido' as const, estado: pedido.estado, pedidoId: null };
     }
@@ -121,26 +124,35 @@ async function processarPix(ctx: Ctx, pix: CorpoWebhookPix['pix'][number]): Prom
     if (pedido.estado !== 'AGUARDANDO_PAGAMENTO') {
       // Já pago por outro endToEndId: é um segundo Pix para a mesma cobrança → devolução.
       if (!(await registrar('pagamento_extra'))) return { ...base, resultado: 'repetido' as const, estado: pedido.estado, pedidoId: null };
-      await registrarEvento(q, { pedidoId: pedido.id, sessao: pedido.sessao_demo, tipo: 'pix_extra_devolvido', detalhe: { endToEndId: pix.endToEndId } });
+      const devolucao = await solicitarDevolucao(q, { pedidoId: null, sessao: pedido.sessao_demo, endToEndOriginal: pix.endToEndId, motivo: 'pix_extra' });
+      await registrarEvento(q, { pedidoId: pedido.id, sessao: pedido.sessao_demo, tipo: 'pix_extra_devolvido', detalhe: { endToEndId: pix.endToEndId, devolucao } });
       return { ...base, resultado: 'pagamento_extra' as const, estado: pedido.estado, pedidoId: null };
     }
 
     if (valorCentavos !== pedido.valor_centavos) {
       if (!(await registrar('valor_divergente'))) return { ...base, resultado: 'repetido' as const, estado: pedido.estado, pedidoId: null };
-      const devolucao = gerarEndToEndId().replace(/^E/, 'D');
       await transicionarPedido(
         q,
         pedido.id,
         'AGUARDANDO_PAGAMENTO',
         'VALOR_DIVERGENTE',
-        { end_to_end_id: pix.endToEndId, erro: `esperado ${pedido.valor_centavos}, recebido ${valorCentavos}`, devolucao },
-        { esperado: pedido.valor_centavos, recebido: valorCentavos, devolucaoSimulada: devolucao },
+        { end_to_end_id: pix.endToEndId, erro: `esperado ${pedido.valor_centavos}, recebido ${valorCentavos}` },
+        { esperado: pedido.valor_centavos, recebido: valorCentavos },
       );
+      await solicitarDevolucao(q, { pedidoId: pedido.id, sessao: pedido.sessao_demo, endToEndOriginal: pix.endToEndId, motivo: 'valor_divergente' });
       return { ...base, resultado: 'valor_divergente' as const, estado: 'VALOR_DIVERGENTE', pedidoId: null };
     }
 
     if (!(await registrar('processado'))) return { ...base, resultado: 'repetido' as const, estado: pedido.estado, pedidoId: null };
-    await transicionarPedido(q, pedido.id, 'AGUARDANDO_PAGAMENTO', 'PAGO', { end_to_end_id: pix.endToEndId, pago_em: new Date() }, { endToEndId: pix.endToEndId, horario: pix.horario });
+    // Glina Settlement: o dinheiro entra em saldo segregado (não fica disponível para a Glina).
+    await transicionarPedido(
+      q,
+      pedido.id,
+      'AGUARDANDO_PAGAMENTO',
+      'PAGO',
+      { end_to_end_id: pix.endToEndId, pago_em: new Date(), saldo: 'SEGREGADO', saldo_atualizado_em: new Date() },
+      { endToEndId: pix.endToEndId, horario: pix.horario, saldo: 'SEGREGADO' },
+    );
     return { ...base, resultado: 'processado' as const, estado: 'PAGO', pedidoId: pedido.id };
   });
 }
