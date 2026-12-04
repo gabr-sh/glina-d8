@@ -126,8 +126,8 @@ const SELO: Record<Status, { texto: string; cor: string }> = {
   pendente: { texto: '… em andamento', cor: 'text-[#D9B07A]' },
 };
 
-/** `numero` acompanha a navegação: vira "04" quando a seção Pessoas está escondida. */
-export function SecaoEntrega({ placar, numero = '05' }: { placar: Placar | null; numero?: string }) {
+/** `numero` acompanha a navegação: vira "03" quando a seção Pessoas está escondida. */
+export function SecaoEntrega({ placar, numero = '04' }: { placar: Placar | null; numero?: string }) {
   const todas = PEDIDO.flatMap((g) => g.linhas);
   const ok = todas.filter((l) => l.status === 'ok').length;
 

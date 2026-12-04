@@ -4,7 +4,7 @@
 // emulado (seção 2) e o "fazer de verdade" das falhas (seção 3) usam o mesmo código de sessão.
 // Tudo o que o servidor registra para essa sessão volta aqui a cada segundo.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ConfigCaos } from '@/lib/caos';
 import type { AvisoDoApp } from '@/lib/avisarPalco';
 import { esquecerAcesso } from '@/lib/cliente/acesso';
@@ -74,10 +74,22 @@ export function useAoVivo() {
     return () => window.removeEventListener('message', aoReceber);
   }, []);
 
+  // Falhas ligadas pela página: o painel é lido a cada 1 s, e uma leitura que saiu ANTES de o servidor
+  // gravar a mudança chegava depois dela com o estado antigo. A chave "ligar a falha" desligava sozinha e
+  // ligava de novo no segundo seguinte (o "piscar"). Cada mudança ganha um número; leitura que começou
+  // antes da última mudança, ou com uma gravação ainda a caminho, mantém as falhas como a página deixou.
+  const versaoCaos = useRef(0);
+  const gravandoCaos = useRef(0);
+  const caosLocal = useRef<ConfigCaos | null>(null);
+
   const atualizar = useCallback(async () => {
     if (!sessao) return;
+    const versao = versaoCaos.current;
     const r = await fetch(`/api/painel/${sessao}`, { cache: 'no-store' }).catch(() => null);
-    if (r?.ok) setPainel(await r.json());
+    if (!r?.ok) return;
+    const p = (await r.json()) as Painel;
+    if ((gravandoCaos.current > 0 || versao !== versaoCaos.current) && caosLocal.current) p.caos = caosLocal.current;
+    setPainel(p);
   }, [sessao]);
 
   useEffect(() => {
@@ -105,10 +117,19 @@ export function useAoVivo() {
       if (!painel || !sessao) return;
       const c = structuredClone(painel.caos);
       f(c);
+      versaoCaos.current += 1;
+      caosLocal.current = c;
+      gravandoCaos.current += 1;
       setPainel({ ...painel, caos: c });
-      await fetch(`/api/painel/${sessao}/caos`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(c) });
+      try {
+        await fetch(`/api/painel/${sessao}/caos`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(c) });
+      } finally {
+        gravandoCaos.current -= 1;
+      }
+      // Gravado: a próxima leitura (que já começa depois da mudança) volta a mandar.
+      if (gravandoCaos.current === 0) void atualizar();
     },
-    [painel, sessao],
+    [painel, sessao, atualizar],
   );
 
   /** Liga só a falha escolhida (desliga as outras) nesta sessão. Sem argumento, desliga tudo. */

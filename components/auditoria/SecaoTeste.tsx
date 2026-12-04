@@ -1,110 +1,219 @@
 'use client';
 
-// Seção 1 · o teste real. O objetivo do desafio em uma frase, o QR para fazer no próprio
-// celular (ou neste computador) e a lista de marcos que se marca sozinha enquanto a pessoa avança.
+// Seção 1 · o teste real. É a primeira dobra da página e precisa caber inteira na tela, sem rolar:
+// à esquerda, o desafio em uma frase; à direita, o cartão que convida o avaliador a fazer a jornada
+// no próprio celular, como o investidor faria. O acompanhamento passo a passo (marcos, cronômetro,
+// diagrama) mora na seção 02, logo abaixo; daqui só apontamos para lá.
+//
+// Hierarquia de propósito: um único botão cheio ("Fazer a jornada real"). Celular emulado e
+// "abrir neste computador" ficam como alternativas de contorno, para quem está sem celular.
 
+import { useEffect, useRef } from 'react';
+import { Lina } from '@/components/Lina';
 import { Qr } from '@/components/Qr';
-import { HachurasDePontos } from '@/components/Particulas';
-import { marcosDaJornada } from './arquitetura';
-import { Cronometro, Marcos } from './pecas';
+import { MapaDePontos } from './MapaDePontos';
 import type { AoVivo } from './useAoVivo';
 
-const ABOBADA = Array.from({ length: 56 }, (_, i) => Math.round(14 + 76 * (1 - Math.sin((Math.PI * i) / 55))));
-const CORES_ABOBADA = ABOBADA.map((_, i) => (i % 6 === 0 ? '#C9A48A' : '#8A6E4C'));
+// Primeira dobra enxuta (~95 palavras): cada passo diz só o que fazer. O único complemento que
+// fica é o do último, porque lembra que a jornada é cronometrada.
+const PASSOS: { titulo: string; sub?: string }[] = [
+  { titulo: 'Aponte a câmera do celular' },
+  { titulo: 'Entre com o rosto ou a digital' },
+  { titulo: 'Pague o Pix de teste e receba as cotas', sub: 'o cronômetro para no recibo' },
+];
 
 export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
-  const marcos = marcosDaJornada(vivo.painel, vivo.telas);
-  const feitos = marcos.filter((m) => m.feito).length;
-
   return (
-    <section id="teste" className="scroll-mt-20 pt-8">
-      <div className="grid items-start gap-8 lg:grid-cols-[1.2fr_1fr]">
-        <div>
-          <div className="mb-6 max-w-[520px]">
-            <HachurasDePontos alturas={ABOBADA} cores={CORES_ABOBADA} alinhar="start" altura={80} />
-          </div>
+    // 100dvh menos a altura medida da navegação (--altura-nav, da PaginaAuditoria): a dobra inteira na
+    // primeira tela, sem sobra, inclusive no Safari do iPhone, onde dvh acompanha a barra de endereço.
+    <section id="teste" className="relative flex min-h-[calc(100dvh-var(--altura-nav,56px))] scroll-mt-20 flex-col">
+      {/* Mapa-múndi de pontos atrás de toda a dobra, de borda a borda da janela (não só da coluna
+          central, que para em 1840 px): a camada sai da coluna com "meia janela menos meia coluna".
+          O que passa da largura útil (a barra de rolagem) é cortado pelo overflow-x-clip da página. */}
+      <div className="pointer-events-none absolute inset-y-0 left-[calc(50%-50vw)] w-screen">
+        <MapaDePontos alfa={0.4} />
+      </div>
+      {/* pb-20: espaço do convite fixo no pé da tela, para ele não cobrir os botões. */}
+      <div className="relative grid flex-1 items-center gap-10 pb-20 pt-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
+        <div className="flex flex-col gap-4">
           <p className="l-editorial text-pessego-400">Desafio 08 · Do Pix à cota em 60 segundos</p>
-          <h1 className="mt-3 font-display text-[42px] font-medium leading-[1.03] tracking-[-0.035em] text-creme-50 sm:text-[56px]">
+          <h1 className="font-display text-[clamp(34px,3.3vw,46px)] font-medium leading-[1.04] tracking-[-0.03em] text-creme-50">
             A engrenagem é nossa.
             <br />
             <span className="text-pessego-400">O volante é seu.</span>
           </h1>
-          <p className="mt-5 max-w-[580px] text-[18px] leading-relaxed text-creme-200">
-            Pague com Pix e receba cotas de um fundo global em menos de um minuto, entrando com o rosto. Sem senha, sem 12 palavras, sem termos técnicos. Na
-            hora de resgatar, a decisão aparece de propósito, e só o investidor pode tomá-la.
+          <p className="max-w-[540px] text-[15.5px] leading-relaxed text-creme-200">
+            Pague com Pix e receba cotas de um fundo global em menos de um minuto, entrando com o rosto. Sem senha, sem 12 palavras,
+            sem termos técnicos.
           </p>
 
-          <div className="mt-7 grid max-w-[620px] gap-3 sm:grid-cols-3">
-            <Resumo titulo="Invisível" texto="carteira, rede, taxa de rede e emissão acontecem sem aparecer" />
-            <Resumo titulo="Consciente" texto="o investidor lê em português o que assina, na compra e no resgate" />
-            <Resumo titulo="Auditável" texto="cada cota tem um registro público que qualquer pessoa confere" />
+          <div className="grid max-w-[600px] gap-3 sm:grid-cols-3">
+            <Resumo titulo="Invisível" texto="a tecnologia trabalha calada" />
+            <Resumo titulo="Consciente" texto="no resgate, só você decide" />
+            <Resumo titulo="Auditável" texto="cada cota tem registro público" />
           </div>
 
-          <div className="mt-7 flex flex-wrap gap-3 text-[14px]">
-            <a href="#emulador" className="bg-pessego-500 px-5 py-3 font-display font-semibold text-creme-50 hover:bg-pessego-400">
-              Ver por dentro, no celular emulado ↓
+          <div className="mt-1 flex flex-wrap gap-3 text-[15px]">
+            {/* No computador o cartão já está ao lado; no celular ele fica embaixo e a âncora leva até ele. */}
+            <a
+              href="#jornada-real"
+              className="inline-flex min-h-[44px] items-center gap-2 bg-pessego-500 px-5 font-display font-semibold text-tinta hover:bg-pessego-400"
+            >
+              Fazer a jornada real
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
             </a>
-            <a href="#falhas" className="px-5 py-3 text-creme-100 ring-1 ring-white/20 hover:bg-white/5">
+            <a href="#emulador" className="inline-flex min-h-[44px] items-center px-5 text-creme-100 ring-1 ring-white/25 hover:bg-white/5">
+              Ver por dentro
+            </a>
+            <a href="#falhas" className="inline-flex min-h-[44px] items-center px-5 text-creme-100 ring-1 ring-white/25 hover:bg-white/5">
               Tente quebrar
-            </a>
-            <a href="#entrega" className="px-5 py-3 text-creme-100 ring-1 ring-white/20 hover:bg-white/5">
-              Pedido × entregue
             </a>
           </div>
         </div>
 
-        <div className="cartao-palco p-6">
-          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
-            <div className="flex flex-col items-center text-center">
-              <div className="bg-creme-100 p-3">
-                {vivo.linkApp ? <Qr texto={vivo.linkApp} tamanho={176} rotulo="QR Code para abrir a jornada no celular" /> : <div className="h-[176px] w-[176px]" />}
+        <div id="jornada-real" className="flex scroll-mt-20 flex-col gap-4 border border-pessego-300/55 bg-[#34302A]/85 px-6 py-6 sm:px-7" data-testid="jornada-real">
+          <div className="flex flex-col gap-1.5">
+            <p className="l-editorial text-pessego-300">Conheça o app como o investidor</p>
+            <h2 className="font-display text-[clamp(24px,2.1vw,29px)] font-medium leading-[1.12] tracking-[-0.02em] text-creme-50">
+              Faça a jornada de verdade, no seu celular.
+            </h2>
+            <p className="text-[14.5px] leading-normal text-cacau-300">
+              Rede de teste, nenhum cadastro.
+            </p>
+          </div>
+
+          <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+            <div className="flex flex-col items-center gap-1.5">
+              <div className="bg-creme-100 p-2.5">
+                {vivo.linkApp ? <Qr texto={vivo.linkApp} tamanho={196} claro="#F4F2ED" rotulo="QR Code para abrir a jornada no celular" /> : <div className="h-[196px] w-[196px]" />}
               </div>
-              <div className="mt-2 font-mono text-[12px] text-cacau-300">sessão {vivo.sessao ?? '……'}</div>
+              <span className="font-mono text-[12px] text-cacau-500">sessão {vivo.sessao ?? '……'}</span>
             </div>
-            <div className="flex-1">
-              <p className="text-[17px] font-semibold text-creme-50">Faça a jornada de verdade</p>
-              <p className="mt-1 text-[14px] leading-snug text-cacau-300">
-                Aponte a câmera do celular, ou abra neste computador. Rede de teste, Pix simulado, nenhum cadastro. Esta página acompanha ao vivo.
-              </p>
+            <div className="flex flex-col gap-4">
+              <ol className="flex flex-col gap-3">
+                {PASSOS.map((p, i) => (
+                  <li key={p.titulo} className="flex items-baseline gap-3.5">
+                    <span className="font-numero text-[26px] font-light leading-none text-pessego-500">{i + 1}</span>
+                    <span>
+                      <span className="block text-[15px] font-semibold text-creme-50">{p.titulo}</span>
+                      {p.sub && <span className="text-[13px] text-cacau-300">{p.sub}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              {/* A Lina, mascote oficial da Glina (a mesma que guia o investidor no app), convida o
+                  avaliador a fazer o teste no papel de cliente. O balão aponta para ela. */}
+              <div className="flex items-end gap-2.5" data-testid="fala-lina-teste">
+                <Lina pose="ola" tamanho={84} className="shrink-0" />
+                {/* Balão de fala (mesmo formato do da oficina, no Por dentro): rabicho curvo até a Lina. */}
+                <p className="relative mb-2 ml-2 max-w-[300px] rounded-[18px] bg-creme-100 px-4 py-2.5 text-[13.5px] leading-snug text-tinta">
+                  <svg className="absolute -left-[13px] bottom-2.5" width="18" height="20" viewBox="0 0 18 20" aria-hidden>
+                    <path d="M18 1 Q10 7 0 17 Q12 15 18 12 Z" fill="#F4F2ED" />
+                  </svg>
+                  <span className="relative">
+                    Teste como um cliente de verdade: aponte a câmera e faça a compra. Eu cuido do cronômetro.
+                  </span>
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
+            <p className="text-[13.5px] text-cacau-300" data-testid="dica-email">
+              <b className="font-semibold text-creme-100">Sem celular por perto?</b> No app, “Testar com e-mail” dispensa o rosto.
+            </p>
+            <div className="flex flex-wrap gap-2 text-[14px]">
               <a
                 href={vivo.linkApp || '/app'}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-4 block bg-pessego-500 px-4 py-3 text-center font-display text-[15px] font-semibold text-creme-50 hover:bg-pessego-400"
+                className="inline-flex min-h-[44px] items-center px-3.5 text-creme-50 ring-1 ring-white/25 hover:bg-white/5"
                 data-testid="abrir-neste-computador"
               >
-                Fazer neste dispositivo ↗
+                Abrir neste computador ↗
               </a>
-              <p className="mt-3 border-l-2 border-[#D9B07A] pl-3 text-[13px] leading-snug text-cacau-300" data-testid="dica-email">
-                <b className="text-creme-100">Sem rosto ou digital aqui?</b> No app, toque em “Testar com e-mail”: qualquer e-mail serve, até
-                inventado, e o mesmo e-mail volta para a mesma conta. O app explica por que o padrão é a biometria.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-6 border-t border-white/10 pt-4">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="text-[13px] font-semibold uppercase tracking-[0.12em] text-cacau-300">Sua jornada, ao vivo</span>
-              <span className="font-numero text-[15px] text-creme-100">
-                {feitos}/{marcos.length}
-              </span>
-            </div>
-            <Marcos marcos={marcos} compacto />
-            <div className="mt-4">
-              <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} tamanho="p" />
+              <a href="#emulador" className="inline-flex min-h-[44px] items-center px-3.5 text-creme-50 ring-1 ring-white/25 hover:bg-white/5">
+                Usar o celular emulado ↓
+              </a>
             </div>
           </div>
         </div>
       </div>
+
+      <ConviteRolar />
     </section>
+  );
+}
+
+/**
+ * Convite para descer. Fica preso no pé da janela e vai sumindo conforme a
+ * página rola: em ~240 px já desapareceu. A opacidade é escrita direto no elemento, dentro de um
+ * requestAnimationFrame, para não renderizar o React a cada evento de rolagem.
+ */
+function ConviteRolar() {
+  const ref = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let quadro = 0;
+    const atualizar = () => {
+      quadro = 0;
+      const o = Math.max(0, 1 - window.scrollY / 240);
+      el.style.opacity = String(o);
+      el.style.transform = `translate(-50%, ${(1 - o) * 12}px)`;
+      // Invisível não pode continuar clicável por cima do conteúdo.
+      el.style.pointerEvents = o < 0.1 ? 'none' : 'auto';
+      el.tabIndex = o < 0.1 ? -1 : 0;
+      // Quando a faixa clara do "Como usar" chega por baixo do convite, letras e seta passam para o
+      // marrom da página (creme sobre creme sumia).
+      const faixa = document.getElementById('como-usar');
+      const r = el.getBoundingClientRect();
+      el.dataset.claro = faixa && faixa.getBoundingClientRect().top < r.top + r.height / 2 ? 'sim' : 'nao';
+    };
+    const aoRolar = () => {
+      if (!quadro) quadro = requestAnimationFrame(atualizar);
+    };
+    atualizar();
+    window.addEventListener('scroll', aoRolar, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', aoRolar);
+      if (quadro) cancelAnimationFrame(quadro);
+    };
+  }, []);
+
+  return (
+    <a
+      ref={ref}
+      href="#emulador"
+      // Sem classe de translate aqui: no Tailwind 4 ela vira a propriedade CSS `translate`, que somava
+      // com o `transform` escrito pelo efeito e empurrava o convite meia largura para a esquerda.
+      // A centralização fica só no transform (definido já na primeira renderização, em style).
+      style={{ transform: 'translate(-50%, 0px)' }}
+      className="group fixed bottom-6 left-1/2 z-30 flex flex-col items-center gap-1.5 px-6 py-3 text-[19px] font-medium tracking-[0.01em] text-creme-100 transition-colors hover:text-creme-50 data-[claro=sim]:text-pessego-700 data-[claro=sim]:hover:text-tinta"
+      data-testid="convite-rolar"
+    >
+      Role para conhecer a arquitetura
+      <svg
+        className="text-pessego-300 transition-colors group-data-[claro=sim]:text-pessego-700 motion-safe:animate-bounce"
+        width="30"
+        height="30"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M6 9l6 6 6-6" />
+      </svg>
+    </a>
   );
 }
 
 function Resumo({ titulo, texto }: { titulo: string; texto: string }) {
   return (
-    <div className="border-t-2 border-pessego-500 pt-2">
+    <div className="border-t border-white/20 pt-2.5">
       <div className="text-[14px] font-semibold text-creme-50">{titulo}</div>
-      <div className="mt-0.5 text-[13px] leading-snug text-cacau-300">{texto}</div>
+      <div className="mt-0.5 text-[12.5px] leading-snug text-cacau-300">{texto}</div>
     </div>
   );
 }

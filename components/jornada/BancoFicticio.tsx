@@ -6,7 +6,7 @@
 // bancos do Pix desde janeiro de 2026): na primeira compra, a pessoa autoriza uma vez a Glina a
 // iniciar Pix na conta dela ("Conectar seu banco"); nas seguintes, só confirma o pagamento.
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { formatarReais } from '@/lib/dinheiro';
 
 export function BancoFicticio({
@@ -16,6 +16,7 @@ export function BancoFicticio({
   aoConectar,
   aoFechar,
   aoPagar,
+  automatico = false,
 }: {
   txid: string;
   valorCentavos: number;
@@ -24,6 +25,8 @@ export function BancoFicticio({
   aoConectar: () => Promise<void>;
   aoFechar: () => void;
   aoPagar: () => Promise<{ pago: boolean; mensagem: string }>;
+  /** Piloto automático do palco: autoriza (se preciso) e paga sozinho, um toque a cada 2 s (dá para ler a tela). */
+  automatico?: boolean;
 }) {
   const [enviando, setEnviando] = useState(false);
   const [recusa, setRecusa] = useState<string | null>(null);
@@ -57,6 +60,17 @@ export function BancoFicticio({
       setEnviando(false);
     }
   }
+
+  // Piloto: os mesmos "toques" (conectar, depois pagar). Para numa recusa, que fica na tela.
+  const toques = useRef({ conectar, pagar });
+  useEffect(() => {
+    toques.current = { conectar, pagar };
+  });
+  useEffect(() => {
+    if (!automatico || enviando || recusa) return;
+    const t = setTimeout(() => void (conectado ? toques.current.pagar() : toques.current.conectar()), 2000);
+    return () => clearTimeout(t);
+  }, [automatico, conectado, enviando, recusa]);
 
   // Visual de folha nativa do celular (fonte do sistema, lista agrupada, azul do sistema), para a pessoa
   // sentir que saiu do app da Glina e está no próprio banco. Sem marca de banco real.

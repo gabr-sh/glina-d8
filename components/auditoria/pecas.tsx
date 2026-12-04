@@ -98,16 +98,14 @@ export function useEspacoDisponivel<T extends HTMLElement>() {
 
 /** Registro passo a passo, mais novo embaixo, com rolagem automática. */
 export function Registro({ passos, vazio = 'Nada ainda. Comece a jornada no celular.', alto = 360 }: { passos: Passo[]; vazio?: string; alto?: number }) {
-  const caixa = useRef<HTMLOListElement>(null);
-  useEffect(() => {
-    const c = caixa.current;
-    if (c) c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' });
-  }, [passos.length]);
+  // O mais recente no topo: rolar para baixo é voltar no tempo. Sem rolagem automática, para não
+  // tirar do lugar quem está lendo um passo antigo enquanto a compra avança.
+  const recentes = [...passos].reverse();
   return (
-    <ol ref={caixa} className="space-y-1.5 overflow-auto pr-1 font-mono text-[12px]" style={{ maxHeight: alto }} aria-live="polite">
+    <ol className="space-y-1.5 overflow-auto pr-1 font-mono text-[12px]" style={{ maxHeight: alto }} aria-live="polite" data-testid="registro-passos">
       {passos.length === 0 && <li className="font-sans text-[14px] text-cacau-500">{vazio}</li>}
-      {passos.map((p, i) => (
-        <li key={p.id} className={`entrada-registro border-l-2 bg-black/20 px-3 py-1.5 ${i === passos.length - 1 ? 'bg-white/[0.06]' : ''}`} style={{ borderColor: COR[p.tom] }}>
+      {recentes.map((p, i) => (
+        <li key={p.id} className={`entrada-registro border-l-2 bg-black/20 px-3 py-1.5 ${i === 0 ? 'bg-white/[0.06]' : ''}`} style={{ borderColor: COR[p.tom] }}>
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-sans text-[13px] font-semibold" style={{ color: COR[p.tom] }}>
               {p.tom === 'cadeia' ? '⛓ ' : p.tom === 'erro' ? '✗ ' : p.tom === 'alerta' ? '! ' : p.tom === 'ok' ? '✓ ' : '· '}

@@ -12,6 +12,7 @@ import { Qr } from '@/components/Qr';
 import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
 import { escalaCotas, linhasDasCotas, Hachuras, LogoGlina, Numero, ReguaSegundos, SimboloGlina, TresBarras } from '@/components/linha';
 import { HachurasDePontos } from '@/components/Particulas';
+import { MapaDePontos } from '@/components/auditoria/MapaDePontos';
 import { IntroGlina } from '@/components/IntroGlina';
 import { Moldura, BaseEscura, Etapas, Titulo, Aviso, Linha, Carregando, Passo, Cronometro } from './pecas';
 import { BancoFicticio } from './BancoFicticio';
@@ -97,6 +98,11 @@ export function Jornada() {
   /** E-mail do acesso de teste (só quando a pessoa entrou por e-mail). */
   const [emailDoAcesso, setEmailDoAcesso] = useState<string | null>(null);
   const [emailTexto, setEmailTexto] = useState('');
+  /**
+   * Piloto automático, comandado pelo palco (seção Por dentro). Só existe quando o app roda dentro
+   * do celular emulado: fora de um iframe, o app nem escuta. `pagar: false` deixa o Pix vencer.
+   */
+  const [piloto, setPiloto] = useState<{ pagar: boolean } | null>(null);
   const [sistema, setSistema] = useState<Sistema>('outro');
   const fimRef = useRef<number | null>(null);
 
@@ -333,8 +339,8 @@ export function Jornada() {
   }
 
   /** Acesso de teste por e-mail (fictício): mesmo caminho do modo sem biometria, com o e-mail como rótulo. */
-  async function entrarComEmail() {
-    const email = emailTexto.trim().toLowerCase();
+  async function entrarComEmail(direto?: string) {
+    const email = (direto ?? emailTexto).trim().toLowerCase();
     if (!EMAIL_DE_TESTE.test(email)) {
       setErro('Confira o e-mail: falta algo como nome@exemplo.com. Pode ser inventado, não enviamos nada.');
       return;
@@ -425,6 +431,11 @@ export function Jornada() {
 
   async function pagarNoBanco() {
     const r = await postar<{ pago: boolean; mensagem: string }>('/api/banco/pagar', { txid: visao!.pix!.txid });
+    // Banco recusou (falha "pagamento não confirmado"): o piloto termina aqui, com a recusa na tela.
+    if (!r.pago && piloto) {
+      avisarFimDoPiloto(r.mensagem);
+      setPiloto(null);
+    }
     if (r.pago) {
       // Atualiza o estado antes de trocar de tela (evita mostrar "ainda não recebemos").
       const atual = await fetch(`/api/pedidos/${visao!.id}`, { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
@@ -434,6 +445,67 @@ export function Jornada() {
     }
     return r;
   }
+
+  // ── Piloto automático ────────────────────────────────────────────────────────────────────────
+  // O palco manda { fonte: 'glina-palco', comando: 'piloto' | 'parar' }. Aceitamos só da janela que
+  // contém este iframe e da mesma origem. Cada etapa chama a MESMA função do botão correspondente,
+  // um segundo depois de a tela aparecer: a jornada é a de sempre, só os toques são automáticos.
+  useEffect(() => {
+    if (window.parent === window) return;
+    function aoReceber(e: MessageEvent) {
+      if (e.source !== window.parent || e.origin !== location.origin) return;
+      const m = e.data as { fonte?: string; comando?: string; pagar?: boolean } | undefined;
+      if (m?.fonte !== 'glina-palco') return;
+      if (m.comando === 'piloto') setPiloto({ pagar: m.pagar !== false });
+      if (m.comando === 'parar') setPiloto(null);
+    }
+    window.addEventListener('message', aoReceber);
+    return () => window.removeEventListener('message', aoReceber);
+  }, []);
+
+  /** O que o piloto "toca" em cada etapa. Atualizado a cada renderização (funções e estado atuais). */
+  const acoesDoPiloto = useRef<Partial<Record<Etapa, () => void>>>({});
+  useEffect(() => {
+    acoesDoPiloto.current = {
+      abertura: () => {
+        setSlide(0);
+        irPara('slides');
+      },
+      slides: () => (slide < ULTIMO_SLIDE ? transicionar(() => setSlide(slide + 1)) : irPara('inicio')),
+      entrar: () => void entrarDeNovo(),
+      inicio: () => irPara('email'),
+      'sem-biometria': () => irPara('email'),
+      email: () => {
+        // E-mail fixo do teste do desafio: o mesmo e-mail volta à mesma conta neste navegador, então as
+        // cotas das reproduções se somam no Início (e, da segunda vez, o app diz "que bom te ver de novo").
+        const email = EMAIL_DO_PILOTO;
+        setEmailTexto(email);
+        void entrarComEmail(email);
+      },
+      valor: () => void continuarComValor(),
+      confirmar: () => void confirmar(),
+      pix: () => setBancoAberto(true),
+    };
+  });
+
+  useEffect(() => {
+    if (!piloto) return;
+    const encerrar = (mensagem: string) => {
+      avisarFimDoPiloto(mensagem);
+      setPiloto(null);
+    };
+    if (etapa === 'recibo' || etapa === 'falha' || erro) {
+      const mensagem = etapa === 'recibo' ? 'recibo na tela.' : etapa === 'falha' ? 'o app mostrou o que aconteceu.' : 'o app mostrou um aviso.';
+      const t = setTimeout(() => encerrar(mensagem), 0);
+      return () => clearTimeout(t);
+    }
+    // Esperando: chamada em andamento, banco aberto (ele avança sozinho) ou Pix que deve vencer.
+    if (ocupado || bancoAberto || (etapa === 'pix' && !piloto.pagar)) return;
+    const acao = acoesDoPiloto.current[etapa];
+    if (!acao) return;
+    const t = setTimeout(acao, RITMO_DO_PILOTO_MS);
+    return () => clearTimeout(t);
+  }, [piloto, etapa, slide, ocupado, bancoAberto, erro]);
 
   // Acompanhamento: consulta o estado até ficar final.
   useEffect(() => {
@@ -533,11 +605,9 @@ export function Jornada() {
     return <IntroGlina aoTerminar={fimDaIntro} />;
   }
 
-  // Abertura: marca da Glina e a abóbada de hachuras "escorrendo" do topo do bloco grafite.
+  // Abertura: marca da Glina e, no topo do bloco grafite, o mesmo mapa-múndi de pontos do palco
+  // (os pontos se juntam e formam os continentes): investimento no exterior, sem precisar dizer.
   if (etapa === 'abertura') {
-    const n = 48;
-    const alturas = Array.from({ length: n }, (_, i) => Math.round(26 + 124 * (1 - Math.sin((Math.PI * i) / (n - 1)))));
-    const cores = alturas.map((_, i) => (i % 6 === 0 ? '#C9A48A' : '#8A6E4C'));
     return (
       <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col">
         <div className="flex flex-1 flex-col px-[26px]" style={{ paddingTop: 'max(28px, env(safe-area-inset-top))' }}>
@@ -551,7 +621,9 @@ export function Jornada() {
           <span className="mb-8 mt-1 font-marca text-[42px] font-normal leading-[1.05] tracking-[-0.04em] text-[#6C6A66]">fundo global</span>
         </div>
         <div className="l-escuro flex flex-col gap-4 px-[26px]" style={{ paddingBottom: 'max(26px, env(safe-area-inset-bottom))' }}>
-          <HachurasDePontos alturas={alturas} cores={cores} alinhar="start" altura={150} />
+          <div className="relative -mx-[26px] h-[160px]" aria-hidden>
+            <MapaDePontos alfa={0.85} duracaoMs={3200} centralizar espacoMinimo={3.5} />
+          </div>
           <p className="text-[18px] leading-[1.45] text-creme-200">Seu investimento no exterior, do Pix ao recibo.</p>
           <button
             className="botao-principal claro"
@@ -1020,6 +1092,7 @@ export function Jornada() {
             aoConectar={conectarBanco}
             aoFechar={() => setBancoAberto(false)}
             aoPagar={pagarNoBanco}
+            automatico={!!piloto}
           />
         )}
       </Moldura>
@@ -1506,3 +1579,19 @@ function ValidadeCobranca({ expiraEm }: { expiraEm: string | Date | null }) {
 }
 
 export { Cronometro };
+
+/** Ritmo do piloto automático: uma tela a cada 2,5 s. Rápido o bastante para a compra inteira caber em
+ *  meio minuto, devagar o bastante para quem avalia ler a tela e ver a peça acender no diagrama. */
+const RITMO_DO_PILOTO_MS = 2500;
+
+/** E-mail que o piloto automático digita no acesso por e-mail. */
+const EMAIL_DO_PILOTO = 'testedesafio@glina.com';
+
+/** Conta ao palco que o piloto terminou (o palco só escuta mensagens vindas deste iframe). */
+function avisarFimDoPiloto(mensagem: string) {
+  try {
+    window.parent.postMessage({ fonte: 'glina-piloto', estado: 'fim', mensagem }, location.origin);
+  } catch {
+    /* fora do palco: nada a fazer */
+  }
+}
