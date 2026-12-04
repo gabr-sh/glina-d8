@@ -35,7 +35,13 @@ type Insight = { titulo: string; texto: string; mudanca?: string; quem?: string[
 const DADOS = estudo as { participantes: Participante[]; insights?: Insight[] };
 const PARTICIPANTES = DADOS.participantes;
 const INSIGHTS = DADOS.insights ?? [];
-const VAGAS = 8;
+
+/**
+ * A seção só aparece quando há gente de verdade no estudo. Antes ela mostrava "0/8" e caixas
+ * "a preencher", o que para quem avalia parece projeto inacabado. Sem participantes, a seção e o
+ * item "Pessoas" da navegação somem; com eles, os números contam só quem está no JSON.
+ */
+export const TEM_ESTUDO = PARTICIPANTES.length > 0;
 
 /** YouTube (watch, youtu.be, shorts) vira endereço de incorporação; .mp4/.webm toca direto. */
 function fonteDoVideo(url?: string): { tipo: 'youtube' | 'arquivo'; src: string } | null {
@@ -53,6 +59,7 @@ function mediana(xs: number[]) {
 
 export function SecaoPessoas() {
   const [i, setI] = useState(0);
+  if (!TEM_ESTUDO) return null;
   const tempos = PARTICIPANTES.map((p) => p.tempoSegundos).filter((t): t is number => t != null);
   const med = mediana(tempos);
   const semAjuda = PARTICIPANTES.filter((p) => p.semAjuda).length;
@@ -69,39 +76,33 @@ export function SecaoPessoas() {
 
       {/* Números do estudo */}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Numero rotulo="participantes" valor={PARTICIPANTES.length ? `${PARTICIPANTES.length}` : `0/${VAGAS}`} />
-        <Numero rotulo="concluíram sem ajuda" valor={PARTICIPANTES.length ? `${semAjuda}/${PARTICIPANTES.length}` : '—'} />
+        <Numero rotulo="participantes" valor={`${PARTICIPANTES.length}`} />
+        <Numero rotulo="concluíram sem ajuda" valor={`${semAjuda}/${PARTICIPANTES.length}`} />
         <Numero rotulo="tempo mediano" valor={med != null ? `${virgula(med)} s` : '—'} />
         <Numero rotulo="dentro de 60 s" valor={tempos.length ? `${ate60}/${tempos.length}` : '—'} />
       </div>
 
-      {/* Insights */}
-      <h3 className="mt-10 text-[13px] font-semibold uppercase tracking-[0.14em] text-cacau-300">O que aprendemos, e o que mudou</h3>
-      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        {(INSIGHTS.length ? INSIGHTS : Array.from({ length: 4 }, () => null)).map((ins, k) =>
-          ins ? (
-            <article key={k} className="cartao-palco flex flex-col p-5">
-              <div className="font-numero text-[13px] text-pessego-400">0{k + 1}</div>
-              <h4 className="mt-1 text-[17px] font-semibold leading-snug text-creme-50">{ins.titulo}</h4>
-              <p className="mt-2 text-[14px] leading-snug text-cacau-300">{ins.texto}</p>
-              {ins.mudanca && (
-                <p className="mt-3 border-l-2 border-[#7FA37A] pl-3 text-[13.5px] text-[#A9C6A1]">
-                  <b>Mudamos:</b> {ins.mudanca}
-                </p>
-              )}
-              {ins.quem && ins.quem.length > 0 && <p className="mt-auto pt-3 text-[12px] text-cacau-500">observado em {ins.quem.join(', ')}</p>}
-            </article>
-          ) : (
-            <article key={k} className="flex flex-col border border-dashed border-white/20 p-5">
-              <div className="font-numero text-[13px] text-cacau-500">0{k + 1}</div>
-              <div className="mt-2 h-4 w-3/4 bg-white/10" />
-              <div className="mt-3 h-3 w-full bg-white/[0.06]" />
-              <div className="mt-1.5 h-3 w-5/6 bg-white/[0.06]" />
-              <span className="mt-4 self-start bg-[#D9B07A]/15 px-2 py-0.5 text-[11px] text-[#D9B07A]">a preencher · data/estudo.json → insights</span>
-            </article>
-          ),
-        )}
-      </div>
+      {/* Insights: só os que estão no JSON. Sem nenhum, o bloco não aparece. */}
+      {INSIGHTS.length > 0 && (
+        <>
+          <h3 className="mt-10 text-[13px] font-semibold uppercase tracking-[0.14em] text-cacau-300">O que aprendemos, e o que mudou</h3>
+          <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {INSIGHTS.map((ins, k) => (
+              <article key={k} className="cartao-palco flex flex-col p-5">
+                <div className="font-numero text-[13px] text-pessego-400">0{k + 1}</div>
+                <h4 className="mt-1 text-[17px] font-semibold leading-snug text-creme-50">{ins.titulo}</h4>
+                <p className="mt-2 text-[14px] leading-snug text-cacau-300">{ins.texto}</p>
+                {ins.mudanca && (
+                  <p className="mt-3 border-l-2 border-[#7FA37A] pl-3 text-[13.5px] text-[#A9C6A1]">
+                    <b>Mudamos:</b> {ins.mudanca}
+                  </p>
+                )}
+                {ins.quem && ins.quem.length > 0 && <p className="mt-auto pt-3 text-[12px] text-cacau-500">observado em {ins.quem.join(', ')}</p>}
+              </article>
+            ))}
+          </div>
+        </>
+      )}
 
       {/* Vídeos */}
       <h3 className="mt-10 text-[13px] font-semibold uppercase tracking-[0.14em] text-cacau-300">Cada pessoa, do começo ao recibo</h3>
@@ -167,34 +168,22 @@ export function SecaoPessoas() {
                 </Link>
               )}
             </div>
-          ) : (
-            <div className="border border-dashed border-white/20 p-5 text-[14px] text-cacau-300">
-              <span className="bg-[#D9B07A]/15 px-2 py-0.5 text-[11px] text-[#D9B07A]">a preencher</span>
-              <p className="mt-3">
-                Aqui entram o perfil, o tempo, se terminou sem ajuda, onde travou, o que mudamos e as três respostas de cada participante, com o link para o
-                recibo da compra. Basta preencher <code className="text-pessego-300">data/estudo.json</code>.
-              </p>
-            </div>
-          )}
+          ) : null}
 
           {/* Seletor de participantes */}
           <div className="grid grid-cols-4 gap-2">
-            {Array.from({ length: Math.max(VAGAS, PARTICIPANTES.length) }, (_, k) => {
-              const q = PARTICIPANTES[k];
-              const ativo = q && k === i;
-              return (
-                <button
-                  key={k}
-                  type="button"
-                  disabled={!q}
-                  onClick={() => setI(k)}
-                  className={`p-2 text-left ring-1 transition-colors ${ativo ? 'bg-pessego-500/20 ring-pessego-400' : q ? 'ring-white/15 hover:bg-white/5' : 'ring-white/10 ring-dashed opacity-50'}`}
-                >
-                  <div className="text-[13px] font-semibold text-creme-50">{q ? q.codigo : `P${k + 1}`}</div>
-                  <div className="text-[11.5px] text-cacau-300">{q ? (q.tempoSegundos != null ? `${virgula(q.tempoSegundos)} s` : 'não concluiu') : 'em breve'}</div>
-                </button>
-              );
-            })}
+            {PARTICIPANTES.map((q, k) => (
+              <button
+                key={q.codigo}
+                type="button"
+                onClick={() => setI(k)}
+                aria-pressed={k === i}
+                className={`p-2 text-left ring-1 transition-colors ${k === i ? 'bg-pessego-500/20 ring-pessego-400' : 'ring-white/15 hover:bg-white/5'}`}
+              >
+                <div className="text-[13px] font-semibold text-creme-50">{q.codigo}</div>
+                <div className="text-[11.5px] text-cacau-300">{q.tempoSegundos != null ? `${virgula(q.tempoSegundos)} s` : 'não concluiu'}</div>
+              </button>
+            ))}
           </div>
         </div>
       </div>

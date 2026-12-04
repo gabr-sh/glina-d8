@@ -336,16 +336,18 @@ export function Jornada() {
   async function entrarComEmail() {
     const email = emailTexto.trim().toLowerCase();
     if (!EMAIL_DE_TESTE.test(email)) {
-      setErro('Use um e-mail que termine em @gmail.com. Pode ser inventado: não enviamos nada.');
+      setErro('Confira o e-mail: falta algo como nome@exemplo.com. Pode ser inventado, não enviamos nada.');
       return;
     }
     setErro(null);
     setOcupado(true);
     try {
       if (!inicio) comecarCronometro();
-      await criarAcessoPorEmail(email, sessao);
+      const { voltou } = await criarAcessoPorEmail(email, sessao);
       setAcessoLocal(true);
       setEmailDoAcesso(email);
+      // Mesmo e-mail de antes: é a mesma conta. Avisamos para a pessoa não achar que perdeu as cotas.
+      if (voltou) setAviso('Que bom te ver de novo. As cotas que você já tem continuam no Início.');
       irPara('valor');
     } catch (e) {
       setErro((e as Error).message);
@@ -700,16 +702,19 @@ export function Jornada() {
             <button className="botao-principal" onClick={() => experimentar()} disabled={etapa === 'criando'} data-testid="experimentar">
               {etapa === 'criando' ? <Carregando texto="Confirme no seu celular…" /> : 'Criar meu acesso'}
             </button>
-            <button className="botao-secundario" onClick={entrarDeNovo} disabled={ocupado}>
-              {ocupado ? 'Entrando…' : 'Já tenho acesso · Entrar'}
+            {/* O e-mail de teste fica à vista (pedido da mentoria): quem avalia no computador acha o
+                caminho sem procurar. "Já tenho acesso" vira link, porque só serve a quem já criou o
+                acesso antes, por exemplo num iPhone novo com a mesma conta Apple. */}
+            <button className="botao-secundario" onClick={() => irPara('email')} disabled={etapa === 'criando' || ocupado} data-testid="usar-email">
+              Testar com e-mail
             </button>
             <button
               className="block w-full py-1 text-center text-[16px] text-tinta-suave underline underline-offset-4"
-              onClick={() => irPara('email')}
-              disabled={etapa === 'criando'}
-              data-testid="usar-email"
+              onClick={entrarDeNovo}
+              disabled={etapa === 'criando' || ocupado}
+              data-testid="ja-tenho-acesso"
             >
-              Testar com e-mail, sem rosto ou digital
+              {ocupado ? 'Entrando…' : 'Já tenho acesso · Entrar'}
             </button>
           </div>
         </div>
@@ -758,7 +763,7 @@ export function Jornada() {
       <Moldura voltar={() => irPara('inicio', 'tras')} cronometro={cronometro}>
         <div className="surgir flex flex-1 flex-col">
           <Etapas atual={1} />
-          <Titulo sub="Qualquer endereço que termine em @gmail.com serve. Pode ser inventado: não enviamos nada.">
+          <Titulo sub="Qualquer e-mail serve, até um inventado: não enviamos nada. Com o mesmo e-mail, você volta para a mesma conta.">
             Entrar com e-mail.
             <br />
             <span className="tom">Só para o teste.</span>
@@ -780,7 +785,7 @@ export function Jornada() {
               autoComplete="off"
               autoCapitalize="none"
               spellCheck={false}
-              placeholder="voce@gmail.com"
+              placeholder="voce@exemplo.com"
               value={emailTexto}
               onChange={(e) => {
                 setEmailTexto(e.target.value);
@@ -948,7 +953,7 @@ export function Jornada() {
           <div className="mt-5">
             <FalaDaLina pose="explicando">
               {emailDoAcesso
-                ? 'Você entrou com e-mail: a confirmação usa o acesso de teste guardado neste navegador. No app de verdade, seria o seu rosto.'
+                ? 'Você entrou com e-mail de teste, então esta confirmação fica guardada neste navegador. No app de verdade, você confirmaria com o rosto ou a digital.'
                 : 'Essa confirmação fica guardada como prova de que foi você quem pediu.'}
             </FalaDaLina>
           </div>

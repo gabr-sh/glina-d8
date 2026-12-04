@@ -4,7 +4,7 @@ import type { Ctx } from './contexto';
 import { lerCaos } from '../caos';
 import { precisaProcessarEmissao, type Pedido } from './pedidos';
 import { processarEmissao } from './emissao';
-import { config } from '../config';
+import { config, EXPLORADOR_BASE_SEPOLIA } from '../config';
 
 export async function painelDaSessao(ctx: Ctx, sessao: string) {
   const [pedidos, eventos, entregas, resgates, caos] = await Promise.all([
@@ -98,5 +98,8 @@ export async function placar(ctx: Ctx) {
     rede: ctx.rede.descricao,
     modoRede: config.modoRede,
     bancoEfemero: ctx.db.efemero,
+    // Endereço público do contrato, para o palco linkar direto no explorador. Na rede simulada
+    // (CI e modo local) não existe contrato publicado, então vai nulo e o palco diz isso.
+    contratoLink: ctx.rede.nome === 'base-sepolia' && config.cotaGlinaAddress ? `${EXPLORADOR_BASE_SEPOLIA}/address/${config.cotaGlinaAddress}` : null,
   };
 }

@@ -1,7 +1,7 @@
 // Primeira visita: o acesso acabou de ser criado no aparelho. Guardamos só a chave pública.
 // - passkey: Face ID / digital; a chave privada nunca sai do aparelho.
 // - local: chave guardada no navegador (modo sem biometria, só demonstração).
-// - local + e-mail: o mesmo modo, com um e-mail fictício @gmail.com como rótulo (teste dos jurados).
+// - local + e-mail: o mesmo modo, com um e-mail qualquer como nome da conta (teste dos jurados).
 import { abrirSessao, contexto, ok, rota } from '@/lib/http';
 import { registrarEvento } from '@/lib/estados';
 import { EMAIL_DE_TESTE, registrarUsuario } from '@/lib/servicos/usuarios';
@@ -15,7 +15,7 @@ export const POST = rota(async (req: Request) => {
   const tipo = corpo.tipo === 'local' ? 'local' : 'passkey';
   const email = corpo.email?.trim().toLowerCase() || null;
   if (email && (!EMAIL_DE_TESTE.test(email) || tipo !== 'local')) {
-    throw new ErroNegocio('Use um e-mail que termine em @gmail.com.', 400, 'email_invalido');
+    throw new ErroNegocio('Confira o e-mail: falta algo como nome@exemplo.com.', 400, 'email_invalido');
   }
   const sessao = corpo.sessao && /^[A-Za-z0-9]{3,16}$/.test(corpo.sessao) ? corpo.sessao : null;
   const ctx = await contexto();

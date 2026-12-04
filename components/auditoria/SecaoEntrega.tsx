@@ -126,13 +126,14 @@ const SELO: Record<Status, { texto: string; cor: string }> = {
   pendente: { texto: '… em andamento', cor: 'text-[#D9B07A]' },
 };
 
-export function SecaoEntrega({ placar }: { placar: Placar | null }) {
+/** `numero` acompanha a navegação: vira "04" quando a seção Pessoas está escondida. */
+export function SecaoEntrega({ placar, numero = '05' }: { placar: Placar | null; numero?: string }) {
   const todas = PEDIDO.flatMap((g) => g.linhas);
   const ok = todas.filter((l) => l.status === 'ok').length;
 
   return (
     <section id="entrega" className="pt-16">
-      <CabecalhoSecao numero="05" rotulo="Pedido × entregue" titulo={<>O que o desafio pediu, o que entregamos e onde conferir.</>}>
+      <CabecalhoSecao numero={numero} rotulo="Pedido × entregue" titulo={<>O que o desafio pediu, o que entregamos e onde conferir.</>}>
         {ok} de {todas.length} itens entregues por completo. Os parciais dizem exatamente o que falta.
       </CabecalhoSecao>
 

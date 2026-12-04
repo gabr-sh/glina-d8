@@ -31,7 +31,7 @@ Para a cota ser de verdade do investidor, ele precisa controlar uma conta e assi
 3. **O resgate**: no *Início*, depois da carência (2 min na demo; 30 dias no texto do produto).
 4. **O exemplo do guia, à risca**: ligue "Exemplo do guia" no painel → R$ 100 viram 10 cotas; repetir o evento não emite mais 10.
 
-Sem Face ID no computador? O app oferece usar o celular (QR do próprio navegador) ou um **modo sem biometria**, identificado como demonstração.
+Sem Face ID no computador? Na página inicial, a seção **"Por dentro"** abre o app num celular emulado, ao lado do diagrama ao vivo. Lá, toque em **"Testar com e-mail"**: qualquer e-mail serve (pode ser inventado, nada é enviado) e o mesmo e-mail volta à mesma conta neste navegador. A tela explica por que o padrão é o rosto ou a digital.
 
 ## Garantias, cada uma com teste
 
@@ -45,7 +45,7 @@ Sem Face ID no computador? O app oferece usar o celular (QR do próprio navegado
 | Sem termos técnicos | Linter anti-jargão no build + teste de navegador que lê o texto renderizado | `scripts/linter-jargao.mjs`, `tests/e2e/jornada.spec.ts` |
 | Mensagem em português antes de qualquer assinatura | O desafio assinado é `SHA-256(texto exibido ‖ número único do servidor)` | `lib/autenticacao.ts` |
 
-Resultado atual: **8 testes de contrato, 39 de backend e 11 de navegador passando** (CI em `.github/workflows/ci.yml`).
+Resultado atual: **8 testes de contrato, 40 de backend e 14 de navegador passando** (CI em `.github/workflows/ci.yml`).
 
 ## Arquitetura em 30 segundos
 
@@ -110,11 +110,29 @@ docs/                arquitetura, falhas, Pix, custódia, medição, usabilidade
 - [Roteiro do vídeo pitch](docs/video/ROTEIRO-VIDEO.md) · [mockup da apresentação](docs/video/apresentacao.html)
 - [Declaração de uso de IA](docs/USO-DE-IA.md)
 
+## Componentes de terceiros e licenças
+
+| Componente | Para que usamos | Licença |
+|---|---|---|
+| Next.js 16 e React 19 | aplicação web e rotas de API | MIT |
+| viem e ox | conta inteligente, verificação da assinatura da passkey, chamadas à rede de teste | MIT |
+| PGlite | Postgres embutido (testes e modo local, sem chaves) | Apache-2.0 |
+| @neondatabase/serverless | Postgres em produção (Neon) | MIT |
+| qrcode | QR do Pix simulado | MIT |
+| Tailwind CSS 4 | estilos | MIT |
+| Poppins, Newsreader e Saira (pacotes Fontsource) | fontes, servidas pelo próprio app (o build não depende do Google Fonts) | OFL-1.1 |
+| OpenZeppelin Contracts 5 (`ERC20`, `AccessControl`, `Pausable`, `Multicall`) | base do contrato `CotaGlina` | MIT |
+| Hardhat 3, Vitest, Playwright, ESLint, TypeScript | testes, checagens e build | MIT / Apache-2.0 |
+| Lina (kit oficial do Hacklab Glina) | mascote nas telas; poses convertidas para WebP sem mudar proporções nem cores | uso livre previsto no edital |
+
+Serviços externos, usados sem copiar código: Vercel (hospedagem), Neon (banco), Coinbase Developer Platform (envio de operações e gás patrocinado na Base Sepolia), o contrato de conta inteligente da Coinbase (v1.1) já publicado na rede de teste e o YouTube em modo sem cookies (vídeos do estudo no palco). A lista completa de dependências, com versão e licença de cada uma, está em `package-lock.json` e `contracts/package-lock.json`.
+
 ## Limites honestos
 
 - **Pix e rede não compartilham uma transação.** O que é atômico está delimitado em [`docs/CUSTODIA-E-ACESSO.md`](docs/CUSTODIA-E-ACESSO.md); o resto é reconciliado.
 - **Recuperação sem a conta Apple** (guardiões), limite diário e liquidação atômica ficaram fora do escopo por prazo. Explicamos isso na própria tela "E se eu perder o celular?".
 - KYC, banco, PSP e custódia são **simulados**. O QR Pix é propositalmente inválido.
+- **Acesso por e-mail é só para teste.** Nada é enviado ao endereço e a chave que assina fica no navegador. Por isso o mesmo e-mail em outro aparelho vira outra conta: o servidor nunca guarda a chave privada. No produto, o padrão continua sendo o rosto ou a digital.
 - **Pagamento simulado.** Os 60 s medidos usam o Pix por biometria (Jornada Sem Redirecionamento do Open Finance), simulado pelo nosso banco de teste. O caminho para produção (PSP + iniciador de pagamento autorizado) está em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md#caminho-para-produção).
 
 ## Equipe

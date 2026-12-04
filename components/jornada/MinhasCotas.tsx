@@ -10,7 +10,7 @@ import type { Hex, Address } from 'viem';
 import { Lina, AvatarLina, FalaDaLina } from '@/components/Lina';
 import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
 import { BarrasCotas, Numero } from '@/components/linha';
-import { Moldura, Titulo, Aviso, Linha, Carregando, Passo } from './pecas';
+import { Moldura, Titulo, Aviso, Linha, Carregando, Passo, RodapeDemo } from './pecas';
 import { avisarPalco } from '@/lib/avisarPalco';
 import { transicionar, type Direcao } from './transicao';
 import { assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cliente/acesso';
@@ -534,107 +534,112 @@ export function MinhasCotas() {
   const podeResgatar = pos.cotasMicro > 0 && faltaMs <= 0;
   const linkInvestir = `/app?investir=1${sessao ? `&s=${sessao}` : ''}`;
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col px-[22px] pb-6" style={{ paddingTop: 'max(18px, env(safe-area-inset-top))' }}>
-      <header className="mb-6 flex min-h-[52px] items-center justify-between">
-        <LogoGlina altura={26} />
-        <button onClick={sair} className="py-2 font-display text-[15px] font-medium text-tinta-suave">
-          Sair
-        </button>
-      </header>
-      <main className="surgir flex flex-1 flex-col" data-testid="minhas-cotas">
-        <div className="mb-5 flex items-center gap-3">
-          <AvatarLina pose="ola" />
-          <p className="text-[17px] leading-snug">
-            {pos.cotasMicro > 0 || pos.compras.length > 0
-              ? 'Olá! Aqui está o seu investimento.'
-              : 'Olá! Você ainda não tem cotas. Toque em Investir para começar.'}
-          </p>
-        </div>
-
-        {pos.pixPendente && (
-          <section className="mb-6 border-[1.5px] border-tinta p-4" data-testid="pix-pendente">
-            <span className="l-rotulo">Pix aguardando pagamento</span>
-            <p className="mt-1 text-[16px] leading-snug">
-              Sua compra de <b>{pos.pixPendente.valor}</b> ainda não foi paga.
-              {pos.pixPendente.expiraEm && (
-                <> O código vale até {new Date(pos.pixPendente.expiraEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</>
-              )}
+    <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col">
+      <div className="flex flex-1 flex-col px-[22px] pb-6" style={{ paddingTop: 'max(18px, env(safe-area-inset-top))' }}>
+        <header className="mb-6 flex min-h-[52px] items-center justify-between">
+          <LogoGlina altura={26} />
+          {/* Botão pequeno de verdade (borda + fundo). Só o texto no canto quase não parecia clicável.
+              O pêssego claro deixa o botão visível sem competir com "Investir". */}
+          <button
+            onClick={sair}
+            className="foco rounded-full border-[1.5px] border-tinta bg-pessego-300/35 px-4 py-1.5 font-display text-[15px] font-medium text-tinta active:scale-[0.97]"
+            data-testid="sair"
+          >
+            Sair
+          </button>
+        </header>
+        <main className="surgir flex flex-1 flex-col" data-testid="minhas-cotas">
+          <div className="mb-5 flex items-center gap-3">
+            <AvatarLina pose="ola" />
+            <p className="text-[17px] leading-snug">
+              {pos.cotasMicro > 0 || pos.compras.length > 0
+                ? 'Olá! Aqui está o seu investimento.'
+                : 'Olá! Você ainda não tem cotas. Toque em Investir para começar.'}
             </p>
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <Link
-                className="botao-principal text-[15px]"
-                href={`/app?pedido=${encodeURIComponent(pos.pixPendente.id)}${sessao ? `&s=${sessao}` : ''}`}
-                data-testid="continuar-pix"
-              >
-                Pagar
-              </Link>
-              <button className="botao-secundario text-[15px]" onClick={() => desistirDoPix(pos.pixPendente!.id)} disabled={ocupado}>
-                Desistir
-              </button>
+          </div>
+
+          {pos.pixPendente && (
+            <section className="mb-6 border-[1.5px] border-tinta p-4" data-testid="pix-pendente">
+              <span className="l-rotulo">Pix aguardando pagamento</span>
+              <p className="mt-1 text-[16px] leading-snug">
+                Sua compra de <b>{pos.pixPendente.valor}</b> ainda não foi paga.
+                {pos.pixPendente.expiraEm && (
+                  <> O código vale até {new Date(pos.pixPendente.expiraEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</>
+                )}
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <Link
+                  className="botao-principal text-[15px]"
+                  href={`/app?pedido=${encodeURIComponent(pos.pixPendente.id)}${sessao ? `&s=${sessao}` : ''}`}
+                  data-testid="continuar-pix"
+                >
+                  Pagar
+                </Link>
+                <button className="botao-secundario text-[15px]" onClick={() => desistirDoPix(pos.pixPendente!.id)} disabled={ocupado}>
+                  Desistir
+                </button>
+              </div>
+            </section>
+          )}
+
+          <span className="l-rotulo">Suas cotas</span>
+          <Numero texto={pos.cotas} tamanho={64} />
+          <span className="mt-1 text-[16px] text-tinta-suave">Cerca de {pos.valorEstimado} hoje · Fundo Global Glina (demonstração)</span>
+          {pos.cotasMicro > 0 && (
+            <div className="mt-4">
+              <BarrasCotas cotas={cotasTotais} altura={34} espessura={2} cor="#241F1B" legendaCor="#5C5650" />
+              <p className="mt-1.5 text-[14px] text-tinta-suave">Cada linha, uma cota. Registradas em seu nome.</p>
+            </div>
+          )}
+
+          <div className="mt-6 grid grid-cols-2 gap-3">
+            <Link href={linkInvestir} className="botao-principal text-[17px]" data-testid="investir">
+              Investir
+            </Link>
+            <button className="botao-principal claro border-[1.5px] border-tinta text-[17px]" disabled={!podeResgatar} onClick={() => irPara('lina')} data-testid="resgatar">
+              Resgatar
+            </button>
+          </div>
+          {pos.cotasMicro > 0 && faltaMs > 0 && (
+            <p className="mt-2 text-right text-[14px] text-tinta-suave" data-testid="carencia">
+              Resgate libera em <b className="tabular-nums">{formatarTempo(faltaMs)}</b> (na versão real, 30 dias; aqui, {Math.round(pos.carenciaSegundos / 60)} min).
+            </p>
+          )}
+
+          <section className="mt-8">
+            <h2 className="l-rotulo mb-1">Comprovantes</h2>
+            <div className="border-t-[1.5px] border-tinta">
+              {pos.compras.length === 0 && pos.resgates.length === 0 && (
+                <p className="py-3 text-[15px] text-tinta-suave">Seus comprovantes aparecem aqui depois da primeira compra.</p>
+              )}
+              {pos.compras.map((c) => (
+                <Link key={c.id} href={`/recibo/${c.id}`} className="block">
+                  <Linha rotulo={`Compra · ${new Date(c.em).toLocaleDateString('pt-BR')}`} valor={`+${c.cotas} cotas ›`} />
+                </Link>
+              ))}
+              {pos.resgates.map((r) => (
+                <button key={r.id} className="block w-full text-left" onClick={() => abrirResgate(r.id)}>
+                  <Linha rotulo={`Resgate · ${situacaoResgate(r.estado)}`} valor={`${r.valor} ›`} />
+                </button>
+              ))}
             </div>
           </section>
-        )}
 
-        <span className="l-rotulo">Suas cotas</span>
-        <Numero texto={pos.cotas} tamanho={64} />
-        <span className="mt-1 text-[16px] text-tinta-suave">Cerca de {pos.valorEstimado} hoje · Fundo Global Glina (demonstração)</span>
-        {pos.cotasMicro > 0 && (
-          <div className="mt-4">
-            <BarrasCotas cotas={cotasTotais} altura={34} espessura={2} cor="#241F1B" legendaCor="#5C5650" />
-            <p className="mt-1.5 text-[14px] text-tinta-suave">Cada linha, uma cota. Registradas em seu nome.</p>
-          </div>
-        )}
-
-        <div className="mt-6 grid grid-cols-2 gap-3">
-          <Link href={linkInvestir} className="botao-principal text-[17px]" data-testid="investir">
-            Investir
-          </Link>
-          <button className="botao-principal claro border-[1.5px] border-tinta text-[17px]" disabled={!podeResgatar} onClick={() => irPara('lina')} data-testid="resgatar">
-            Resgatar
-          </button>
-        </div>
-        {pos.cotasMicro > 0 && faltaMs > 0 && (
-          <p className="mt-2 text-right text-[14px] text-tinta-suave" data-testid="carencia">
-            Resgate libera em <b className="tabular-nums">{formatarTempo(faltaMs)}</b> (na versão real, 30 dias; aqui, {Math.round(pos.carenciaSegundos / 60)} min).
-          </p>
-        )}
-
-        <section className="mt-8">
-          <h2 className="l-rotulo mb-1">Comprovantes</h2>
-          <div className="border-t-[1.5px] border-tinta">
-            {pos.compras.length === 0 && pos.resgates.length === 0 && (
-              <p className="py-3 text-[15px] text-tinta-suave">Seus comprovantes aparecem aqui depois da primeira compra.</p>
-            )}
-            {pos.compras.map((c) => (
-              <Link key={c.id} href={`/recibo/${c.id}`} className="block">
-                <Linha rotulo={`Compra · ${new Date(c.em).toLocaleDateString('pt-BR')}`} valor={`+${c.cotas} cotas ›`} />
-              </Link>
-            ))}
-            {pos.resgates.map((r) => (
-              <button key={r.id} className="block w-full text-left" onClick={() => abrirResgate(r.id)}>
-                <Linha rotulo={`Resgate · ${situacaoResgate(r.estado)}`} valor={`${r.valor} ›`} />
-              </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="mt-8 border-t-[1.5px] border-tinta pt-1">
-          <details className="border-b border-cacau-300 py-3">
-            <summary className="cursor-pointer select-none text-[16px] font-medium">Quem pode mexer nas minhas cotas?</summary>
-            <p className="mt-2 text-[15.5px] leading-snug text-tinta-suave">
-              {pos.tipoAcesso === 'local' ? 'Só você, com o acesso guardado neste navegador.' : 'Só você, com o seu rosto ou a sua digital.'} A Glina não consegue mover
-              suas cotas. Ela só pode pausar o fundo se um órgão regulador mandar, e isso fica registrado publicamente.
-            </p>
-          </details>
-          <Link href="/app/acesso" className="block py-3 text-[16px] font-medium">
-            E se eu perder o celular? ›
-          </Link>
-        </section>
-
-        <footer className="mt-auto pt-8 text-center text-[12px] leading-snug text-cacau-500">
-          Demonstração do Hacklab Glina 2026 · valores e pagamentos fictícios
-        </footer>
-      </main>
+          <section className="mt-8 border-t-[1.5px] border-tinta pt-1">
+            <details className="border-b border-cacau-300 py-3">
+              <summary className="cursor-pointer select-none text-[16px] font-medium">Quem pode mexer nas minhas cotas?</summary>
+              <p className="mt-2 text-[15.5px] leading-snug text-tinta-suave">
+                {pos.tipoAcesso === 'local' ? 'Só você, com o acesso guardado neste navegador.' : 'Só você, com o seu rosto ou a sua digital.'} A Glina não consegue mover
+                suas cotas. Ela só pode pausar o fundo se um órgão regulador mandar, e isso fica registrado publicamente.
+              </p>
+            </details>
+            <Link href="/app/acesso" className="block py-3 text-[16px] font-medium">
+              E se eu perder o celular? ›
+            </Link>
+          </section>
+        </main>
+      </div>
+      <RodapeDemo />
     </div>
   );
 }

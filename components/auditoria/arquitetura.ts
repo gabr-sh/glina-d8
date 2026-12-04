@@ -191,7 +191,7 @@ export const TELA_APP: Record<string, { titulo: string; detalhe?: string; tom?: 
   inicio: { titulo: 'Criar acesso', detalhe: 'rosto, digital ou PIN do aparelho' },
   criando: { titulo: 'Criando a passkey', detalhe: 'a chave nasce no aparelho e nunca sai dele', tom: 'info' },
   'sem-biometria': { titulo: 'Sem biometria', detalhe: 'caminho de demonstração explícito', tom: 'alerta' },
-  email: { titulo: 'Entrar com e-mail (teste)', detalhe: 'qualquer @gmail.com; o app explica por que o padrão é o rosto', tom: 'alerta' },
+  email: { titulo: 'Entrar com e-mail (teste)', detalhe: 'qualquer e-mail válido; o app explica por que o padrão é o rosto', tom: 'alerta' },
   valor: { titulo: 'Acesso pronto · escolhendo o valor', detalhe: 'a conta inteligente já tem endereço, mesmo antes de existir na rede', tom: 'ok' },
   confirmar: { titulo: 'Lendo o que vai assinar', detalhe: 'texto em português, nada de 0x…' },
   pix: { titulo: 'Pix na tela', detalhe: 'cobrança com prazo' },

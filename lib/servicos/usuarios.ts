@@ -1,6 +1,7 @@
 import type { Consulta } from '../db';
 import { enderecoDaConta } from '../conta';
 import { novoId } from '../autenticacao';
+import { EMAIL_DE_TESTE } from '../emailDeTeste';
 
 export type Usuario = {
   id: string;
@@ -21,8 +22,8 @@ export async function conectarBanco(q: Consulta, usuarioId: string) {
   await q.query('UPDATE usuarios SET banco_conectado_em = COALESCE(banco_conectado_em, now()) WHERE id = $1', [usuarioId]);
 }
 
-/** Acesso de teste: qualquer endereço @gmail.com, inventado ou não. Nada é enviado. */
-export const EMAIL_DE_TESTE = /^[a-z0-9._%+-]{1,64}@gmail\.com$/i;
+/** Acesso de teste: qualquer e-mail válido, inventado ou não. Nada é enviado. Regra em lib/emailDeTeste.ts. */
+export { EMAIL_DE_TESTE };
 
 /**
  * Registra a passkey recém-criada (ou a chave local). Idempotente por credencial.
