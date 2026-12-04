@@ -150,23 +150,36 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
     return () => clearTimeout(t);
   }, [etapaPiloto, falhaPiloto, respondeu]);
 
-  // Rede fora do ar (de propósito) deixa a compra aguardando para sempre, como deve ser: depois de
-  // 40 s o painel encerra o piloto e explica, em vez de ficar "rodando" indefinidamente.
+  // Rede de segurança: toda reprodução termina sozinha (a defesa desliga a falha e o app chega ao
+  // desfecho). Se algo travar, em 45 s o painel encerra, desliga a falha e explica.
   useEffect(() => {
     if (etapaPiloto !== 'rodando') return;
-    const t = setTimeout(
-      () => setPiloto((p) => p && p.etapa === 'rodando' ? { ...p, etapa: 'fim', mensagem: 'Pronto: o app ficou aguardando, como deveria. Veja o diagrama.' } : p),
-      40_000,
-    );
+    const t = setTimeout(() => {
+      void desligarFalha.current();
+      setPiloto((p) => (p && p.etapa === 'rodando' ? { ...p, etapa: 'fim', mensagem: 'Pronto: o app ficou aguardando, como deveria. Veja o diagrama.' } : p));
+    }, 45_000);
     return () => clearTimeout(t);
   }, [etapaPiloto]);
 
-  // 4. O app avisa quando terminou (recibo, falha na tela ou Pix recusado pelo banco).
+  // 4. O app avisa quando a defesa apareceu (o palco desliga a falha e o piloto segue até o desfecho)
+  //    e quando terminou (recibo ou falha na tela). No fim, a falha também é desligada: a chave
+  //    "ligar a falha" não fica ligada sozinha depois de uma reprodução.
+  const desligarFalha = useRef(vivo.ligarFalha);
+  useEffect(() => {
+    desligarFalha.current = vivo.ligarFalha;
+  });
   useEffect(() => {
     function aoReceber(e: MessageEvent) {
       if (e.origin !== location.origin || e.source !== celular.current?.contentWindow) return;
       const m = e.data as { fonte?: string; estado?: string; mensagem?: string } | undefined;
-      if (m?.fonte !== 'glina-piloto' || m.estado !== 'fim') return;
+      if (m?.fonte !== 'glina-piloto') return;
+      if (m.estado === 'defesa') {
+        void desligarFalha.current();
+        setPiloto((p) => p && p.etapa === 'rodando' ? { ...p, mensagem: m.mensagem ? `Defesa: ${m.mensagem}` : undefined } : p);
+        return;
+      }
+      if (m.estado !== 'fim') return;
+      void desligarFalha.current();
       setPiloto((p) => p && { ...p, etapa: 'fim', mensagem: m.mensagem ? `Pronto: ${m.mensagem}` : undefined });
     }
     window.addEventListener('message', aoReceber);

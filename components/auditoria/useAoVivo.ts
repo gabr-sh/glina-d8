@@ -209,7 +209,7 @@ export function useAoVivo() {
  * ficar olhando um cronômetro que não vai parar.
  */
 const PARADAS: Record<string, string> = {
-  EMISSAO_PENDENTE: 'Rede fora: o Pix chegou e o dinheiro ficou protegido. Desligue a falha para ver o registro retomar sozinho.',
+  EMISSAO_PENDENTE: 'Rede fora: o Pix chegou e o dinheiro ficou protegido. Quando a rede volta, o registro retoma sozinho.',
   EXPIRADO: 'O Pix venceu: estado final, nenhuma cota. Um Pix pago depois é devolvido.',
   VALOR_DIVERGENTE: 'Valor diferente do pedido: nenhuma cota, e o Pix volta para quem pagou.',
   FALHA_EMISSAO: 'A rede recusou o registro: nenhuma cota e o Pix é devolvido. Nada de sucesso falso.',

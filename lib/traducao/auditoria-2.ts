@@ -318,4 +318,11 @@ export const AUDITORIA_2: Record<string, string> = {
   "O banco recusou o pagamento. Nenhum dinheiro saiu da conta.": "The bank refused the payment. No money left the account.",
   "Webhook forjado barrado": "Forged webhook blocked",
   "assinatura errada → 401, o pedido não muda": "wrong signature → 401, the order doesn’t change",
+  "Rede fora: o Pix chegou e o dinheiro ficou protegido. Quando a rede volta, o registro retoma sozinho.":
+    "Network down: the Pix arrived and the money stayed protected. When the network returns, the registration resumes on its own.",
+  "o banco recusou e nada foi cobrado. A falha foi desligada: agora o pagamento passa.": "the bank refused and nothing was charged. The failure was turned off: now the payment goes through.",
+  "o aviso falso foi barrado e o pedido seguiu aguardando. A falha foi desligada: agora o Pix de verdade é pago.":
+    "the fake notice was blocked and the order kept waiting. The failure was turned off: now the real Pix is paid.",
+  "o app avisou que o dinheiro está protegido. A falha foi desligada: a rede volta e o registro termina sozinho.":
+    "the app said the money is protected. The failure was turned off: the network returns and the registration finishes on its own.",
 };

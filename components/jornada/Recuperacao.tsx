@@ -4,6 +4,7 @@
 // aparelho; 2 de 3 guardiões aprovam; depois da espera (com as cotas bloqueadas) a chave perdida
 // sai e a nova entra. Mesma conta, mesmo endereço, mesmas cotas.
 
+import { voltarOuIr } from '@/components/BotaoVoltar';
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FalaDaLina } from '@/components/Lina';
@@ -67,7 +68,7 @@ export function Recuperacao() {
   // 1 · Qual é a conta + chave nova neste aparelho.
   if (!s) {
     return (
-      <Moldura voltar={() => router.push('/app/acesso')}>
+      <Moldura voltar={() => voltarOuIr('/app')}>
         <div className="surgir flex flex-1 flex-col">
           <Titulo rotulo="Recuperação de acesso" sub="Você vai criar uma chave nova neste aparelho. Seus guardiões aprovam a troca e, depois de uma espera, ela substitui a chave perdida.">
             Perdeu todas
@@ -148,7 +149,7 @@ export function Recuperacao() {
 
   if (s.estado === 'CANCELADA') {
     return (
-      <Moldura voltar={() => router.push('/app/acesso')}>
+      <Moldura voltar={() => voltarOuIr('/app')}>
         <Titulo rotulo="Recuperação de acesso">
           Pedido
           <br />
@@ -172,7 +173,7 @@ export function Recuperacao() {
   // 2 · Guardiões e espera.
   const emEspera = s.estado === 'EM_ESPERA' || s.estado === 'EXECUTANDO';
   return (
-    <Moldura voltar={() => router.push('/app/acesso')}>
+    <Moldura voltar={() => voltarOuIr('/app')}>
       <div className="surgir flex flex-1 flex-col" data-testid="recuperacao-andamento">
         <Titulo rotulo={`Recuperação · conta ${s.conta ?? ''}`}>
           {emEspera ? (
