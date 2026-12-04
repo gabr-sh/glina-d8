@@ -13,6 +13,8 @@ import { Lina } from '@/components/Lina';
 import { Qr } from '@/components/Qr';
 import { MapaDePontos } from './MapaDePontos';
 import type { AoVivo } from './useAoVivo';
+import { useIdioma } from '@/lib/cliente/idioma';
+import { SeletorIdiomaDestaque } from '@/components/SeletorIdioma';
 
 // Primeira dobra enxuta (~95 palavras): cada passo diz só o que fazer. O único complemento que
 // fica é o do último, porque lembra que a jornada é cronometrada.
@@ -23,6 +25,9 @@ const PASSOS: { titulo: string; sub?: string }[] = [
 ];
 
 export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
+  // O celular de quem escaneia não tem o idioma escolhido aqui: ele vai no próprio link.
+  const idioma = useIdioma();
+  const linkQr = vivo.linkApp && idioma === 'en' ? `${vivo.linkApp}&lang=en` : vivo.linkApp;
   return (
     // 100dvh menos a altura medida da navegação (--altura-nav, da PaginaAuditoria): a dobra inteira na
     // primeira tela, sem sobra, inclusive no Safari do iPhone, onde dvh acompanha a barra de endereço.
@@ -36,6 +41,7 @@ export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
       {/* pb-20: espaço do convite fixo no pé da tela, para ele não cobrir os botões. */}
       <div className="relative grid flex-1 items-center gap-10 pb-20 pt-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
         <div className="flex flex-col gap-4">
+          <SeletorIdiomaDestaque className="mb-1" />
           <p className="l-editorial text-pessego-400">Desafio 08 · Do Pix à cota em 60 segundos</p>
           <h1 className="font-display text-[clamp(34px,3.3vw,46px)] font-medium leading-[1.04] tracking-[-0.03em] text-creme-50">
             A engrenagem é nossa.
@@ -87,7 +93,7 @@ export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
           <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
             <div className="flex flex-col items-center gap-1.5">
               <div className="bg-creme-100 p-2.5">
-                {vivo.linkApp ? <Qr texto={vivo.linkApp} tamanho={196} claro="#F4F2ED" rotulo="QR Code para abrir a jornada no celular" /> : <div className="h-[196px] w-[196px]" />}
+                {vivo.linkApp ? <Qr texto={linkQr} tamanho={196} claro="#F4F2ED" rotulo="QR Code para abrir a jornada no celular" /> : <div className="h-[196px] w-[196px]" />}
               </div>
               <span className="font-mono text-[12px] text-cacau-500">sessão {vivo.sessao ?? '……'}</span>
             </div>

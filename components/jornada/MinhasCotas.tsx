@@ -17,6 +17,7 @@ import { assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cli
 import { formatarCotas, formatarReais, MICRO, paraCentesimo, reaisParaCentavos, valorResgateCentavos, PARAMETROS_CATALOGO } from '@/lib/dinheiro';
 import { LogoGlina } from '@/components/linha';
 import { AlertaRecuperacao } from './Protecao';
+import { GlosaAssinada } from '@/components/GlosaAssinada';
 
 type Posicao = {
   cotasMicro: number;
@@ -433,9 +434,10 @@ export function MinhasCotas() {
           </ol>
           <section className="border-[1.5px] border-[#FFF3EC]/70 p-3.5">
             <h2 className="l-rotulo mb-1.5 text-[12px] opacity-85">O texto que você assina</h2>
-            <p className="text-[16px] leading-snug" data-testid="texto-resgate">
+            <p translate="no" className="text-[16px] leading-snug" data-testid="texto-resgate">
               {resgate.texto}
             </p>
+            <GlosaAssinada texto={resgate.texto} />
           </section>
           {erro && (
             <div role="alert" className="bg-[#FFF3EC] px-4 py-3 text-[16px] leading-snug text-erro">

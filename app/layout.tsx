@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
+import { Tradutor } from '@/components/Tradutor';
 
 // Identidade "Linha", alinhada à marca Glina (glina.tech):
 // Poppins na marca, nos títulos, nos botões e no texto corrido; Newsreader nos rótulos editoriais;
@@ -58,11 +59,21 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR" className={`${marca.variable} ${serifa.variable} ${titulo.variable} h-full antialiased`}>
+    <html lang="pt-BR" suppressHydrationWarning className={`${marca.variable} ${serifa.variable} ${titulo.variable} h-full antialiased`}>
       {/* suppressHydrationWarning: extensões do navegador (tradutores, bloqueadores) marcam o <body> antes
           do React carregar; isso só silencia atributos extras do próprio <body>, não erros das páginas. */}
+      <head>
+        {/* Inglês escolhido: esconde a página até o tradutor passar (evita piscar em português). Se o
+            JavaScript falhar, o CSS mostra a página mesmo assim depois de 1,5 s. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var q=new URLSearchParams(location.search).get('lang');if(q==='en'||(q!=='pt'&&localStorage.getItem('glina-idioma')==='en'))document.documentElement.classList.add('idioma-en')}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-full" suppressHydrationWarning>
         {children}
+        <Tradutor />
       </body>
     </html>
   );

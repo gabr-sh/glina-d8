@@ -916,3 +916,12 @@ html:has(.pagina-auditoria) body {
     animation: none;
   }
 }
+
+/* Inglês: a página só aparece depois que o tradutor passou (ver components/Tradutor.tsx). */
+@keyframes idioma-mostrar {
+  to { visibility: visible; }
+}
+html.idioma-en:not(.idioma-pronto) body {
+  visibility: hidden;
+  animation: idioma-mostrar 0s 1.5s forwards;
+}

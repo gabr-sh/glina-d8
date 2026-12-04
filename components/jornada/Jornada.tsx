@@ -14,6 +14,8 @@ import { escalaCotas, linhasDasCotas, Hachuras, LogoGlina, Numero, ReguaSegundos
 import { HachurasDePontos } from '@/components/Particulas';
 import { MapaDePontos } from '@/components/auditoria/MapaDePontos';
 import { IntroGlina } from '@/components/IntroGlina';
+import { GlosaAssinada } from '@/components/GlosaAssinada';
+import { SeletorIdiomaAvulso } from '@/components/SeletorIdioma';
 import { Moldura, BaseEscura, Etapas, Titulo, Aviso, Linha, Carregando, Passo, Cronometro } from './pecas';
 import { BancoFicticio } from './BancoFicticio';
 import { avisarPalco } from '@/lib/avisarPalco';
@@ -618,7 +620,10 @@ export function Jornada() {
     return (
       <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col">
         <div className="flex flex-1 flex-col px-[26px]" style={{ paddingTop: 'max(28px, env(safe-area-inset-top))' }}>
-          <TresBarras />
+          <div className="flex items-start justify-between gap-3">
+            <TresBarras />
+            <SeletorIdiomaAvulso claro />
+          </div>
           <div className="min-h-10 flex-1" />
           <span className="l-editorial">Do Pix à cota em 60 segundos</span>
           <h1 className="mt-4">
@@ -1036,9 +1041,10 @@ export function Jornada() {
             <h2 id="autorizacao" className="l-rotulo mb-2 text-pessego-700">
               O texto que você assina
             </h2>
-            <p className="text-[19px] leading-snug text-tinta" data-testid="texto-consentimento">
+            <p translate="no" className="text-[19px] leading-snug text-tinta" data-testid="texto-consentimento">
               {semQuebra(pedido.texto)}
             </p>
+            <GlosaAssinada texto={pedido.texto} className="text-tinta" />
           </section>
           <div className="mt-5">
             <FalaDaLina pose="explicando">
