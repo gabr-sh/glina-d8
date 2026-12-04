@@ -25,7 +25,7 @@ export function BancoFicticio({
   aoConectar: () => Promise<void>;
   aoFechar: () => void;
   aoPagar: () => Promise<{ pago: boolean; mensagem: string }>;
-  /** Piloto automático do palco: autoriza (se preciso) e paga sozinho, um toque por segundo. */
+  /** Piloto automático do palco: autoriza (se preciso) e paga sozinho, um toque a cada 2 s (dá para ler a tela). */
   automatico?: boolean;
 }) {
   const [enviando, setEnviando] = useState(false);
@@ -68,7 +68,7 @@ export function BancoFicticio({
   });
   useEffect(() => {
     if (!automatico || enviando || recusa) return;
-    const t = setTimeout(() => void (conectado ? toques.current.pagar() : toques.current.conectar()), 1100);
+    const t = setTimeout(() => void (conectado ? toques.current.pagar() : toques.current.conectar()), 2000);
     return () => clearTimeout(t);
   }, [automatico, conectado, enviando, recusa]);
 

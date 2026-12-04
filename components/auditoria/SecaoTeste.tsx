@@ -9,6 +9,7 @@
 // "abrir neste computador" ficam como alternativas de contorno, para quem está sem celular.
 
 import { useEffect, useRef } from 'react';
+import { Lina } from '@/components/Lina';
 import { Qr } from '@/components/Qr';
 import { MapaDePontos } from './MapaDePontos';
 import type { AoVivo } from './useAoVivo';
@@ -23,9 +24,9 @@ const PASSOS: { titulo: string; sub?: string }[] = [
 
 export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
   return (
-    // 100dvh menos a navegação fixa (~56 px, com o logo maior): a dobra inteira na primeira tela,
-    // inclusive no Safari do iPhone, onde dvh acompanha a barra de endereço que encolhe.
-    <section id="teste" className="relative flex min-h-[calc(100dvh-56px)] scroll-mt-20 flex-col">
+    // 100dvh menos a altura medida da navegação (--altura-nav, da PaginaAuditoria): a dobra inteira na
+    // primeira tela, sem sobra, inclusive no Safari do iPhone, onde dvh acompanha a barra de endereço.
+    <section id="teste" className="relative flex min-h-[calc(100dvh-var(--altura-nav,56px))] scroll-mt-20 flex-col">
       {/* Mapa-múndi de pontos atrás de toda a dobra, de borda a borda da janela (não só da coluna
           central, que para em 1840 px): a camada sai da coluna com "meia janela menos meia coluna".
           O que passa da largura útil (a barra de rolagem) é cortado pelo overflow-x-clip da página. */}
@@ -86,21 +87,37 @@ export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
           <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
             <div className="flex flex-col items-center gap-1.5">
               <div className="bg-creme-100 p-2.5">
-                {vivo.linkApp ? <Qr texto={vivo.linkApp} tamanho={156} rotulo="QR Code para abrir a jornada no celular" /> : <div className="h-[156px] w-[156px]" />}
+                {vivo.linkApp ? <Qr texto={vivo.linkApp} tamanho={196} claro="#F4F2ED" rotulo="QR Code para abrir a jornada no celular" /> : <div className="h-[196px] w-[196px]" />}
               </div>
               <span className="font-mono text-[12px] text-cacau-500">sessão {vivo.sessao ?? '……'}</span>
             </div>
-            <ol className="flex flex-col gap-3">
-              {PASSOS.map((p, i) => (
-                <li key={p.titulo} className="flex items-baseline gap-3.5">
-                  <span className="font-numero text-[26px] font-light leading-none text-pessego-500">{i + 1}</span>
-                  <span>
-                    <span className="block text-[15px] font-semibold text-creme-50">{p.titulo}</span>
-                    {p.sub && <span className="text-[13px] text-cacau-300">{p.sub}</span>}
+            <div className="flex flex-col gap-4">
+              <ol className="flex flex-col gap-3">
+                {PASSOS.map((p, i) => (
+                  <li key={p.titulo} className="flex items-baseline gap-3.5">
+                    <span className="font-numero text-[26px] font-light leading-none text-pessego-500">{i + 1}</span>
+                    <span>
+                      <span className="block text-[15px] font-semibold text-creme-50">{p.titulo}</span>
+                      {p.sub && <span className="text-[13px] text-cacau-300">{p.sub}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+              {/* A Lina, mascote oficial da Glina (a mesma que guia o investidor no app), convida o
+                  avaliador a fazer o teste no papel de cliente. O balão aponta para ela. */}
+              <div className="flex items-end gap-2.5" data-testid="fala-lina-teste">
+                <Lina pose="ola" tamanho={84} className="shrink-0" />
+                {/* Balão de fala (mesmo formato do da oficina, no Por dentro): rabicho curvo até a Lina. */}
+                <p className="relative mb-2 ml-2 max-w-[300px] rounded-[18px] bg-creme-100 px-4 py-2.5 text-[13.5px] leading-snug text-tinta">
+                  <svg className="absolute -left-[13px] bottom-2.5" width="18" height="20" viewBox="0 0 18 20" aria-hidden>
+                    <path d="M18 1 Q10 7 0 17 Q12 15 18 12 Z" fill="#F4F2ED" />
+                  </svg>
+                  <span className="relative">
+                    Teste como um cliente de verdade: aponte a câmera e faça a compra. Eu cuido do cronômetro.
                   </span>
-                </li>
-              ))}
-            </ol>
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
@@ -149,6 +166,11 @@ function ConviteRolar() {
       // Invisível não pode continuar clicável por cima do conteúdo.
       el.style.pointerEvents = o < 0.1 ? 'none' : 'auto';
       el.tabIndex = o < 0.1 ? -1 : 0;
+      // Quando a faixa clara do "Como usar" chega por baixo do convite, letras e seta passam para o
+      // marrom da página (creme sobre creme sumia).
+      const faixa = document.getElementById('como-usar');
+      const r = el.getBoundingClientRect();
+      el.dataset.claro = faixa && faixa.getBoundingClientRect().top < r.top + r.height / 2 ? 'sim' : 'nao';
     };
     const aoRolar = () => {
       if (!quadro) quadro = requestAnimationFrame(atualizar);
@@ -169,11 +191,18 @@ function ConviteRolar() {
       // com o `transform` escrito pelo efeito e empurrava o convite meia largura para a esquerda.
       // A centralização fica só no transform (definido já na primeira renderização, em style).
       style={{ transform: 'translate(-50%, 0px)' }}
-      className="fixed bottom-6 left-1/2 z-30 flex flex-col items-center gap-1.5 px-6 py-3 text-[19px] font-medium tracking-[0.01em] text-creme-100 transition-colors hover:text-creme-50"
+      className="group fixed bottom-6 left-1/2 z-30 flex flex-col items-center gap-1.5 px-6 py-3 text-[19px] font-medium tracking-[0.01em] text-creme-100 transition-colors hover:text-creme-50 data-[claro=sim]:text-pessego-700 data-[claro=sim]:hover:text-tinta"
       data-testid="convite-rolar"
     >
       Role para conhecer a arquitetura
-      <svg className="motion-safe:animate-bounce" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#C9A48A" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <svg
+        className="text-pessego-300 transition-colors group-data-[claro=sim]:text-pessego-700 motion-safe:animate-bounce"
+        width="30"
+        height="30"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
         <path d="M6 9l6 6 6-6" />
       </svg>
     </a>

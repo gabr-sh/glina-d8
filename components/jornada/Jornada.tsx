@@ -12,6 +12,7 @@ import { Qr } from '@/components/Qr';
 import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
 import { escalaCotas, linhasDasCotas, Hachuras, LogoGlina, Numero, ReguaSegundos, SimboloGlina, TresBarras } from '@/components/linha';
 import { HachurasDePontos } from '@/components/Particulas';
+import { MapaDePontos } from '@/components/auditoria/MapaDePontos';
 import { IntroGlina } from '@/components/IntroGlina';
 import { Moldura, BaseEscura, Etapas, Titulo, Aviso, Linha, Carregando, Passo, Cronometro } from './pecas';
 import { BancoFicticio } from './BancoFicticio';
@@ -475,8 +476,9 @@ export function Jornada() {
       inicio: () => irPara('email'),
       'sem-biometria': () => irPara('email'),
       email: () => {
-        // E-mail de teste novo a cada reprodução: conta nova, sem misturar com outras rodadas.
-        const email = `piloto.${Date.now().toString(36)}@demo.glina`;
+        // E-mail fixo do teste do desafio: o mesmo e-mail volta à mesma conta neste navegador, então as
+        // cotas das reproduções se somam no Início (e, da segunda vez, o app diz "que bom te ver de novo").
+        const email = EMAIL_DO_PILOTO;
         setEmailTexto(email);
         void entrarComEmail(email);
       },
@@ -501,7 +503,7 @@ export function Jornada() {
     if (ocupado || bancoAberto || (etapa === 'pix' && !piloto.pagar)) return;
     const acao = acoesDoPiloto.current[etapa];
     if (!acao) return;
-    const t = setTimeout(acao, 1000);
+    const t = setTimeout(acao, RITMO_DO_PILOTO_MS);
     return () => clearTimeout(t);
   }, [piloto, etapa, slide, ocupado, bancoAberto, erro]);
 
@@ -603,11 +605,9 @@ export function Jornada() {
     return <IntroGlina aoTerminar={fimDaIntro} />;
   }
 
-  // Abertura: marca da Glina e a abóbada de hachuras "escorrendo" do topo do bloco grafite.
+  // Abertura: marca da Glina e, no topo do bloco grafite, o mesmo mapa-múndi de pontos do palco
+  // (os pontos se juntam e formam os continentes): investimento no exterior, sem precisar dizer.
   if (etapa === 'abertura') {
-    const n = 48;
-    const alturas = Array.from({ length: n }, (_, i) => Math.round(26 + 124 * (1 - Math.sin((Math.PI * i) / (n - 1)))));
-    const cores = alturas.map((_, i) => (i % 6 === 0 ? '#C9A48A' : '#8A6E4C'));
     return (
       <div className="mx-auto flex min-h-dvh w-full max-w-[460px] flex-col">
         <div className="flex flex-1 flex-col px-[26px]" style={{ paddingTop: 'max(28px, env(safe-area-inset-top))' }}>
@@ -621,7 +621,9 @@ export function Jornada() {
           <span className="mb-8 mt-1 font-marca text-[42px] font-normal leading-[1.05] tracking-[-0.04em] text-[#6C6A66]">fundo global</span>
         </div>
         <div className="l-escuro flex flex-col gap-4 px-[26px]" style={{ paddingBottom: 'max(26px, env(safe-area-inset-bottom))' }}>
-          <HachurasDePontos alturas={alturas} cores={cores} alinhar="start" altura={150} />
+          <div className="relative -mx-[26px] h-[160px]" aria-hidden>
+            <MapaDePontos alfa={0.85} duracaoMs={3200} centralizar espacoMinimo={3.5} />
+          </div>
           <p className="text-[18px] leading-[1.45] text-creme-200">Seu investimento no exterior, do Pix ao recibo.</p>
           <button
             className="botao-principal claro"
@@ -1577,6 +1579,13 @@ function ValidadeCobranca({ expiraEm }: { expiraEm: string | Date | null }) {
 }
 
 export { Cronometro };
+
+/** Ritmo do piloto automático: uma tela a cada 2,5 s. Rápido o bastante para a compra inteira caber em
+ *  meio minuto, devagar o bastante para quem avalia ler a tela e ver a peça acender no diagrama. */
+const RITMO_DO_PILOTO_MS = 2500;
+
+/** E-mail que o piloto automático digita no acesso por e-mail. */
+const EMAIL_DO_PILOTO = 'testedesafio@glina.com';
 
 /** Conta ao palco que o piloto terminou (o palco só escuta mensagens vindas deste iframe). */
 function avisarFimDoPiloto(mensagem: string) {

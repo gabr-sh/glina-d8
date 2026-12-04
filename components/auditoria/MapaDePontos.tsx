@@ -73,7 +73,19 @@ const normal = () => Math.sqrt(-2 * Math.log(1 - Math.random())) * Math.cos(2 * 
  * área for mais baixa que o mapa, ele encolhe para caber na altura. Em telas estreitas, pula
  * colunas e linhas para os pontos não ficarem a menos de ~5 px uns dos outros.
  */
-export function MapaDePontos({ alfa = 0.4, duracaoMs = 4200 }: { alfa?: number; duracaoMs?: number }) {
+export function MapaDePontos({
+  alfa = 0.4,
+  duracaoMs = 4200,
+  centralizar = false,
+  espacoMinimo = 5,
+}: {
+  alfa?: number;
+  duracaoMs?: number;
+  /** Centraliza na vertical (na abertura do app); por padrão encosta no topo (palco). */
+  centralizar?: boolean;
+  /** Distância mínima entre pontos, em px: abaixo disso, pula células para não embolar. */
+  espacoMinimo?: number;
+}) {
   const tela = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -101,12 +113,12 @@ export function MapaDePontos({ alfa = 0.4, duracaoMs = 4200 }: { alfa?: number; 
       // faixa vazia entre o cabeçalho e o Ártico. A sobra, quando há, fica embaixo, onde mora o
       // convite para rolar.
       const passo = w / COLUNAS;
-      const salto = Math.max(1, Math.ceil(5 / passo));
+      const salto = Math.max(1, Math.ceil(espacoMinimo / passo));
       return {
         larg: caixa.width,
         alt: caixa.height,
         x0: (caixa.width - w) / 2,
-        y0: 0,
+        y0: centralizar ? (caixa.height - h) / 2 : 0,
         passo,
         salto,
         raio: Math.min(1.6, Math.max(1, passo * salto * 0.17)),
@@ -181,7 +193,7 @@ export function MapaDePontos({ alfa = 0.4, duracaoMs = 4200 }: { alfa?: number; 
       clearTimeout(espera);
       window.removeEventListener('resize', aoRedimensionar);
     };
-  }, [alfa, duracaoMs]);
+  }, [alfa, duracaoMs, centralizar, espacoMinimo]);
 
   return <canvas ref={tela} aria-hidden className="pointer-events-none absolute inset-0" />;
 }

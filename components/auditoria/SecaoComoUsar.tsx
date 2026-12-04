@@ -2,15 +2,17 @@
 
 // Faixa "Como usar esta página", entre a seção 01 e o Por dentro. Cinco slides curtos que ensinam a ler
 // o que vem abaixo: o diagrama é o sistema ao vivo (não uma animação), como ler o registro, como usar o
-// "Tente quebrar" e onde conferir sozinho. As ilustrações são miniaturas fiéis das peças reais do palco,
-// desenhadas aqui (sem prints), com números que apontam o que cada parte faz.
+// "Tente quebrar" e onde conferir sozinho. O slide do diagrama usa o próprio componente do raio-x (com
+// uma compra de exemplo); os outros são miniaturas fiéis das peças do palco, com números que apontam o
+// que cada parte faz.
 // Avanço só manual: quem avalia lê no próprio ritmo. Com "reduzir movimento", as ilustrações ficam paradas.
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { COR, type Passo } from './arquitetura';
+import { Diagrama } from './Diagrama';
 
 const ANIMACOES = `
 @keyframes cu-pulso{0%,100%{opacity:.35}50%{opacity:.95}}
-@keyframes cu-acende{0%,8%{border-color:#5E5750;background:transparent}16%,88%{border-color:var(--cu-cor);background:rgba(255,255,255,.05)}100%{border-color:#5E5750;background:transparent}}
 @keyframes cu-linha{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){.cu-anima,.cu-anima *{animation:none !important}}
 `;
@@ -21,16 +23,10 @@ type Slide = { etiqueta: string; titulo: ReactNode; texto: string; arte: ReactNo
 
 const SLIDES: Slide[] = [
   {
-    etiqueta: 'Antes de começar',
-    titulo: (
-      <>
-        O cliente só vê o celular.
-        <br />
-        Esta página mostra o resto.
-      </>
-    ),
+    etiqueta: 'Guia rápido do simulador',
+    titulo: 'Aprenda a usar o simulador em um minuto.',
     texto:
-      'Banco, servidor e registro público trabalham sem aparecer para quem investe. Aqui você vê os dois lados ao mesmo tempo. Compre no seu celular, pelo QR, ou no celular da página, e acompanhe a engrenagem reagindo a cada toque.',
+      'Logo abaixo, o app roda num celular e, ao lado, o sistema inteiro aparece trabalhando ao vivo. Nos próximos quatro slides: como acompanhar uma compra, ler o registro e provocar falhas para ver o sistema se defender.',
     arte: <ArteDoisLados />,
     rotulo: 'Um celular na frente; atrás dele, as peças do sistema ligadas por linhas',
   },
@@ -91,6 +87,9 @@ const SLIDES: Slide[] = [
   },
 ];
 
+/** Clique com o mouse não deixa o contorno de foco nos botões (pelo teclado ele continua). */
+const semFocoNoClique = (e: { preventDefault: () => void }) => e.preventDefault();
+
 // As ilustrações são desenhadas num quadro fixo de 460 × 540 e ampliadas por inteiro para caber no
 // espaço da tela (largura da coluna e altura da janela): texto e desenho crescem juntos, sem quebrar.
 const ARTE = { l: 460, a: 540 };
@@ -130,13 +129,17 @@ export function SecaoComoUsar() {
     <section
       id="como-usar"
       aria-label="Como usar esta página"
-      className="cu-anima relative ml-[calc(50%-50vw)] flex min-h-[calc(100dvh-56px)] w-screen scroll-mt-14 items-center bg-creme-100 text-tinta"
+      className="cu-anima relative ml-[calc(50%-50vw)] flex min-h-[calc(100dvh-var(--altura-nav,56px))] w-screen scroll-mt-14 items-center bg-creme-100 text-tinta"
+      style={{ '--cu-alto': `${Math.round(ARTE.a * escala)}px` } as CSSProperties}
       data-testid="como-usar"
     >
       <style>{ANIMACOES}</style>
-      {/* Ocupa a tela inteira: um slide por vez, letras grandes, ilustração na altura da janela. */}
-      <div className="mx-auto grid w-full max-w-[1680px] items-center gap-12 px-6 py-14 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-20 xl:px-16">
-        <div className="flex max-w-[760px] flex-col gap-7">
+      {/* Ocupa a tela inteira: um slide por vez, letras grandes, ilustração na altura da janela.
+          Na tela larga, a coluna do texto tem a altura do cartão da direita: o contador fica alinhado
+          ao topo do cartão e os botões ao pé dele, no mesmo lugar em todos os slides (o texto, que
+          muda de tamanho, centraliza no meio). Assim nada pula ao avançar. */}
+      <div className="mx-auto grid w-full max-w-[1680px] items-center gap-12 px-6 pb-24 pt-14 sm:px-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-20 lg:pb-28 xl:px-16">
+        <div className="flex max-w-[760px] flex-col gap-7 lg:min-h-[var(--cu-alto)]">
           <div className="flex items-center gap-5">
             <span className="font-numero text-[16px] font-medium tracking-[1px] text-tinta-suave">
               0{i + 1} / 0{SLIDES.length}
@@ -153,19 +156,23 @@ export function SecaoComoUsar() {
             </a>
           </div>
 
-          <div key={i} className="flex flex-col gap-6" aria-live="polite">
+          <div key={i} className="flex flex-col justify-center gap-6 lg:flex-1" aria-live="polite">
             <span className="font-serifa text-[16px] uppercase tracking-[3px] text-pessego-700">{s.etiqueta}</span>
             <h2 className="text-[clamp(40px,4.1vw,72px)] font-normal leading-[1.06] tracking-[-0.03em]">{s.titulo}</h2>
             <p className="text-[clamp(18px,1.4vw,23px)] leading-[1.6] text-tinta-suave">{s.texto}</p>
           </div>
 
+          {/* Espaço do "voltar" reservado mesmo no primeiro slide: o "Próximo" não muda de lugar. */}
           <div className="mt-2 flex items-center gap-4">
-            {i > 0 && (
+            {i === 0 ? (
+              <span className="h-14 w-14 shrink-0" aria-hidden />
+            ) : (
               <button
                 type="button"
                 onClick={() => setI(i - 1)}
+                onMouseDown={semFocoNoClique}
                 aria-label="Slide anterior"
-                className="flex h-14 w-14 items-center justify-center rounded-full border border-cacau-300 text-tinta hover:bg-black/5"
+                className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-cacau-300 text-tinta hover:bg-black/5"
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d="M19 12H5M11 6l-6 6 6 6" />
@@ -181,6 +188,7 @@ export function SecaoComoUsar() {
               <button
                 type="button"
                 onClick={() => setI(i + 1)}
+                onMouseDown={semFocoNoClique}
                 className="flex h-14 items-center gap-3 rounded-full bg-tinta pl-7 pr-2 text-[18px] font-medium text-creme-100"
                 data-testid="como-usar-proximo"
               >
@@ -282,43 +290,47 @@ function ArteDoisLados() {
   );
 }
 
+// Uma compra de exemplo, nos mesmos passos que o servidor registra (os títulos são os do registro real).
+// Alimenta o PRÓPRIO componente do raio-x: as peças do slide são as mesmas do Por dentro.
+const COMPRA_DE_EXEMPLO: Omit<Passo, 'id'>[] = [
+  { no: 'celular', tom: 'info', titulo: 'App aberto' },
+  { no: 'servidor', de: 'celular', tom: 'alerta', carga: '✉ e-mail de teste', titulo: 'Acesso por e-mail (teste)' },
+  { no: 'servidor', de: 'celular', tom: 'info', carga: 'R$ 1.000', titulo: 'Pedido criado' },
+  { no: 'banco', de: 'servidor', tom: 'info', carga: 'Pix R$ 1.000', titulo: 'Banco recebeu o Pix' },
+  { no: 'webhook', de: 'banco', tom: 'ok', carga: '↯ HMAC ok', titulo: 'Webhook autêntico recebido' },
+  { no: 'servidor', de: 'webhook', tom: 'ok', carga: 'pago ✓', titulo: 'Pix confirmado pelo webhook' },
+  { no: 'patrocinio', de: 'servidor', tom: 'info', carga: 'emitir 1×', titulo: 'Emissão reivindicada (só uma vez)' },
+  { no: 'blockchain', de: 'patrocinio', tom: 'cadeia', carga: 'tx 0x50…', titulo: 'Gravando na blockchain' },
+  { no: 'recibo', de: 'blockchain', tom: 'ok', carga: '18,41 cotas', titulo: 'Cotas na carteira · recibo pronto' },
+  { no: 'celular', de: 'recibo', tom: 'ok', titulo: 'Recibo na tela' },
+];
+
 function ArteDiagrama() {
-  const pecas: [string, string, string][] = [
-    ['Celular', 'App aberto', '#A9C6A1'],
-    ['Banco (Pix)', 'Pix recebido', '#A9C6A1'],
-    ['Webhook', 'aviso conferido', '#A9C6A1'],
-    ['Servidor', 'pedido pago', '#A9C6A1'],
-    ['Registro', 'cota gravada', '#8FB8D9'],
-    ['Recibo', 'cotas na conta', '#A9C6A1'],
-  ];
+  // As peças acendem uma a uma, como numa compra de verdade; no fim, uma pausa e a compra recomeça.
+  const [{ rodada, quantos }, setVez] = useState({ rodada: 0, quantos: 1 });
+  useEffect(() => {
+    const t = setInterval(
+      () => setVez((v) => (v.quantos < COMPRA_DE_EXEMPLO.length + 3 ? { ...v, quantos: v.quantos + 1 } : { rodada: v.rodada + 1, quantos: 1 })),
+      1300,
+    );
+    return () => clearInterval(t);
+  }, []);
+  const passos = COMPRA_DE_EXEMPLO.slice(0, quantos).map((p, k) => ({ ...p, id: `ex-${rodada}-${k}` }));
   return (
-    <div className="flex w-[84%] flex-col gap-4">
+    <div className="flex w-[94%] flex-col gap-4">
       <div className="flex items-center justify-between text-[11px] uppercase tracking-[1.6px] text-cacau-500">
         <span>Raio-x · sessão CG3ZHB</span>
-        <span className="flex items-center gap-1.5 text-[12px] normal-case tracking-[0.4px] text-[#A9C6A1]">
-          <span className="h-[7px] w-[7px] rounded-full bg-[#A9C6A1]" style={{ animation: 'cu-pulso 1.4s ease-in-out infinite' }} />
-          ao vivo
+        <span className="flex items-center gap-2.5 text-[10.5px] normal-case tracking-normal text-cacau-300">
+          <Cor cor={COR.ok} texto="ok" />
+          <Cor cor={COR.alerta} texto="defesa" />
+          <Cor cor={COR.erro} texto="erro" />
+          <Cor cor={COR.cadeia} texto="blockchain" />
         </span>
       </div>
-      <div className="grid grid-cols-3 gap-2.5">
-        {pecas.map(([t, sub, cor], k) => (
-          <div
-            key={t}
-            className="flex flex-col gap-0.5 border-[1.2px] border-[#5E5750] px-2.5 py-2"
-            style={{ '--cu-cor': cor, animation: `cu-acende 6s ease-in-out ${k * 0.8}s infinite` } as CSSProperties}
-          >
-            <span className="text-[12.5px] font-semibold text-creme-100">{t}</span>
-            <span className="text-[10.5px] text-cacau-500">{sub}</span>
-          </div>
-        ))}
-      </div>
-      <Nota n={1}>Cada peça acende quando o servidor grava o evento correspondente desta sessão.</Nota>
-      <Nota n={2}>As cores contam o que houve:</Nota>
-      <div className="flex flex-wrap gap-3.5 pl-[30px] text-[12px] text-cacau-300">
-        <Cor cor="#A9C6A1" texto="deu certo" />
-        <Cor cor="#D9B07A" texto="defesa" />
-        <Cor cor="#E39A80" texto="erro" />
-        <Cor cor="#8FB8D9" texto="registro público" />
+      <Diagrama key={rodada} passos={passos} rotulo="Exemplo do raio-x: as mesmas peças do Por dentro" acesso="email" />
+      <div className="flex flex-col gap-2.5 px-1">
+        <Nota n={1}>Cada peça acende quando o servidor grava o evento correspondente da sua sessão.</Nota>
+        <Nota n={2}>A cor conta o que houve: ok, defesa, erro ou gravado na blockchain.</Nota>
       </div>
     </div>
   );
@@ -402,7 +414,7 @@ function ArteFalhas() {
       <ItemFalha titulo="Perdi o celular" selo="○ explicação e teste" cor="#8F8578" />
       <div className="mt-2.5 flex flex-col gap-1.5">
         <Nota n={1}>Toque num defeito para abrir.</Nota>
-        <Nota n={2}>O celular compra sozinho, um toque por segundo.</Nota>
+        <Nota n={2}>O celular compra sozinho, num ritmo que dá para acompanhar.</Nota>
         <Nota n={3}>Ou ligue a falha e faça a compra você mesmo.</Nota>
       </div>
     </div>

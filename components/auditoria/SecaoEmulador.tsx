@@ -157,7 +157,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   return (
     <section id="emulador" className="pt-16">
       <CabecalhoSecao numero="02" rotulo="Por dentro, ao vivo" titulo={<>Use o app real, ou tente quebrar. Veja a arquitetura reagir.</>}>
-        Escolha uma falha e toque em Reproduzir ao vivo: o celular compra sozinho, a falha acontece de verdade no servidor e o diagrama mostra onde
+        Escolha uma falha e toque em Simular falha ao vivo: o celular compra sozinho, a falha acontece de verdade no servidor e o diagrama mostra onde
         bateu e como o sistema se defendeu. Tudo o que aparece aqui vem do registro desta sessão.
       </CabecalhoSecao>
 

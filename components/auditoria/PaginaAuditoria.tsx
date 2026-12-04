@@ -4,7 +4,7 @@
 // 01 teste real (QR) · 02 celular emulado + raio-x ao vivo · 03 tente quebrar · 04 pessoas
 // · 05 pedido × entregue + placar. Uma única sessão de demonstração liga as seções.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { LogoGlina } from '@/components/linha';
 import { SecaoEmulador } from './SecaoEmulador';
@@ -41,6 +41,18 @@ const SECOES = [
 
 export function PaginaAuditoria() {
   const vivo = useAoVivo();
+  // Altura real da navegação, medida (muda com a quebra de linha no celular). A dobra da seção 01 e a
+  // faixa "Como usar" ocupam "a janela menos isto": com um número fixo sobrava uma tira clara da faixa
+  // seguinte espiando no pé da primeira tela.
+  const nav = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const medir = () => document.documentElement.style.setProperty('--altura-nav', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    const obs = new ResizeObserver(medir);
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
   const secaoAtual = useSecaoVisivel();
 
   return (
@@ -48,7 +60,7 @@ export function PaginaAuditoria() {
     // rolagem, para a navegação continuar "sticky".
     <div className="palco pagina-auditoria min-h-dvh overflow-x-clip">
       <style>{BARRA_DE_ROLAGEM}</style>
-      <nav className="sticky top-0 z-40 border-b border-white/10 bg-cacau-900/85 backdrop-blur">
+      <nav ref={nav} className="sticky top-0 z-40 border-b border-white/10 bg-cacau-900/85 backdrop-blur">
         <div className="mx-auto flex max-w-[1840px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 xl:px-10">
           {/* A marca precisa aparecer: logo maior que o resto do cabeçalho, com um fio separando o rótulo do desafio. */}
           <a href="#teste" className="flex items-center gap-3.5">

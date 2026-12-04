@@ -219,7 +219,7 @@ test('por dentro: escolher uma falha e reproduzir ao vivo — o celular compra s
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
   const painel = page.getByTestId('painel-caos');
-  await painel.getByRole('option', { name: /Webhook repetido/ }).click();
+  await painel.getByRole('button', { name: /Webhook repetido/ }).click();
   await painel.getByTestId('reproduzir-ao-vivo').click();
   // Sessão nova, falha ligada no servidor, app comprando sozinho no celular emulado, até o recibo.
   await expect(painel.getByTestId('piloto-estado')).toContainText('Pronto', { timeout: 90_000 });
