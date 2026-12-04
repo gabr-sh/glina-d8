@@ -16,8 +16,8 @@ export const AUDITORIA_3: Record<string, string> = {
   "A Verificação Glina confere a identidade de novo e a pessoa de confiança aprova. A Glina sozinha nunca chega ao quórum, e nenhum guardião consegue mover as cotas.":
     "Glina Verification checks the identity again and the trusted person approves. Glina alone never reaches the quorum, and no guardian can move the shares.",
   "Espera com as cotas bloqueadas": "Wait with the shares locked",
-  "Durante a espera ninguém resgata. O celular antigo vê o alerta e, se o pedido for de um golpista, cancela. Espera de teste: 20 segundos, só neste ensaio; no produto, 72 horas.":
-    "During the wait nobody can redeem. The old phone sees the alert and, if the request came from a scammer, cancels it. Test wait: 20 seconds, only in this rehearsal; in the product, 72 hours.",
+  "Durante a espera ninguém resgata. O celular antigo vê o alerta e, se o pedido for de um golpista, cancela. Espera de teste: 10 segundos, só neste ensaio; no produto, 72 horas.":
+    "During the wait nobody can redeem. The old phone sees the alert and, if the request came from a scammer, cancels it. Test wait: 10 seconds, only in this rehearsal; in the product, 72 hours.",
   "A chave é trocada": "The key is swapped",
   "Depois da espera, a chave nova entra e a perdida sai, na mesma operação. Mesmo endereço, mesmas cotas.":
     "After the wait, the new key comes in and the lost one leaves, in the same operation. Same address, same shares.",
@@ -39,7 +39,7 @@ export const AUDITORIA_3: Record<string, string> = {
   "Celular novo": "New phone",
   "sem acesso: a sessão caiu": "no access: the session dropped",
   "perdido · sessão ainda aberta": "lost · session still open",
-  "teste · 20 s": "test · 20 s",
+  "teste · 10 s": "test · 10 s",
   "▶ Começar o ensaio": "▶ Start the rehearsal",
   "Limpando os dois aparelhos…": "Resetting both devices…",
   "E se o pedido for de um golpista? Cancelar pelo celular antigo": "What if the request is from a scammer? Cancel from the old phone",

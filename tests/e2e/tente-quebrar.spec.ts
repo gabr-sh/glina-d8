@@ -65,7 +65,7 @@ test('perdi o celular: ensaio com dois aparelhos — compra, guardiões, cotas b
   await expect(ensaio.getByTestId('ensaio-fim')).toBeVisible({ timeout: 220_000 });
   // O resumo do fim diz o que aconteceu, com os números que os celulares mostraram.
   await expect(ensaio.getByTestId('ensaio-fim')).toContainText(/mesmas [\d,]+ cotas/);
-  await expect(ensaio.getByTestId('ensaio-fim')).toContainText('20 s de espera de teste');
+  await expect(ensaio.getByTestId('ensaio-fim')).toContainText('10 s de espera de teste');
   // O celular novo vê as cotas; o antigo pede para entrar de novo.
   await expect(page.frameLocator('iframe[title="Celular novo"]').getByTestId('investir')).toBeVisible();
   await expect(page.frameLocator('iframe[title="Celular antigo"]').getByText('entre primeiro')).toBeVisible();

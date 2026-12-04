@@ -49,7 +49,7 @@ import {
 } from '../rede/recuperacao';
 
 /** Espera de teste do ensaio com dois celulares no palco (o produto usa 72 h). */
-export const ESPERA_DO_ENSAIO_SEGUNDOS = 20;
+export const ESPERA_DO_ENSAIO_SEGUNDOS = 10;
 
 export const ESTADOS_RECUPERACAO = ['AGUARDANDO_APROVACOES', 'EM_ESPERA', 'EXECUTANDO', 'CONCLUIDA', 'CANCELADA'] as const;
 export type EstadoRecuperacao = (typeof ESTADOS_RECUPERACAO)[number];
@@ -386,7 +386,7 @@ export async function iniciarRecuperacao(
   const indiceAntigo = recuperacaoNaRedeReal() ? ((await indiceDoDono(conta, antigo.dono as Hex)) ?? antigo.indice) : antigo.indice;
 
   const id = novoId('rec_') + novoId();
-  // Ensaio do palco (dois celulares emulados): espera de TESTE de 20 s, só na rede simulada. Na rede
+  // Ensaio do palco (dois celulares emulados): espera de TESTE de 10 s, só na rede simulada. Na rede
   // real, a espera é a do contrato e não muda por pedido.
   const esperaTeste = p.ensaio && !recuperacaoNaRedeReal() ? ESPERA_DO_ENSAIO_SEGUNDOS : null;
   try {

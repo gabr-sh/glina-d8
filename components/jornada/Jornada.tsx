@@ -437,10 +437,12 @@ export function Jornada() {
 
   async function pagarNoBanco() {
     const r = await postar<{ pago: boolean; mensagem: string; avisoRecusado?: boolean }>('/api/banco/pagar', { txid: visao!.pix!.txid });
-    // Banco recusou (falha "pagamento não confirmado"): o piloto termina aqui, com a recusa na tela.
-    if (!r.pago && piloto) {
-      avisarFimDoPiloto(r.mensagem);
-      setPiloto(null);
+    // Banco recusou (falha "pagamento não confirmado"): a recusa fica na tela um instante; o palco
+    // desliga a falha e o piloto paga de novo, agora com o banco normal, até o recibo.
+    if (!r.pago && piloto && !defesaVista.current) {
+      defesaVista.current = true;
+      avisarDefesaAoPalco('o banco recusou e nada foi cobrado. A falha foi desligada: agora o pagamento passa.');
+      setTimeout(() => setBancoAberto(false), RITMO_DO_PILOTO_MS);
     }
     if (r.pago) {
       // Atualiza o estado antes de trocar de tela (evita mostrar "ainda não recebemos").
@@ -448,11 +450,11 @@ export function Jornada() {
       if (atual) setVisao(atual as VisaoPedido);
       setBancoAberto(false);
       irPara('acompanhando');
-      // Aviso falso barrado (falha "webhook forjado"): nada mais vai acontecer sozinho, então o piloto
-      // termina já, com o app mostrando que o Pix ainda não foi confirmado.
-      if (r.avisoRecusado && piloto) {
-        avisarFimDoPiloto('o aviso falso foi barrado e o pedido continua aguardando o Pix de verdade.');
-        setPiloto(null);
+      // Aviso falso barrado (falha "webhook forjado"): o app mostra que o Pix ainda não foi confirmado;
+      // o palco desliga a falha e o piloto volta ao Pix e paga de verdade, até o recibo.
+      if (r.avisoRecusado && piloto && !defesaVista.current) {
+        defesaVista.current = true;
+        avisarDefesaAoPalco('o aviso falso foi barrado e o pedido seguiu aguardando. A falha foi desligada: agora o Pix de verdade é pago.');
       }
     }
     return r;
@@ -469,6 +471,7 @@ export function Jornada() {
       const m = e.data as { fonte?: string; comando?: string; pagar?: boolean; email?: string; adulterar?: boolean } | undefined;
       if (m?.fonte !== 'glina-palco') return;
       if (m.comando === 'piloto') {
+        defesaVista.current = false;
         setPiloto({ pagar: m.pagar !== false, email: typeof m.email === 'string' ? m.email : undefined, adulterar: m.adulterar === true });
       }
       if (m.comando === 'parar') setPiloto(null);
@@ -477,8 +480,10 @@ export function Jornada() {
     return () => window.removeEventListener('message', aoReceber);
   }, []);
 
-  /** Desde quando o pedido está pendente na rede (o piloto encerra se a pendência durar). */
+  /** Desde quando o pedido está pendente na rede (o piloto chama o palco se a pendência durar). */
   const pendenteDesde = useRef<number | null>(null);
+  /** A defesa já apareceu nesta reprodução: o palco desligou a falha e o piloto segue até o fim. */
+  const defesaVista = useRef(false);
   /** O que o piloto "toca" em cada etapa. Atualizado a cada renderização (funções e estado atuais). */
   const acoesDoPiloto = useRef<Partial<Record<Etapa, () => void>>>({});
   useEffect(() => {
@@ -502,6 +507,10 @@ export function Jornada() {
       valor: () => void continuarComValor(),
       confirmar: () => void confirmar(),
       pix: () => setBancoAberto(true),
+      // Depois de uma defesa que deixa o pedido aguardando (aviso falso, banco recusou), volta ao Pix.
+      acompanhando: () => {
+        if (defesaVista.current && visao?.estado === 'AGUARDANDO_PAGAMENTO') irPara('pix', 'tras');
+      },
     };
   });
 
@@ -511,14 +520,18 @@ export function Jornada() {
       avisarFimDoPiloto(mensagem);
       setPiloto(null);
     };
-    // Rede fora do ar: a defesa é o próprio aviso de "dinheiro protegido". Esperar a rede voltar seria
-    // esperar para sempre (ela só volta quando a falha é desligada), então o piloto termina aqui.
+    // Rede fora do ar: a defesa é o próprio aviso de "dinheiro protegido". A rede só volta quando a falha
+    // é desligada; então, mostrado o aviso, o palco desliga a falha e o registro retoma sozinho até o recibo.
     // Se a pendência for só uma resposta perdida, a nova tentativa conclui em poucos segundos: por isso
-    // espera um pouco (contando desde a primeira vez que ficou pendente) antes de encerrar.
+    // espera um pouco (contando desde a primeira vez que ficou pendente) antes de chamar o palco.
     if (etapa === 'acompanhando' && (visao?.estado === 'EMISSAO_PENDENTE' || (visao?.estado === 'EMITINDO' && pendenteDesde.current))) {
       pendenteDesde.current ??= Date.now();
-      const resta = Math.max(0, 6000 - (Date.now() - pendenteDesde.current));
-      const t = setTimeout(() => encerrar('o app avisou que o dinheiro está protegido. Desligue a falha para ver o registro retomar sozinho.'), resta);
+      if (defesaVista.current) return;
+      const resta = Math.max(0, 4000 - (Date.now() - pendenteDesde.current));
+      const t = setTimeout(() => {
+        defesaVista.current = true;
+        avisarDefesaAoPalco('o app avisou que o dinheiro está protegido. A falha foi desligada: a rede volta e o registro termina sozinho.');
+      }, resta);
       return () => clearTimeout(t);
     }
     pendenteDesde.current = null;
@@ -1623,9 +1636,9 @@ function ValidadeCobranca({ expiraEm }: { expiraEm: string | Date | null }) {
 
 export { Cronometro };
 
-/** Ritmo do piloto automático: uma tela a cada 2,5 s. Rápido o bastante para a compra inteira caber em
- *  meio minuto, devagar o bastante para quem avalia ler a tela e ver a peça acender no diagrama. */
-const RITMO_DO_PILOTO_MS = 2500;
+/** Ritmo do piloto automático: uma tela a cada 1,5 s. A reprodução inteira (falha e desfecho) cabe em
+ *  meio minuto, devagar o bastante para quem avalia ver a peça acender no diagrama. */
+const RITMO_DO_PILOTO_MS = 1500;
 
 /** E-mail que o piloto automático digita no acesso por e-mail. */
 const EMAIL_DO_PILOTO = 'testedesafio@glina.com';
@@ -1634,6 +1647,15 @@ const EMAIL_DO_PILOTO = 'testedesafio@glina.com';
 function adulterarTexto<T extends string>(desafio: T): T {
   const ultimo = desafio.slice(-1);
   return (desafio.slice(0, -1) + (ultimo === '0' ? '1' : '0')) as T;
+}
+
+/** Conta ao palco que a defesa apareceu: ele desliga a falha e o piloto segue até o desfecho. */
+function avisarDefesaAoPalco(mensagem: string) {
+  try {
+    window.parent.postMessage({ fonte: 'glina-piloto', estado: 'defesa', mensagem }, location.origin);
+  } catch {
+    /* fora do palco: nada a fazer */
+  }
 }
 
 /** Conta ao palco que o piloto terminou (o palco só escuta mensagens vindas deste iframe). */

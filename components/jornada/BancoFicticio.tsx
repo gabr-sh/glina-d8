@@ -68,7 +68,7 @@ export function BancoFicticio({
   });
   useEffect(() => {
     if (!automatico || enviando || recusa) return;
-    const t = setTimeout(() => void (conectado ? toques.current.pagar() : toques.current.conectar()), 2000);
+    const t = setTimeout(() => void (conectado ? toques.current.pagar() : toques.current.conectar()), 1500);
     return () => clearTimeout(t);
   }, [automatico, conectado, enviando, recusa]);
 

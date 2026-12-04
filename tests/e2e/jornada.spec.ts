@@ -230,7 +230,9 @@ test('por dentro: escolher uma falha e reproduzir ao vivo — o celular compra s
   const href = await page.getByRole('link', { name: /Ver dados crus/ }).getAttribute('href');
   const dados = await (await page.request.get(href!)).json();
   expect(dados.entregas.map((e: { resultado: string }) => e.resultado).sort()).toEqual(['processado', 'repetido']);
-  expect(dados.caos.banco.duplicarWebhook).toBe(true);
+  // No fim, o palco desliga a falha; o que fica é o registro da defesa.
+  expect(dados.eventos.map((e: { tipo: string }) => e.tipo)).toContain('webhook_repetido_ignorado');
+  expect(dados.caos.banco.duplicarWebhook).toBe(false);
 });
 
 test('teste por e-mail: aceita qualquer e-mail válido, compra até o recibo e o mesmo e-mail volta à mesma conta', async ({ page }) => {
