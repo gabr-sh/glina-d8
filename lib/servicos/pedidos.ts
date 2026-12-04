@@ -11,6 +11,9 @@ import { idDeRede } from '../rede';
 import { lerCaos } from '../caos';
 import { config } from '../config';
 
+/** Falha de teste "cobrança vencida": curta o bastante para quem avalia ver o desfecho sem esperar. */
+export const SEGUNDOS_COBRANCA_CURTA = 8;
+
 export type Pedido = {
   id: string;
   codigo: string;
@@ -128,7 +131,7 @@ export async function confirmarConsentimento(
     await registrarEvento(q, { pedidoId: pedido.id, sessao: pedido.sessao_demo, tipo: 'kyc_ficticio_aprovado' });
 
     const txid = gerarTxid();
-    const expiracao = caos.banco.cobrancaCurta ? 20 : config.expiracaoCobrancaSegundos;
+    const expiracao = caos.banco.cobrancaCurta ? SEGUNDOS_COBRANCA_CURTA : config.expiracaoCobrancaSegundos;
     const cobranca = montarCobranca(txid, pedido.valor_centavos, expiracao, pedido.codigo);
     await transicionarPedido(
       q,

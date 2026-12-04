@@ -11,7 +11,7 @@ export type ConfigCaos = {
     valorDivergente: boolean; // paga R$ 0,01 a mais
     assinaturaInvalida: boolean; // webhook forjado (assinatura errada)
     recusarPagamento: boolean; // o banco recusa: nenhum webhook chega
-    cobrancaCurta: boolean; // a cobrança vence em 20 segundos
+    cobrancaCurta: boolean; // a cobrança vence em 8 segundos
   };
   rede: {
     indisponivel: boolean; // toda tentativa de emissão falha antes de enviar

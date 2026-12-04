@@ -436,7 +436,7 @@ export function Jornada() {
   }
 
   async function pagarNoBanco() {
-    const r = await postar<{ pago: boolean; mensagem: string }>('/api/banco/pagar', { txid: visao!.pix!.txid });
+    const r = await postar<{ pago: boolean; mensagem: string; avisoRecusado?: boolean }>('/api/banco/pagar', { txid: visao!.pix!.txid });
     // Banco recusou (falha "pagamento não confirmado"): o piloto termina aqui, com a recusa na tela.
     if (!r.pago && piloto) {
       avisarFimDoPiloto(r.mensagem);
@@ -448,6 +448,12 @@ export function Jornada() {
       if (atual) setVisao(atual as VisaoPedido);
       setBancoAberto(false);
       irPara('acompanhando');
+      // Aviso falso barrado (falha "webhook forjado"): nada mais vai acontecer sozinho, então o piloto
+      // termina já, com o app mostrando que o Pix ainda não foi confirmado.
+      if (r.avisoRecusado && piloto) {
+        avisarFimDoPiloto('o aviso falso foi barrado e o pedido continua aguardando o Pix de verdade.');
+        setPiloto(null);
+      }
     }
     return r;
   }
@@ -471,6 +477,8 @@ export function Jornada() {
     return () => window.removeEventListener('message', aoReceber);
   }, []);
 
+  /** Desde quando o pedido está pendente na rede (o piloto encerra se a pendência durar). */
+  const pendenteDesde = useRef<number | null>(null);
   /** O que o piloto "toca" em cada etapa. Atualizado a cada renderização (funções e estado atuais). */
   const acoesDoPiloto = useRef<Partial<Record<Etapa, () => void>>>({});
   useEffect(() => {
@@ -503,6 +511,17 @@ export function Jornada() {
       avisarFimDoPiloto(mensagem);
       setPiloto(null);
     };
+    // Rede fora do ar: a defesa é o próprio aviso de "dinheiro protegido". Esperar a rede voltar seria
+    // esperar para sempre (ela só volta quando a falha é desligada), então o piloto termina aqui.
+    // Se a pendência for só uma resposta perdida, a nova tentativa conclui em poucos segundos: por isso
+    // espera um pouco (contando desde a primeira vez que ficou pendente) antes de encerrar.
+    if (etapa === 'acompanhando' && (visao?.estado === 'EMISSAO_PENDENTE' || (visao?.estado === 'EMITINDO' && pendenteDesde.current))) {
+      pendenteDesde.current ??= Date.now();
+      const resta = Math.max(0, 6000 - (Date.now() - pendenteDesde.current));
+      const t = setTimeout(() => encerrar('o app avisou que o dinheiro está protegido. Desligue a falha para ver o registro retomar sozinho.'), resta);
+      return () => clearTimeout(t);
+    }
+    pendenteDesde.current = null;
     if (etapa === 'recibo' || etapa === 'falha' || erro) {
       const mensagem = etapa === 'recibo' ? 'recibo na tela.' : etapa === 'falha' ? 'o app mostrou o que aconteceu.' : 'o app mostrou um aviso.';
       const t = setTimeout(() => encerrar(mensagem), 0);
@@ -514,7 +533,7 @@ export function Jornada() {
     if (!acao) return;
     const t = setTimeout(acao, RITMO_DO_PILOTO_MS);
     return () => clearTimeout(t);
-  }, [piloto, etapa, slide, ocupado, bancoAberto, erro]);
+  }, [piloto, etapa, slide, ocupado, bancoAberto, erro, visao?.estado]);
 
   // Acompanhamento: consulta o estado até ficar final.
   useEffect(() => {

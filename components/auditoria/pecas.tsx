@@ -148,7 +148,7 @@ export function Marcos({ marcos, compacto = false }: { marcos: Marco[]; compacto
   );
 }
 
-export function Cronometro({ segundos, concluido, tamanho = 'g' }: { segundos: number | null; concluido?: boolean; tamanho?: 'g' | 'p' }) {
+export function Cronometro({ segundos, concluido, parada, tamanho = 'g' }: { segundos: number | null; concluido?: boolean; parada?: string | null; tamanho?: 'g' | 'p' }) {
   const dentro = segundos == null || segundos <= 60;
   const pct = segundos == null ? 0 : Math.min(100, (segundos / 60) * 100);
   return (
@@ -157,7 +157,7 @@ export function Cronometro({ segundos, concluido, tamanho = 'g' }: { segundos: n
         <span className="text-[11px] uppercase tracking-[0.14em] text-cacau-500">do Pix à cota</span>
         <span className={`font-numero font-medium tabular-nums ${tamanho === 'g' ? 'text-[30px]' : 'text-[22px]'} ${dentro ? 'text-[#A9C6A1]' : 'text-[#D9B07A]'}`}>
           {segundos == null ? '—' : `${virgula(segundos)} s`}
-          {concluido ? ' ✓' : ''}
+          {concluido ? ' ✓' : parada ? ' ■' : ''}
         </span>
       </div>
       <div className="mt-1 h-[3px] bg-white/10">
@@ -167,6 +167,11 @@ export function Cronometro({ segundos, concluido, tamanho = 'g' }: { segundos: n
         <span>0 s</span>
         <span>meta 60 s</span>
       </div>
+      {parada && (
+        <p className="mt-1.5 border-t border-white/10 pt-1.5 text-[11.5px] leading-snug text-[#D9B07A]" role="status" data-testid="cronometro-parado">
+          <b className="font-semibold">Cronômetro parado.</b> {parada}
+        </p>
+      )}
     </div>
   );
 }

@@ -84,7 +84,7 @@ const CAOS_BANCO: { chave: keyof ConfigCaos['banco']; titulo: string; defesa: st
   { chave: 'assinaturaInvalida', titulo: 'Webhook forjado', defesa: 'Assinatura não confere → 401, nada muda' },
   { chave: 'valorDivergente', titulo: 'Valor divergente', defesa: 'Paga R$ 0,01 a mais → devolução, sem cotas' },
   { chave: 'recusarPagamento', titulo: 'Pagamento recusado', defesa: 'Nenhum webhook → app nunca mostra sucesso' },
-  { chave: 'cobrancaCurta', titulo: 'Cobrança vence em 20 s', defesa: 'Pix tardio → expira e devolve' },
+  { chave: 'cobrancaCurta', titulo: 'Cobrança vence em 8 s', defesa: 'Pix tardio → expira e devolve' },
 ];
 const CAOS_REDE: { chave: keyof ConfigCaos['rede']; titulo: string; defesa: string }[] = [
   { chave: 'indisponivel', titulo: 'Rede indisponível', defesa: 'Fica pendente; desligue e veja retomar sozinho' },

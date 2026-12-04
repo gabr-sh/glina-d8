@@ -15,6 +15,8 @@ export type Entrega = (corpo: string, assinatura: string) => Promise<{ status: n
 export type ResultadoPagamento = {
   pago: boolean;
   mensagem: string;
+  /** O banco pagou, mas o aviso ao app foi recusado (assinatura falsa): o pedido continua aguardando. */
+  avisoRecusado?: boolean;
   entregas: Array<{ descricao: string; status: number; resposta: unknown }>;
 };
 
@@ -69,9 +71,12 @@ export async function pagarCobranca(ctx: Ctx, txid: string, entregar: Entrega): 
   }
 
   const aceito = entregas.some((e) => e.status === 200);
+  // Aviso falso (assinatura errada): o webhook não toca o pedido, mas fica no registro que ele foi barrado.
+  if (!aceito) await registrarEvento(ctx.db, { pedidoId: pedido.id, sessao: pedido.sessao_demo, tipo: 'aviso_recusado', detalhe: { entregas: entregas.map((e) => e.status) } });
   return {
     pago: true,
     mensagem: aceito ? 'Pix enviado.' : 'Pix enviado, mas o aviso ao app foi recusado.',
+    avisoRecusado: !aceito,
     entregas,
   };
 }

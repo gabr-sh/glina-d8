@@ -301,4 +301,21 @@ export const AUDITORIA_2: Record<string, string> = {
   "Vamos lá": "Let’s go",
   "Tutorial da seção Por dentro": "Inside section tutorial",
   "e": "and",
+  // Cronômetro parado na defesa e fim do piloto
+  "Cronômetro parado.": "Timer stopped.",
+  "Rede fora: o Pix chegou e o dinheiro ficou protegido. Desligue a falha para ver o registro retomar sozinho.":
+    "Network down: the Pix arrived and the money stayed protected. Turn the failure off to watch the registration resume on its own.",
+  "O Pix venceu: estado final, nenhuma cota. Um Pix pago depois é devolvido.": "The Pix expired: final state, no shares. A Pix paid afterwards is refunded.",
+  "Valor diferente do pedido: nenhuma cota, e o Pix volta para quem pagou.": "Amount differs from the order: no shares, and the Pix goes back to the payer.",
+  "A rede recusou o registro: nenhuma cota e o Pix é devolvido. Nada de sucesso falso.": "The network refused the registration: no shares and the Pix is refunded. No fake success.",
+  "Pedido recusado antes do Pix: nada foi cobrado.": "Order refused before the Pix: nothing was charged.",
+  "O banco recusou o pagamento: nenhum dinheiro saiu, nenhuma cota foi emitida.": "The bank refused the payment: no money left, no shares were issued.",
+  "A assinatura não confere com o texto: o servidor barrou antes de gerar o Pix.": "The signature doesn’t match the text: the server blocked it before creating the Pix.",
+  "Aviso de pagamento falso barrado: o pedido continua esperando o Pix de verdade.": "Fake payment notice blocked: the order keeps waiting for the real Pix.",
+  "o aviso falso foi barrado e o pedido continua aguardando o Pix de verdade.": "the fake notice was blocked and the order keeps waiting for the real Pix.",
+  "o app avisou que o dinheiro está protegido. Desligue a falha para ver o registro retomar sozinho.":
+    "the app said the money is protected. Turn the failure off to watch the registration resume on its own.",
+  "O banco recusou o pagamento. Nenhum dinheiro saiu da conta.": "The bank refused the payment. No money left the account.",
+  "Webhook forjado barrado": "Forged webhook blocked",
+  "assinatura errada → 401, o pedido não muda": "wrong signature → 401, the order doesn’t change",
 };

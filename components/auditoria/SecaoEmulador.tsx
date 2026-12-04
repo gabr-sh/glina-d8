@@ -151,12 +151,12 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   }, [etapaPiloto, falhaPiloto, respondeu]);
 
   // Rede fora do ar (de propósito) deixa a compra aguardando para sempre, como deve ser: depois de
-  // 75 s o painel encerra o piloto e explica, em vez de ficar "rodando" indefinidamente.
+  // 40 s o painel encerra o piloto e explica, em vez de ficar "rodando" indefinidamente.
   useEffect(() => {
     if (etapaPiloto !== 'rodando') return;
     const t = setTimeout(
       () => setPiloto((p) => p && p.etapa === 'rodando' ? { ...p, etapa: 'fim', mensagem: 'Pronto: o app ficou aguardando, como deveria. Veja o diagrama.' } : p),
-      75_000,
+      40_000,
     );
     return () => clearTimeout(t);
   }, [etapaPiloto]);
@@ -353,7 +353,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
               )}
             </div>
             <div className="area-passos flex flex-col gap-3 lg:shrink-0" style={largo ? { width: colunaCronometro } : undefined} data-tour="passos">
-              <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} />
+              <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} parada={vivo.parada?.motivo} />
               <JeitosDeEntrar acesso={acesso} />
             </div>
           </div>

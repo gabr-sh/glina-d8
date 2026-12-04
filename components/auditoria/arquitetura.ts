@@ -138,6 +138,8 @@ function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null, pedi
       return { ...base, no: 'banco', de: 'servidor', tom: 'info', carga: pedido ? `Pix ${reais(pedido.valorCentavos)}` : 'Pix', titulo: 'Banco recebeu o Pix', detalhe: 'webhook assinado a caminho' };
     case 'banco_recusou_pagamento':
       return { ...base, no: 'banco', de: 'servidor', tom: 'erro', titulo: 'Banco recusou o pagamento', detalhe: 'nenhum webhook: o app nunca mostra sucesso' };
+    case 'aviso_recusado':
+      return { ...base, no: 'webhook', de: 'banco', tom: 'erro', barrado: true, carga: '↯ HMAC ✕', titulo: 'Webhook forjado barrado', detalhe: 'assinatura errada → 401, o pedido não muda' };
     case 'webhook_repetido_ignorado':
       return { ...base, no: 'webhook', de: 'banco', tom: 'alerta', titulo: 'Webhook repetido bloqueado', detalhe: `mesmo endToEndId ${curto(String(d.endToEndId ?? ''), 12)} → nenhuma emissão nova` };
     case 'pix_apos_vencimento_devolvido':
@@ -290,7 +292,7 @@ export function marcosDaJornada(painel: Painel | null, telas: TelaAvisada[]): Ma
     { id: 'valor', titulo: 'Escolher o valor', sub: 'prévia com todos os custos', feito: !!atual },
     { id: 'assinar', titulo: 'Assinar em português', sub: 'o texto lido é o assinado', feito: tem('consentimento_verificado'), erro: tem('assinatura_recusada') },
     { id: 'pix', titulo: 'Pagar o Pix', sub: 'banco simulado', feito: tem('banco_pagou') || pago, erro: tem('banco_recusou') || estado === 'EXPIRADO' },
-    { id: 'webhook', titulo: 'Webhook confirma', sub: 'autêntico e uma vez só', feito: pago, erro: estado === 'VALOR_DIVERGENTE' },
+    { id: 'webhook', titulo: 'Webhook confirma', sub: 'autêntico e uma vez só', feito: pago, erro: estado === 'VALOR_DIVERGENTE' || tem('aviso_recusado') },
     { id: 'cadeia', titulo: 'Gravado na blockchain', sub: 'carteira criada sem aparecer', feito: estado === 'CONCLUIDO', erro: estado === 'FALHA_EMISSAO' || estado === 'EMISSAO_PENDENTE' },
     { id: 'recibo', titulo: 'Recibo com link auditável', sub: 'o que pagou, quantas cotas, onde conferir', feito: estado === 'CONCLUIDO' },
     { id: 'resgate', titulo: 'Resgate assinado', sub: 'a decisão aparece de propósito', feito: resgateFeito },

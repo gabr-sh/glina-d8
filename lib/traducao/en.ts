@@ -67,6 +67,7 @@ export const PADROES: [RegExp, Troca][] = [
   [/^pedido de resgate registrado \((.+)\)$/, 'redemption request recorded ($1)'],
   [/^pedido (\S+), registro (\S+)$/, 'order $1, record $2'],
   [/^Pix de volta (\S+)$/, 'Pix back $1'],
+  [/^Pronto: (.+)$/, (_, m) => `Done: ${DICIONARIO[m] ?? m}`],
   [/^Ir para o slide (\d+)$/, 'Go to slide $1'],
   [/^Passo (\d+) de (\d+): (.+)$/, (_, a, b, n) => `Step ${a} of ${b}: ${ETAPA[n] ?? n}`],
   [/^Cada cota vale (US\$ [\d.,]+)$/, 'Each share is worth $1'],
