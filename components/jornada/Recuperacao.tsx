@@ -36,7 +36,6 @@ export function Recuperacao() {
     if (pendente) consultarRecuperacao(pendente.id).then(setS, () => esquecerRecuperacao());
     // Demonstração no mesmo navegador: sugere o e-mail do último acesso por e-mail.
     const a = lerAcesso();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (a?.tipo === 'local' && a.email) setIdent(a.email);
   }, []);
 

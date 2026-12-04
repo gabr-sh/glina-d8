@@ -32,7 +32,6 @@ export function Protecao() {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     carregar();
     biometriaDisponivel().then(setTemBiometria);
   }, [carregar]);

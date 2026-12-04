@@ -97,14 +97,22 @@ const PEDIDO: { nivel: string; linhas: Linha[] }[] = [
       },
       {
         pedido: 'Recuperação de acesso',
-        entregue: 'Passkey sincronizada pelo sistema do celular e tela “Perdi o celular”. Falta um segundo dono (guardião) da conta.',
-        prova: [{ texto: 'falha: perdi o celular', href: '#falhas' }],
+        entregue:
+          'Segundo aparelho como outra dona da conta e recuperação por contrato (GlinaRecoveryController): 2 de 3 guardiões, espera de 72 h com as cotas bloqueadas, cancelamento e troca da chave perdida na mesma transação. Os guardiões não movem cotas. Testado no contrato e no app em rede simulada; falta publicar na Base Sepolia.',
+        prova: [
+          { texto: 'falha: perdi o celular', href: '#falhas' },
+          { texto: 'docs/glina-recovery-settlement.md', href: `${REPO}/blob/main/docs/glina-recovery-settlement.md` },
+        ],
         status: 'parcial',
       },
       {
         pedido: 'Liquidação atômica',
-        entregue: 'Aprovação da conta e emissão numa única transação; entre Pix e rede, compensação explícita com devolução.',
-        prova: [{ texto: 'falha: liquidação atômica', href: '#falhas' }],
+        entregue:
+          'Aprovação de elegibilidade e emissão na mesma transação, só com as atestações de compliance e de pagamento. O Pix fica em saldo segregado até a emissão estar num bloco final; falha definitiva vira devolução rastreada ao Pix original. Testado no contrato e no servidor; falta publicar o v2 na Base Sepolia.',
+        prova: [
+          { texto: 'falha: liquidação atômica', href: '#falhas' },
+          { texto: 'docs/glina-recovery-settlement.md', href: `${REPO}/blob/main/docs/glina-recovery-settlement.md` },
+        ],
         status: 'parcial',
       },
     ],

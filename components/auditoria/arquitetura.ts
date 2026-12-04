@@ -160,6 +160,32 @@ function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null, pedi
       if (para === 'RECUSADO') return { ...base, no: 'servidor', tom: 'erro', titulo: 'Pedido recusado', detalhe: trans };
       return { ...base, no: 'servidor', tom: 'info', titulo: para || e.tipo, detalhe: trans };
     }
+    // Glina Settlement
+    case 'liquidacao_atestada':
+      return { ...base, no: 'servidor', tom: 'ok', carga: '✍✍ 2 atestações', titulo: 'Liquidação atestada', detalhe: 'compliance + pagamento (chaves diferentes) assinam os termos exatos' };
+    case 'atestacao_recusada':
+      return { ...base, no: 'servidor', tom: 'erro', titulo: 'Atestação recusada', detalhe: 'Pix ou cadastro não conferem: nenhuma emissão' };
+    case 'repasse_liberado':
+      return { ...base, no: 'banco', de: 'servidor', tom: 'ok', carga: 'repasse', titulo: 'Repasse liberado', detalhe: 'só depois de o bloco da emissão ficar final' };
+    case 'devolucao_solicitada':
+      return { ...base, no: 'servidor', tom: 'alerta', titulo: 'Devolução pedida', detalhe: `presa ao Pix original ${curto(String(d.endToEndOriginal ?? ''), 12)} · uma só` };
+    case 'devolucao_enviada_ao_psp':
+      return { ...base, no: 'banco', de: 'servidor', tom: 'alerta', carga: 'devolver', titulo: 'Devolução no PSP', detalhe: 'pedir não é devolver: aguardando confirmação' };
+    case 'devolucao_concluida':
+      return { ...base, no: 'banco', tom: 'ok', titulo: 'Devolução concluída', detalhe: 'o PSP confirmou' };
+    // Glina Recovery
+    case 'recuperacao_solicitada':
+      return { ...base, no: 'servidor', de: 'celular', tom: 'alerta', carga: '🔑 chave nova', titulo: 'Recuperação pedida', detalhe: 'aguardando 2 de 3 guardiões' };
+    case 'identidade_verificada':
+      return { ...base, no: 'servidor', tom: 'info', titulo: 'Identidade conferida', detalhe: 'Verificação Glina (simulada na demonstração)' };
+    case 'guardiao_aprovou':
+      return { ...base, no: 'blockchain', de: 'servidor', tom: 'cadeia', titulo: 'Guardião aprovou', detalhe: `${String(d.papel ?? '')} · assinatura presa à chave nova, à antiga e ao nonce` };
+    case 'recuperacao_em_espera':
+      return { ...base, no: 'blockchain', tom: 'alerta', titulo: 'Espera de segurança', detalhe: 'cotas bloqueadas · dá para cancelar' };
+    case 'recuperacao_cancelada':
+      return { ...base, no: 'blockchain', tom: 'ok', titulo: 'Recuperação cancelada', detalhe: 'nada mudou na conta · cotas liberadas' };
+    case 'recuperacao_concluida':
+      return { ...base, no: 'blockchain', tom: 'ok', titulo: 'Chave trocada', detalhe: 'a nova entrou e a perdida saiu, na mesma transação' };
     default:
       return { ...base, no: 'servidor', tom: 'info', titulo: e.tipo.replaceAll('_', ' ') };
   }
