@@ -228,12 +228,16 @@ export function Recuperacao() {
 
         {emEspera && (
           <section className="l-escuro mt-6 p-4" data-testid="recuperacao-espera">
-            <span className="l-rotulo text-pessego-300">Espera de segurança</span>
+            <span className="l-rotulo text-pessego-300">{s.esperaDeTeste ? 'Espera de segurança · teste' : 'Espera de segurança'}</span>
             <p className="mt-1 font-numero text-[40px] tabular-nums text-creme-100" data-testid="contagem-recuperacao">
               {s.estado === 'EXECUTANDO' ? 'trocando…' : minutos}
             </p>
             <p className="mt-1 text-[15.5px] leading-snug text-creme-200">
-              {s.rede === 'simulada' && s.esperaSegundos ? `Na demonstração, ${textoEspera(s.esperaSegundos)}; no produto, 72 horas. ` : ''}
+              {s.esperaDeTeste
+                ? `Espera de teste: ${textoEspera(s.esperaSegundos ?? 5)}, só neste ensaio; no produto, 72 horas. `
+                : s.rede === 'simulada' && s.esperaSegundos
+                  ? `Na demonstração, ${textoEspera(s.esperaSegundos)}; no produto, 72 horas. `
+                  : ''}
               Enquanto isso, as cotas ficam bloqueadas: ninguém resgata. Se o pedido não for seu, qualquer aparelho da pessoa ainda conectado pode cancelar.
             </p>
           </section>

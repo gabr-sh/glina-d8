@@ -15,6 +15,8 @@ export const POST = rota(async (req: Request) => {
     chavePublica: c.chavePublica,
     tipo: c.tipo === 'local' ? 'local' : 'passkey',
     sessao,
+    // O celular novo do ensaio do palco se identifica (lib/cliente/aparelho.ts): espera de teste.
+    ensaio: req.headers.get('x-glina-aparelho') === 'novo',
   });
   return ok(r, 201);
 });

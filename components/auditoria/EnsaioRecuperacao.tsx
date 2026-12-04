@@ -31,7 +31,7 @@ const ETAPAS = [
   {
     id: 'bloqueio',
     titulo: 'Espera com as cotas bloqueadas',
-    explica: 'Durante a espera ninguém resgata. O celular antigo vê o alerta e, se o pedido for de um golpista, cancela. No produto, 72 horas.',
+    explica: 'Durante a espera ninguém resgata. O celular antigo vê o alerta e, se o pedido for de um golpista, cancela. Espera de teste: 5 segundos, só neste ensaio; no produto, 72 horas.',
   },
   { id: 'troca', titulo: 'A chave é trocada', explica: 'Depois da espera, a chave nova entra e a perdida sai, na mesma operação. Mesmo endereço, mesmas cotas.' },
   { id: 'entrar', titulo: 'Acesso restaurado', explica: 'O celular novo vê as mesmas cotas. O antigo perde até a sessão que estava aberta.' },
@@ -323,6 +323,7 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
                   <li key={e.id} className={`border-l-2 px-3 py-1.5 ${agora ? 'border-pessego-400 bg-pessego-500/[0.12]' : feito ? 'border-[#7FA37A]' : 'border-white/10'}`}>
                     <div className={`text-[13.5px] font-semibold ${agora ? 'text-creme-50' : feito ? 'text-[#A9C6A1]' : 'text-cacau-500'}`}>
                       {feito ? '✓' : agora ? '●' : '○'} {i + 1}. {e.titulo}
+                      {e.id === 'bloqueio' && <span className="ml-2 text-[11px] font-normal uppercase tracking-[0.1em] text-[#D9B07A]">teste · 5 s</span>}
                       {agora && e.id === 'bloqueio' && contagem ? <span className="ml-2 font-numero tabular-nums text-[#D9B07A]">{contagem}</span> : null}
                     </div>
                     {agora && <p className="mt-0.5 text-[12.5px] leading-snug text-cacau-300">{e.explica}</p>}

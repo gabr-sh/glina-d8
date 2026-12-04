@@ -15,7 +15,7 @@ const PAPEL = {
   glina: { nome: 'Verificação Glina', detalhe: 'Só aprova depois de conferir a sua identidade de novo.' },
 } as const;
 
-export const textoEspera = (s: number) => (s >= 3600 ? `${Math.round(s / 3600)} h` : `${Math.max(1, Math.round(s / 60))} min`);
+export const textoEspera = (s: number) => (s >= 3600 ? `${Math.round(s / 3600)} h` : s < 60 ? `${s} s` : `${Math.round(s / 60)} min`);
 
 export function Protecao() {
   const [estado, setEstado] = useState<EstadoProtecao | null>(null);
@@ -71,7 +71,7 @@ export function Protecao() {
           <Aviso tom="erro">
             <b>Alguém pediu para recuperar o acesso a esta conta.</b>{' '}
             {pedido.estado === 'EM_ESPERA'
-              ? `Suas cotas estão bloqueadas durante a espera (faltam ${textoEspera(pedido.segundosRestantes ?? 0)}).`
+              ? `Suas cotas estão bloqueadas durante a espera (faltam ${textoEspera(pedido.segundosRestantes ?? 0)}${pedido.esperaDeTeste ? ', espera de teste' : ''}).`
               : `Aprovações: ${pedido.aprovacoes.length} de ${pedido.quorum}.`}{' '}
             Se não foi você, cancele agora: este aparelho ainda é uma chave da conta.
           </Aviso>

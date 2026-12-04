@@ -48,6 +48,9 @@ import {
   type PedidoRecuperacao,
 } from '../rede/recuperacao';
 
+/** Espera de teste do ensaio com dois celulares no palco (o produto usa 72 h). */
+export const ESPERA_DO_ENSAIO_SEGUNDOS = 5;
+
 export const ESTADOS_RECUPERACAO = ['AGUARDANDO_APROVACOES', 'EM_ESPERA', 'EXECUTANDO', 'CONCLUIDA', 'CANCELADA'] as const;
 export type EstadoRecuperacao = (typeof ESTADOS_RECUPERACAO)[number];
 export type Papel = 'emergencia' | 'confianca' | 'glina';
@@ -72,6 +75,7 @@ type Config = { endereco_conta: string; usuario_id: string; guardioes: { papel: 
 
 export type Recuperacao = {
   id: string;
+  espera_teste_segundos: number | null;
   endereco_conta: string;
   usuario_id: string;
   sessao_demo: string | null;
@@ -173,6 +177,7 @@ function resumo(r: Recuperacao) {
     quorum: QUORUM,
     identidadeVerificada: !!r.identidade_verificada_em,
     executavelEm: r.executavel_em,
+    esperaDeTeste: r.espera_teste_segundos != null,
     segundosRestantes: restante,
     cotasBloqueadas: r.estado === 'EM_ESPERA' || r.estado === 'EXECUTANDO',
     txHashes: r.tx_hashes,
@@ -361,7 +366,7 @@ async function cancelar(q: Consulta, u: Usuario, por: 'conta' | 'guardioes', txH
 /** Abre o pedido: quem perdeu tudo cria uma chave nova NESTE aparelho e diz qual é a conta. */
 export async function iniciarRecuperacao(
   ctx: Ctx,
-  p: { identificador: string; credencialId: string; chavePublica: string; tipo: 'passkey' | 'local'; sessao: string | null },
+  p: { identificador: string; credencialId: string; chavePublica: string; tipo: 'passkey' | 'local'; sessao: string | null; ensaio?: boolean },
 ) {
   if (!recuperacaoDisponivel()) throw new ErroNegocio('A recuperação ainda não está publicada nesta rede.', 409, 'indisponivel');
   const ident = p.identificador.trim().toLowerCase();
@@ -381,12 +386,15 @@ export async function iniciarRecuperacao(
   const indiceAntigo = recuperacaoNaRedeReal() ? ((await indiceDoDono(conta, antigo.dono as Hex)) ?? antigo.indice) : antigo.indice;
 
   const id = novoId('rec_') + novoId();
+  // Ensaio do palco (dois celulares emulados): espera de TESTE de 5 s, só na rede simulada. Na rede
+  // real, a espera é a do contrato e não muda por pedido.
+  const esperaTeste = p.ensaio && !recuperacaoNaRedeReal() ? ESPERA_DO_ENSAIO_SEGUNDOS : null;
   try {
     await ctx.db.query(
       `INSERT INTO recuperacoes (id, endereco_conta, usuario_id, sessao_demo, estado, novo_dono, nova_credencial_id, nova_chave_publica, novo_tipo,
-                                 indice_antigo, dono_antigo, nonce)
-       VALUES ($1, $2, $3, $4, 'AGUARDANDO_APROVACOES', $5, $6, $7, $8, $9, $10, $11)`,
-      [id, u.endereco, u.id, p.sessao, novoDono, p.credencialId, p.chavePublica, p.tipo, indiceAntigo, antigo.dono, nonce],
+                                 indice_antigo, dono_antigo, nonce, espera_teste_segundos)
+       VALUES ($1, $2, $3, $4, 'AGUARDANDO_APROVACOES', $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [id, u.endereco, u.id, p.sessao, novoDono, p.credencialId, p.chavePublica, p.tipo, indiceAntigo, antigo.dono, nonce, esperaTeste],
     );
   } catch {
     throw new ErroNegocio('Já existe um pedido de recuperação em andamento para esta conta.', 409, 'em_andamento');
@@ -452,7 +460,7 @@ async function aprovar(ctx: Ctx, id: string, papel: 'glina' | 'confianca') {
     if (atual.estado !== 'AGUARDANDO_APROVACOES' || atual.aprovacoes.some((a) => a.papel === papel)) return resumoPublico(atual);
     const aprovacoes = [...atual.aprovacoes, aprovacao];
     const quorum = aprovacoes.length >= cfg.quorum;
-    const executavelEm = quorum ? (executavelEmRede ? new Date(executavelEmRede * 1000) : new Date(Date.now() + cfg.espera_segundos * 1000)) : null;
+    const executavelEm = quorum ? (executavelEmRede ? new Date(executavelEmRede * 1000) : new Date(Date.now() + (atual.espera_teste_segundos ?? cfg.espera_segundos) * 1000)) : null;
     await q.query(
       `UPDATE recuperacoes SET aprovacoes = $2, estado = $3, executavel_em = $4, tx_hashes = tx_hashes || $5::jsonb, atualizado_em = now() WHERE id = $1`,
       [id, JSON.stringify(aprovacoes), quorum ? 'EM_ESPERA' : 'AGUARDANDO_APROVACOES', executavelEm, JSON.stringify(txHash ? [txHash] : [])],
@@ -523,7 +531,7 @@ export async function avancarRecuperacao(ctx: Ctx, id: string) {
 
 function resumoPublico(r: Recuperacao) {
   const c = r.endereco_conta;
-  return { ...resumo(r), conta: c.slice(0, 6) + '…' + c.slice(-4), rede: rede(), esperaSegundos: config.recuperacaoEsperaSegundos };
+  return { ...resumo(r), conta: c.slice(0, 6) + '…' + c.slice(-4), rede: rede(), esperaSegundos: r.espera_teste_segundos ?? config.recuperacaoEsperaSegundos };
 }
 
 /** Status para quem está recuperando (o id do pedido, longo e aleatório, é a credencial dele). */

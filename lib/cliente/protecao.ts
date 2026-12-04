@@ -38,6 +38,8 @@ export type SituacaoRecuperacao = {
   conta?: string;
   rede?: 'real' | 'simulada';
   esperaSegundos?: number;
+  /** Espera curta de teste (ensaio do palco com dois celulares). */
+  esperaDeTeste?: boolean;
 };
 
 /** Prepara, autoriza com a chave deste aparelho e confirma uma mudança na conta. */

@@ -78,6 +78,25 @@ describe('Glina Recovery · segundo aparelho', () => {
 });
 
 describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () => {
+  it('ensaio do palco: espera de teste de 5 s, marcada como teste; fora do ensaio, a espera configurada', async () => {
+    const ctx = await novoCtx();
+    for (const ensaio of [true, false]) {
+      const inv = await comRecuperacaoAtiva(ctx);
+      const nova = chaveNova();
+      const r = await iniciarRecuperacao(ctx, { identificador: inv.usuario.endereco, credencialId: nova.credencialId, chavePublica: nova.chavePublica, tipo: 'local', sessao: null, ensaio });
+      await verificarIdentidade(ctx, r.id);
+      const s = await aprovarPelaPessoaDeConfianca(ctx, r.id);
+      expect(s.estado).toBe('EM_ESPERA');
+      expect(s.esperaDeTeste).toBe(ensaio);
+      if (ensaio) {
+        expect(s.esperaSegundos).toBe(5);
+        expect(s.segundosRestantes).toBeLessThanOrEqual(5);
+      } else {
+        expect(s.segundosRestantes).toBeGreaterThan(5);
+      }
+    }
+  });
+
   it('recuperação completa: mesma conta, chave nova, cotas bloqueadas só durante a espera, aparelho perdido perde a sessão', async () => {
     const ctx = await novoCtx();
     const inv = await comRecuperacaoAtiva(ctx);

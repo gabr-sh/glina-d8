@@ -233,6 +233,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS recuperacoes_ativa_idx ON recuperacoes (endere
 ALTER TABLE donos_conta ADD COLUMN IF NOT EXISTS chave_publica TEXT;
 ALTER TABLE recuperacao_config ADD COLUMN IF NOT EXISTS nonce INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS identidade_verificada_em TIMESTAMPTZ;
+-- Ensaio do palco (só na rede simulada): espera curta de teste, marcada como teste na tela.
+ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS espera_teste_segundos INTEGER;
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS sessoes_validas_desde TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS donos_conta_credencial_idx ON donos_conta (credencial_id) WHERE ativo;
 `;
