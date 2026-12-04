@@ -240,7 +240,7 @@ test('seção 3: a falha é contada etapa por etapa, com legenda e resumo no fim
   await expect(secao.getByTestId('resumo-falha')).toHaveCount(0);
 });
 
-test('teste por e-mail: só aceita @gmail.com, explica por que o padrão é o rosto e compra até o recibo', async ({ page }) => {
+test('teste por e-mail: aceita qualquer e-mail válido, compra até o recibo e o mesmo e-mail volta à mesma conta', async ({ page }) => {
   // Sem autenticador virtual: é o caminho de quem avalia num computador sem biometria.
   const sessao = 'E2EMAIL';
   await page.goto(`/app?s=${sessao}`);
@@ -248,9 +248,10 @@ test('teste por e-mail: só aceita @gmail.com, explica por que o padrão é o ro
   await page.getByTestId('usar-email').click();
 
   const continuar = page.getByTestId('continuar-email');
-  await page.getByTestId('email').fill('jurado@hotmail.com');
+  // Sem domínio completo não passa; qualquer provedor passa (antes era só @gmail.com).
+  await page.getByTestId('email').fill('jurado@hotmail');
   await expect(continuar).toBeDisabled();
-  await page.getByTestId('email').fill('Jurado.Teste@gmail.com');
+  await page.getByTestId('email').fill('Jurado.Teste@hotmail.com');
   await expect(continuar).toBeEnabled();
   await page.getByTestId('por-que-rosto').locator('summary').click();
   await expect(page.getByTestId('por-que-rosto')).toContainText('nunca sai dele');
@@ -274,6 +275,18 @@ test('teste por e-mail: só aceita @gmail.com, explica por que o padrão é o ro
   const painel = await (await page.request.get(`/api/painel/${sessao}`)).json();
   expect(painel.eventos.some((e: { tipo: string; detalhe?: { tipo?: string } }) => e.tipo === 'acesso_criado' && e.detalhe?.tipo === 'email')).toBe(true);
   // E recusa e-mail fora do formato, mesmo chamado direto.
-  const r = await page.request.post('/api/sessao/registrar', { data: { credencialId: 'email-x', chavePublica: '0xabc', tipo: 'local', email: 'a@yahoo.com' } });
+  const r = await page.request.post('/api/sessao/registrar', { data: { credencialId: 'email-x', chavePublica: '0xabc', tipo: 'local', email: 'isto-nao-e-email' } });
   expect(r.status()).toBe(400);
+
+  // Um e-mail = uma conta: sai ("Não é você?"), entra de novo com o mesmo e-mail e as cotas estão lá.
+  await page.goto(`/app?s=${sessao}`);
+  await page.getByRole('button', { name: /Não é você/ }).click();
+  await passarBoasVindas(page);
+  await page.getByTestId('usar-email').click();
+  await page.getByTestId('email').fill('jurado.teste@hotmail.com');
+  await page.getByTestId('continuar-email').click();
+  await expect(page.getByTestId('valor')).toBeVisible();
+  await expect(page.getByText('Que bom te ver de novo')).toBeVisible();
+  const posicao = await (await page.request.get('/api/posicao')).json();
+  expect(posicao.cotasMicro).toBeGreaterThan(0);
 });

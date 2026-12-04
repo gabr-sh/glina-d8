@@ -25,6 +25,8 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const chaveIframe = `${vivo.sessao}-${vivo.geracao}-${recarga}`;
 
   const passos = useMemo(() => passosAoVivo(vivo.painel, vivo.telas), [vivo.painel, vivo.telas]);
+  // Último passo com transação na rede (emissão ou resgate) desta sessão.
+  const ultimaGravacao = useMemo(() => [...passos].reverse().find((p) => p.link)?.link ?? null, [passos]);
   const marcos = marcosDaJornada(vivo.painel, vivo.telas);
   const telaAtual = vivo.telas[vivo.telas.length - 1];
   const acesso = acessoDaSessao(vivo.painel, vivo.telas);
@@ -205,10 +207,40 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
             <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Registro passo a passo</span>
             <span className="text-[11px] text-cacau-500">{passos.length} passos</span>
           </div>
+          <RegistrosNaRede contrato={vivo.placar?.contratoLink ?? null} ultimaGravacao={ultimaGravacao} rede={vivo.placar?.rede} />
           <Registro passos={passos} alto={expandido ? 9999 : alturaRegistro} />
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * Atalhos fixos para conferir na rede, acima do registro. Antes o link só aparecia dentro do
+ * diagrama, depois da compra, e passava despercebido (retorno da mentoria). O contrato fica
+ * sempre visível; a última gravação aparece assim que a sessão grava algo.
+ */
+function RegistrosNaRede({ contrato, ultimaGravacao, rede }: { contrato: string | null; ultimaGravacao: string | null; rede?: string }) {
+  if (!contrato) {
+    return (
+      <p className="mb-3 border-l-2 border-[#8FB8D9]/40 pl-3 text-[12.5px] text-cacau-300">
+        {rede ? `${rede}: ` : ''}sem contrato público nesta execução. No site publicado, os links da Base Sepolia aparecem aqui.
+      </p>
+    );
+  }
+  return (
+    <div className="mb-3 flex flex-wrap gap-2 text-[13px]" data-testid="registros-na-rede">
+      <a href={contrato} target="_blank" rel="noreferrer" className="border border-[#8FB8D9]/50 px-2.5 py-1 text-[#8FB8D9] hover:bg-[#8FB8D9]/10">
+        ⛓ Contrato da cota na Base Sepolia ↗
+      </a>
+      {ultimaGravacao ? (
+        <a href={ultimaGravacao} target="_blank" rel="noreferrer" className="border border-[#8FB8D9] bg-[#8FB8D9]/15 px-2.5 py-1 font-semibold text-[#BFD8EC] hover:bg-[#8FB8D9]/25">
+          Última gravação desta sessão ↗
+        </a>
+      ) : (
+        <span className="px-2.5 py-1 text-cacau-500">a transação desta compra aparece aqui</span>
+      )}
+    </div>
   );
 }
 
@@ -234,7 +266,7 @@ function JeitosDeEntrar({ acesso }: { acesso: TipoAcesso | null }) {
         </div>
         <div className={`px-2.5 py-2 ring-1 ${email ? 'bg-[#D9B07A]/15 ring-[#D9B07A]/60' : 'ring-white/10'}`}>
           <div className="font-semibold text-creme-50">✉ E-mail (teste)</div>
-          <div className="text-cacau-300">qualquer @gmail.com · chave no navegador</div>
+          <div className="text-cacau-300">qualquer e-mail · chave no navegador</div>
         </div>
       </div>
       {email && (

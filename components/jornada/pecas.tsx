@@ -41,14 +41,26 @@ export function Moldura({
           {cronometro != null && <Cronometro inicio={cronometro} />}
         </header>
         <main className="flex flex-1 flex-col">{children}</main>
-        {!base && (
-          <footer className="mt-8 text-center text-[12px] leading-snug text-cacau-500">
-            Demonstração do Hacklab Glina 2026 · valores e pagamentos fictícios
-          </footer>
-        )}
       </div>
-      {base}
+      {/* Telas com bloco grafite fixo no pé (ex.: Valor) já fecham a página; nelas o rodapé ficaria
+          colado em outra faixa escura, então não aparece. */}
+      {base ?? <RodapeDemo />}
     </div>
+  );
+}
+
+/**
+ * Faixa grafite no fim da página, no mesmo tom do botão principal. Fecha a tela como um app
+ * fecha e deixa o aviso de "dados fictícios" sempre no mesmo lugar, em todas as telas.
+ */
+export function RodapeDemo() {
+  return (
+    <footer
+      className="bg-tinta px-[22px] pt-4 text-center text-[12px] leading-snug text-cacau-300"
+      style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+    >
+      Demonstração do Hacklab Glina 2026 · valores e pagamentos fictícios
+    </footer>
   );
 }
 

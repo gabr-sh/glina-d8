@@ -10,16 +10,17 @@ import { LogoGlina } from '@/components/linha';
 import { SecaoEmulador } from './SecaoEmulador';
 import { SecaoEntrega } from './SecaoEntrega';
 import { SecaoFalhas } from './SecaoFalhas';
-import { SecaoPessoas } from './SecaoPessoas';
+import { SecaoPessoas, TEM_ESTUDO } from './SecaoPessoas';
 import { SecaoTeste } from './SecaoTeste';
 import { useAoVivo } from './useAoVivo';
 
 const REPO = 'https://github.com/gabr-sh/glina-d8';
+// "Pessoas" só entra na navegação quando data/estudo.json tem participantes (ver SecaoPessoas).
 const SECOES = [
   { id: 'teste', rotulo: 'Teste' },
   { id: 'emulador', rotulo: 'Por dentro' },
   { id: 'falhas', rotulo: 'Tente quebrar' },
-  { id: 'pessoas', rotulo: 'Pessoas' },
+  ...(TEM_ESTUDO ? [{ id: 'pessoas', rotulo: 'Pessoas' }] : []),
   { id: 'entrega', rotulo: 'Pedido × entregue' },
 ];
 
@@ -62,7 +63,7 @@ export function PaginaAuditoria() {
         <SecaoEmulador vivo={vivo} />
         <SecaoFalhas vivo={vivo} />
         <SecaoPessoas />
-        <SecaoEntrega placar={vivo.placar} />
+        <SecaoEntrega placar={vivo.placar} numero={TEM_ESTUDO ? '05' : '04'} />
 
         <footer className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6 text-[13px] text-cacau-300">
           <span>Hacklab Glina 2026 · Desafio 08 · dados, pagamentos e cotas fictícios · rede de teste ({vivo.placar?.rede ?? '…'})</span>

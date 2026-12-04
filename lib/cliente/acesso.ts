@@ -5,23 +5,26 @@
 //   (no iPhone, fica no Chaves do iCloud e acompanha a pessoa num aparelho novo).
 // - Modo sem biometria (só demonstração): uma chave guardada neste navegador, para quem avalia
 //   num computador sem leitor biométrico. Fica claramente identificado na tela.
-// - E-mail (teste): o mesmo modo sem biometria, com um e-mail fictício @gmail.com como rótulo.
-//   Pedido da mentoria, para o jurado testar sem Face ID. A tela explica por que o padrão é o rosto.
+// - E-mail (teste): o mesmo modo sem biometria, com qualquer e-mail (pode ser inventado) como nome
+//   da conta. Pedido da mentoria, para o jurado testar sem Face ID. A tela explica por que o padrão
+//   é o rosto. Cada e-mail tem a sua chave guardada aqui; voltar com o mesmo e-mail volta à mesma conta.
 
 import { WebAuthnP256, Signature } from 'ox';
 import type { Hex } from 'viem';
 import { createWebAuthnCredential } from 'viem/account-abstraction';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import type { AssinaturaCliente } from '../autenticacao';
+import { EMAIL_DE_TESTE, normalizarEmail } from '../emailDeTeste';
 
 const CHAVE = 'glina-acesso-v1';
+/** Chaves dos acessos por e-mail deste navegador, por endereço. A "atual" continua em CHAVE. */
+const CHAVE_EMAILS = 'glina-acessos-email-v1';
 
 export type AcessoLocal =
   | { tipo: 'passkey'; credencialId: string; chavePublica: Hex }
   | { tipo: 'local'; credencialId: string; chavePrivada: Hex; endereco: Hex; email?: string };
 
-/** Mesmo formato que o servidor aceita (lib/servicos/usuarios.ts → EMAIL_DE_TESTE). */
-export const EMAIL_DE_TESTE = /^[a-z0-9._%+-]{1,64}@gmail\.com$/i;
+export { EMAIL_DE_TESTE };
 
 export function lerAcesso(): AcessoLocal | null {
   try {
@@ -123,9 +126,53 @@ export async function entrar() {
 
 export { postar };
 
-/** Acesso de teste por e-mail: nada é enviado ao endereço; ele só identifica o acesso na demonstração. */
-export async function criarAcessoPorEmail(email: string, sessao?: string | null) {
-  const limpo = email.trim().toLowerCase();
-  if (!EMAIL_DE_TESTE.test(limpo)) throw new ErroApi('Use um e-mail que termine em @gmail.com. Pode ser inventado.', 400, 'email_invalido');
-  return criarAcessoSemBiometria(sessao, limpo);
+type AcessoPorEmail = Extract<AcessoLocal, { tipo: 'local' }>;
+
+function acessosPorEmail(): Record<string, AcessoPorEmail> {
+  try {
+    const v = localStorage.getItem(CHAVE_EMAILS);
+    return v ? (JSON.parse(v) as Record<string, AcessoPorEmail>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function guardarAcessoDoEmail(email: string, acesso: AcessoPorEmail) {
+  try {
+    localStorage.setItem(CHAVE_EMAILS, JSON.stringify({ ...acessosPorEmail(), [email]: acesso }));
+  } catch {
+    /* navegação privada: o acesso vale só até fechar a aba */
+  }
+}
+
+/**
+ * Acesso de teste por e-mail. Nada é enviado ao endereço: ele só dá nome à conta.
+ *
+ * Um e-mail = uma conta. Se este navegador já tem a chave daquele e-mail, a pessoa entra de novo
+ * com ela (mesmas cotas, mesmos comprovantes); senão, nasce uma chave e uma conta novas. Trocar de
+ * e-mail não apaga a chave do anterior, então dá para alternar entre contas de teste.
+ *
+ * Limite assumido: a chave fica neste navegador. O mesmo e-mail em outro aparelho vira outra conta,
+ * porque o servidor nunca guarda a chave privada (se guardasse, a Glina poderia agir pelo cliente).
+ */
+export async function criarAcessoPorEmail(email: string, sessao?: string | null): Promise<{ acesso: AcessoPorEmail; voltou: boolean }> {
+  const limpo = normalizarEmail(email);
+  if (!EMAIL_DE_TESTE.test(limpo)) throw new ErroApi('Confira o e-mail: falta algo como nome@exemplo.com.', 400, 'email_invalido');
+
+  // Também vale o acesso atual, se ele já é desse e-mail (contas criadas antes desta mudança).
+  const atual = lerAcesso();
+  const conhecido = acessosPorEmail()[limpo] ?? (atual?.tipo === 'local' && atual.email === limpo ? atual : undefined);
+  if (conhecido) {
+    salvarAcesso(conhecido);
+    try {
+      await entrar();
+      guardarAcessoDoEmail(limpo, conhecido);
+      return { acesso: conhecido, voltou: true };
+    } catch {
+      // O servidor não conhece mais essa chave (ex.: banco local zerado). Segue como conta nova.
+    }
+  }
+  const novo = (await criarAcessoSemBiometria(sessao, limpo)) as AcessoPorEmail;
+  guardarAcessoDoEmail(limpo, novo);
+  return { acesso: novo, voltou: false };
 }

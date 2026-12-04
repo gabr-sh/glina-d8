@@ -23,6 +23,8 @@ export type Placar = {
   emissoesDuplicadas: number;
   rede: string;
   bancoEfemero: boolean;
+  /** Página do contrato no explorador público; nulo na rede simulada. */
+  contratoLink?: string | null;
 };
 
 const CHAVE = 'glina-sessao-palco';
