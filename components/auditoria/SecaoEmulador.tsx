@@ -5,7 +5,7 @@
 // (telas avisadas pelo próprio app) e cada evento do servidor acende a peça correspondente.
 // "Expandir" só troca o layout do mesmo elemento (o iframe não recarrega e a jornada continua).
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Diagrama } from './Diagrama';
 import { acessoDaSessao, passosAoVivo, type TipoAcesso } from './arquitetura';
 import { Sequencia } from './Sequencia';
@@ -14,6 +14,7 @@ import type { AoVivo } from './useAoVivo';
 import { FASE, type Falha } from './falhas';
 import { PainelFalhas, type EstadoPiloto } from './PainelFalhas';
 import { EnsaioRecuperacao } from './EnsaioRecuperacao';
+import { TourPorDentro } from './TourPorDentro';
 
 /** Ritmo da animação de roteiro: um passo a cada 3,4 s (dá tempo de ler a legenda). */
 const RITMO_ANIMACAO_MS = 3400;
@@ -38,6 +39,11 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   /** Animação do roteiro de uma falha (quando não dá para provocar ao vivo nesta publicação). */
   const [animacao, setAnimacao] = useState<{ falha: Falha; passo: number } | null>(null);
   const [ensaio, setEnsaio] = useState(false);
+  /** Tour da Lina pela seção (abre sozinho na primeira visita; "? Como usar" abre de novo). */
+  const [tour, setTour] = useState(false);
+  const secao = useRef<HTMLElement>(null);
+  const abrirTour = useCallback(() => setTour(true), []);
+  const fecharTour = useCallback(() => setTour(false), []);
 
   const passosVivos = useMemo(() => passosAoVivo(vivo.painel, vivo.telas), [vivo.painel, vivo.telas]);
   // Tocando uma animação, o diagrama mostra o roteiro (e a legenda diz que é animação, não o servidor).
@@ -178,7 +184,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const alturaRegistro = Math.max(240, alturaCelular - alturaDiagrama - 110);
 
   return (
-    <section id="emulador" className="pt-16">
+    <section id="emulador" ref={secao} className="pt-16">
       <CabecalhoSecao numero="02" rotulo="Por dentro, ao vivo" titulo={<>Use o app real, ou tente quebrar. Veja a arquitetura reagir.</>}>
         Escolha uma falha e toque em Simular falha ao vivo: o celular compra sozinho, a falha acontece de verdade no servidor e o diagrama mostra onde
         bateu e como o sistema se defendeu. Tudo o que aparece aqui vem do registro desta sessão.
@@ -186,7 +192,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
 
       <div ref={grade} className={`grade-emulador ${expandido ? 'expandida' : ''} ${foco ? 'foco' : ''}`} data-testid="emulador">
         {/* Barra de controles */}
-        <div className="area-barra flex flex-wrap items-center gap-2">
+        <div className="area-barra flex flex-wrap items-center gap-2" data-tour="barra">
           <BotaoControle onClick={reiniciarSimulacao} titulo="Sessão nova e acesso novo: diagrama, registro e cronômetro do zero">
             {reiniciando ? '… reiniciando' : '↻ Reiniciar simulação'}
           </BotaoControle>
@@ -196,6 +202,9 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
               {'{ } Ver dados crus ↗'}
             </BotaoControle>
           )}
+          <BotaoControle onClick={() => setTour(true)} titulo="A Lina mostra cada parte desta seção">
+            ? Como usar
+          </BotaoControle>
           <span className="ml-auto flex gap-2">
             {expandido && (
               <BotaoControle onClick={() => setFoco((v) => !v)} ativo={foco}>
@@ -210,7 +219,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
 
         {/* Lateral: só o cronômetro e como a pessoa entrou. A tela atual já está no celular, as etapas
             no diagrama e no registro, e a falha ligada no painel de falhas: repetir aqui só ocupava espaço. */}
-        <div className="area-passos cartao-palco flex flex-col gap-4 p-4">
+        <div className="area-passos cartao-palco flex flex-col gap-4 p-4" data-tour="passos">
           <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} />
           <JeitosDeEntrar acesso={acesso} />
         </div>
@@ -232,9 +241,10 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
           }}
         />
         {ensaio && <EnsaioRecuperacao vivo={vivo} aoFechar={() => setEnsaio(false)} />}
+        <TourPorDentro secao={secao} aberto={tour && !ensaio} aoAbrir={abrirTour} aoFechar={fecharTour} />
 
         {/* Celular */}
-        <div className="area-celular flex justify-center">
+        <div className="area-celular flex justify-center" data-tour="celular">
           <IphoneEscalado largura={larguraCelular} alturaMax={alturaCelular}>
             {vivo.sessao && !reiniciando ? (
               <iframe
@@ -265,7 +275,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
         </div>
 
         {/* Diagrama */}
-        <div className="area-diagrama cartao-palco p-3">
+        <div className="area-diagrama cartao-palco p-3" data-tour="diagrama">
           <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-2">
             <span className="flex items-center gap-3">
               <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">{animacao ? 'Raio-x · animação (não é o servidor)' : `Raio-x · sessão ${vivo.sessao}`}</span>
@@ -329,7 +339,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
         </div>
 
         {/* Registro */}
-        <div className="area-registro cartao-palco p-4">
+        <div className="area-registro cartao-palco p-4" data-tour="registro">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Registro passo a passo</span>
             <span className="text-[11px] text-cacau-500">{passosVivos.length} passos</span>

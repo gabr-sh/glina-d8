@@ -832,3 +832,26 @@ html:has(.pagina-auditoria) body {
     animation-delay: 0ms !important;
   }
 }
+
+/* Tour da seção Por dentro: o contorno do foco pulsa de leve e a Lina chega com um pulinho. */
+@keyframes tour-foco {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(201, 164, 138, 0.45); }
+  50% { box-shadow: 0 0 0 8px rgba(201, 164, 138, 0); }
+}
+.tour-foco {
+  animation: tour-foco 1.8s ease-in-out infinite;
+}
+@keyframes tour-lina {
+  0% { transform: translateY(14px) scale(0.96); opacity: 0; }
+  60% { transform: translateY(-4px) scale(1); opacity: 1; }
+  100% { transform: translateY(0); }
+}
+.tour-lina {
+  animation: tour-lina 0.5s ease-out both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tour-foco,
+  .tour-lina {
+    animation: none;
+  }
+}

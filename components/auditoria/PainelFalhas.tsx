@@ -199,7 +199,7 @@ export function PainelFalhas({
   };
 
   return (
-    <div id="falhas" className="area-falhas cartao-palco flex scroll-mt-24 flex-col gap-3 p-4" data-testid="painel-caos">
+    <div id="falhas" className="area-falhas cartao-palco flex scroll-mt-24 flex-col gap-3 p-4" data-testid="painel-caos" data-tour="falhas">
       <div>
         <div className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Tente quebrar</div>
         <p className="mt-1 text-[13px] leading-snug text-cacau-300">Toque numa falha para abrir. Ela acontece de verdade no servidor, só nesta sessão.</p>
@@ -210,7 +210,7 @@ export function PainelFalhas({
           {detalhe(null, aberto === 'normal')}
         </ItemFalha>
         {GRUPOS.map((g) => (
-          <div key={g} className="flex flex-col gap-1">
+          <div key={g} className="flex flex-col gap-1" data-tour={g === 'Nível difícil' ? 'nivel-dificil' : undefined}>
             <div className="pt-1 text-[11px] uppercase tracking-[0.12em] text-cacau-500">{g}</div>
             {FALHAS.filter((f) => f.grupo === g).map((f) => (
               <ItemFalha
