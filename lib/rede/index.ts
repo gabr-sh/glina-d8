@@ -154,6 +154,12 @@ export class RedeSimulada implements Rede {
   async registrarResgateSimulado(p: { resgateId: Hex; cotista: string; quantidade: bigint }) {
     const txHash = this.hash('resgate:' + p.resgateId);
     await this.esperar();
+    // RecoveryLock (o mesmo ContaEmRecuperacao do contrato): cotas paradas durante a espera.
+    const bloqueada = await this.db.query(
+      `SELECT 1 FROM recuperacoes WHERE lower(endereco_conta) = lower($1) AND estado IN ('EM_ESPERA', 'EXECUTANDO')`,
+      [p.cotista],
+    );
+    if (bloqueada.length) throw new ErroTransacaoRejeitada('ContaEmRecuperacao');
     const r = await this.db.query(
       `INSERT INTO rede_simulada_resgates (resgate_id, tx_hash, cotista, quantidade, valor_cota_centavos)
        VALUES ($1, $2, $3, $4, $5) ON CONFLICT (resgate_id) DO NOTHING RETURNING tx_hash`,

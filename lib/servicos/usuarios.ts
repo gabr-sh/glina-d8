@@ -14,6 +14,8 @@ export type Usuario = {
   banco_conectado_em: Date | null;
   /** Só no acesso de teste por e-mail (fictício). A assinatura continua sendo de uma chave. */
   email: string | null;
+  /** Sessões emitidas antes disso não valem (troca de chave pela recuperação). */
+  sessoes_validas_desde: Date | null;
   criado_em: Date;
 };
 
@@ -54,5 +56,29 @@ export async function buscarUsuario(q: Consulta, id: string | null): Promise<Usu
 
 export async function buscarUsuarioPorCredencial(q: Consulta, credencialId: string): Promise<Usuario | null> {
   const r = await q.query<Usuario>('SELECT * FROM usuarios WHERE credencial_id = $1', [credencialId]);
+  return r[0] ?? null;
+}
+
+/**
+ * Chave pública que deve conferir uma assinatura deste usuário. A conta pode ter mais de uma chave
+ * (segundo aparelho): a assinatura diz qual credencial assinou, e só vale se ela for uma dona ativa.
+ */
+export async function chaveDaCredencial(q: Consulta, usuario: Usuario, credencialId?: string | null): Promise<string> {
+  if (!credencialId || credencialId === usuario.credencial_id) return usuario.chave_publica;
+  const r = await q.query<{ chave_publica: string }>(
+    'SELECT chave_publica FROM donos_conta WHERE usuario_id = $1 AND credencial_id = $2 AND ativo AND chave_publica IS NOT NULL',
+    [usuario.id, credencialId],
+  );
+  return r[0]?.chave_publica ?? usuario.chave_publica;
+}
+
+/** Quem é dono desta credencial: a chave principal ou um aparelho extra ativo. */
+export async function buscarUsuarioPorQualquerCredencial(q: Consulta, credencialId: string): Promise<Usuario | null> {
+  const principal = await buscarUsuarioPorCredencial(q, credencialId);
+  if (principal) return principal;
+  const r = await q.query<Usuario>(
+    'SELECT u.* FROM donos_conta d JOIN usuarios u ON u.id = d.usuario_id WHERE d.credencial_id = $1 AND d.ativo LIMIT 1',
+    [credencialId],
+  );
   return r[0] ?? null;
 }

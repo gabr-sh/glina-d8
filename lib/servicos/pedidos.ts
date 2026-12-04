@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import type { Consulta } from '../db';
 import type { Ctx } from './contexto';
 import { ErroNegocio } from './contexto';
-import type { Usuario } from './usuarios';
+import { chaveDaCredencial, type Usuario } from './usuarios';
 import { calcularPrevia, CENARIOS, ErroValor, formatarCotas, formatarReais, textoDuracao, type Parametros, type Previa } from '../dinheiro';
 import { criarDesafio, consumirDesafio, verificarAssinatura, novoId, type AssinaturaCliente } from '../autenticacao';
 import { transicionarPedido, registrarEvento, type EstadoPedido, MENSAGEM_ESTADO, ESTADOS_FINAIS } from '../estados';
@@ -114,7 +114,7 @@ export async function confirmarConsentimento(
 
     const desafio = await consumirDesafio(q, p.desafioId, 'consentimento', p.pedidoId);
     if (!desafio) throw new ErroNegocio('A confirmação expirou. Toque em confirmar de novo.', 409, 'desafio_expirado');
-    const ok = await verificarAssinatura(desafio.desafio as `0x${string}`, p.usuario.chave_publica, p.assinatura, p.origem);
+    const ok = await verificarAssinatura(desafio.desafio as `0x${string}`, await chaveDaCredencial(ctx.db, p.usuario, p.assinatura.credencialId), p.assinatura, p.origem);
     if (!ok) {
       await registrarEvento(q, { pedidoId: pedido.id, sessao: pedido.sessao_demo, tipo: 'assinatura_recusada' });
       throw new ErroNegocio('Não conseguimos confirmar que foi você. Tente de novo.', 401, 'assinatura_invalida');

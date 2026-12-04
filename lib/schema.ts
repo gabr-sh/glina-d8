@@ -229,5 +229,10 @@ CREATE TABLE IF NOT EXISTS recuperacoes (
   criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS recuperacoes_ativa_idx ON recuperacoes (endereco_conta) WHERE estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA');
+CREATE UNIQUE INDEX IF NOT EXISTS recuperacoes_ativa_idx ON recuperacoes (endereco_conta) WHERE estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA', 'EXECUTANDO');
+ALTER TABLE donos_conta ADD COLUMN IF NOT EXISTS chave_publica TEXT;
+ALTER TABLE recuperacao_config ADD COLUMN IF NOT EXISTS nonce INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS identidade_verificada_em TIMESTAMPTZ;
+ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS sessoes_validas_desde TIMESTAMPTZ;
+CREATE INDEX IF NOT EXISTS donos_conta_credencial_idx ON donos_conta (credencial_id) WHERE ativo;
 `;

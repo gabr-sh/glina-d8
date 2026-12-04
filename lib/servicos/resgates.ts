@@ -7,13 +7,14 @@ import { randomBytes } from 'node:crypto';
 import type { Hex } from 'viem';
 import type { Ctx } from './contexto';
 import { ErroNegocio } from './contexto';
-import type { Usuario } from './usuarios';
+import { chaveDaCredencial, type Usuario } from './usuarios';
 import { criarDesafio, consumirDesafio, verificarAssinatura, novoId, type AssinaturaCliente } from '../autenticacao';
 import { registrarEvento, type EstadoResgate } from '../estados';
 import { formatarCotas, formatarReais, valorResgateCentavos, MICRO, CENARIOS, type Parametros } from '../dinheiro';
 import { idDeRede, ErroRedeIndisponivel } from '../rede';
 import { gerarEndToEndId } from '../pix';
 import { config } from '../config';
+import { contaEmRecuperacao } from './recuperacao';
 
 export type Resgate = {
   id: string;
@@ -71,6 +72,9 @@ export function textoAutorizacaoResgate(codigo: string, cotasMicro: number, valo
 }
 
 export async function iniciarResgate(ctx: Ctx, p: { usuario: Usuario; cotasMicro: number; sessao: string | null }) {
+  if (await contaEmRecuperacao(ctx.db, p.usuario.endereco)) {
+    throw new ErroNegocio('Há uma recuperação de acesso em andamento: as cotas ficam bloqueadas até ela terminar ou ser cancelada.', 409, 'em_recuperacao');
+  }
   const pos = await posicao(ctx, p.usuario);
   if (!Number.isInteger(p.cotasMicro) || p.cotasMicro <= 0) throw new ErroNegocio('Escolha quantas cotas quer resgatar.', 422);
   if (p.cotasMicro > pos.cotasMicro) throw new ErroNegocio('Você não tem essa quantidade de cotas.', 422);
@@ -123,7 +127,7 @@ export async function autorizarResgate(
   if (r.estado !== 'AGUARDANDO_AUTORIZACAO') return r;
   const desafio = await consumirDesafio(ctx.db, p.desafioId, 'resgate', r.id);
   if (!desafio) throw new ErroNegocio('A autorização expirou. Tente de novo.', 409);
-  if (!(await verificarAssinatura(desafio.desafio as Hex, p.usuario.chave_publica, p.assinatura, p.origem))) {
+  if (!(await verificarAssinatura(desafio.desafio as Hex, await chaveDaCredencial(ctx.db, p.usuario, p.assinatura.credencialId), p.assinatura, p.origem))) {
     throw new ErroNegocio('Não conseguimos confirmar que foi você.', 401, 'assinatura_invalida');
   }
   if (!ctx.rede.registrarResgateSimulado) throw new ErroNegocio('Nesta rede, o resgate é assinado na própria conta.', 400);

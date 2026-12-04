@@ -4,7 +4,7 @@ import { after, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import { db } from './db';
 import { ctxPadrao, ErroNegocio, type Ctx } from './servicos/contexto';
-import { COOKIE_SESSAO, emitirSessao, lerSessao } from './autenticacao';
+import { COOKIE_SESSAO, emitirSessao, lerSessaoCompleta } from './autenticacao';
 import { buscarUsuario, type Usuario } from './servicos/usuarios';
 
 export async function contexto(): Promise<Ctx> {
@@ -21,8 +21,11 @@ export async function contexto(): Promise<Ctx> {
 }
 
 export async function usuarioAtual(ctx: Ctx): Promise<Usuario | null> {
-  const id = lerSessao((await cookies()).get(COOKIE_SESSAO)?.value);
-  return buscarUsuario(ctx.db, id);
+  const s = lerSessaoCompleta((await cookies()).get(COOKIE_SESSAO)?.value);
+  const u = await buscarUsuario(ctx.db, s?.u ?? null);
+  // Depois de uma recuperação de acesso, o aparelho perdido perde a sessão também.
+  if (u?.sessoes_validas_desde && s && s.iat * 1000 < new Date(u.sessoes_validas_desde).getTime()) return null;
+  return u;
 }
 
 export async function exigirUsuario(ctx: Ctx): Promise<Usuario> {

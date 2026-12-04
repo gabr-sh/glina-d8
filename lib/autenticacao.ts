@@ -28,7 +28,7 @@ export function calcularDesafio(texto: string, nonce: string): Hex.Hex {
 
 export async function criarDesafio(
   q: Consulta,
-  finalidade: 'consentimento' | 'resgate' | 'entrada',
+  finalidade: 'consentimento' | 'resgate' | 'entrada' | 'conta',
   texto: string,
   usuarioId: string | null,
   referencia: string | null,
@@ -85,18 +85,24 @@ export const COOKIE_SESSAO = 'glina_sessao';
 const VALIDADE_SESSAO_S = 60 * 60 * 24 * 30;
 
 export function emitirSessao(usuarioId: string) {
-  const corpo = Buffer.from(JSON.stringify({ u: usuarioId, exp: Math.floor(Date.now() / 1000) + VALIDADE_SESSAO_S })).toString('base64url');
+  const agora = Math.floor(Date.now() / 1000);
+  const corpo = Buffer.from(JSON.stringify({ u: usuarioId, iat: agora, exp: agora + VALIDADE_SESSAO_S })).toString('base64url');
   const mac = createHmac('sha256', config.segredoSessao).update(corpo).digest('base64url');
   return { valor: `${corpo}.${mac}`, maxAge: VALIDADE_SESSAO_S };
 }
 
 export function lerSessao(valor: string | undefined): string | null {
+  return lerSessaoCompleta(valor)?.u ?? null;
+}
+
+/** Sessão com a hora de emissão: depois de uma recuperação, as sessões antigas deixam de valer. */
+export function lerSessaoCompleta(valor: string | undefined): { u: string; iat: number } | null {
   if (!valor) return null;
   const [corpo, mac] = valor.split('.');
   if (!corpo || !mac) return null;
   const esperado = createHmac('sha256', config.segredoSessao).update(corpo).digest();
   const recebido = Buffer.from(mac, 'base64url');
   if (recebido.length !== esperado.length || !timingSafeEqual(recebido, esperado)) return null;
-  const dados = JSON.parse(Buffer.from(corpo, 'base64url').toString()) as { u: string; exp: number };
-  return dados.exp > Date.now() / 1000 ? dados.u : null;
+  const dados = JSON.parse(Buffer.from(corpo, 'base64url').toString()) as { u: string; exp: number; iat?: number };
+  return dados.exp > Date.now() / 1000 ? { u: dados.u, iat: dados.iat ?? 0 } : null;
 }
