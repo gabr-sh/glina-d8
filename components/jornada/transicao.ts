@@ -17,7 +17,9 @@ export function transicionar(mudar: () => void, direcao: Direcao = 'frente') {
     window.scrollTo(0, 0);
   };
   const doc = document as DocumentoComTransicao;
-  if (!doc.startViewTransition) {
+  // Dentro de um iframe (o celular emulado da página de auditoria), a View Transition derruba a
+  // aba do Chromium. Lá a troca é imediata; no celular e no navegador normal, nada muda.
+  if (!doc.startViewTransition || emIframe()) {
     trocar();
     return;
   }
@@ -28,4 +30,12 @@ export function transicionar(mudar: () => void, direcao: Direcao = 'frente') {
   t?.ready?.catch(ignorar);
   t?.finished?.catch(ignorar);
   t?.updateCallbackDone?.catch(ignorar);
+}
+
+function emIframe() {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true; // acesso ao topo bloqueado: só acontece dentro de iframe de outra origem
+  }
 }

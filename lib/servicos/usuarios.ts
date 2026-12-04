@@ -11,6 +11,8 @@ export type Usuario = {
   kyc_aprovado: boolean;
   /** Quando a pessoa autorizou o Pix por biometria no banco (consentimento único do Open Finance, simulado). */
   banco_conectado_em: Date | null;
+  /** Só no acesso de teste por e-mail (fictício). A assinatura continua sendo de uma chave. */
+  email: string | null;
   criado_em: Date;
 };
 
@@ -19,23 +21,26 @@ export async function conectarBanco(q: Consulta, usuarioId: string) {
   await q.query('UPDATE usuarios SET banco_conectado_em = COALESCE(banco_conectado_em, now()) WHERE id = $1', [usuarioId]);
 }
 
+/** Acesso de teste: qualquer endereço @gmail.com, inventado ou não. Nada é enviado. */
+export const EMAIL_DE_TESTE = /^[a-z0-9._%+-]{1,64}@gmail\.com$/i;
+
 /**
  * Registra a passkey recém-criada (ou a chave local). Idempotente por credencial.
  * A chave pública fica no servidor: é o que permite verificar cada autorização.
  */
 export async function registrarUsuario(
   q: Consulta,
-  p: { credencialId: string; chavePublica: string; tipo: 'passkey' | 'local' },
+  p: { credencialId: string; chavePublica: string; tipo: 'passkey' | 'local'; email?: string | null },
 ): Promise<Usuario> {
   const existente = await q.query<Usuario>('SELECT * FROM usuarios WHERE credencial_id = $1', [p.credencialId]);
   if (existente[0]) return existente[0];
   const endereco = await enderecoDaConta(p.credencialId, p.chavePublica, p.tipo);
   const r = await q.query<Usuario>(
-    `INSERT INTO usuarios (id, credencial_id, chave_publica, tipo_assinante, endereco)
-     VALUES ($1, $2, $3, $4, $5)
+    `INSERT INTO usuarios (id, credencial_id, chave_publica, tipo_assinante, endereco, email)
+     VALUES ($1, $2, $3, $4, $5, $6)
      ON CONFLICT (credencial_id) DO UPDATE SET credencial_id = EXCLUDED.credencial_id
      RETURNING *`,
-    [novoId('usr_'), p.credencialId, p.chavePublica, p.tipo, endereco],
+    [novoId('usr_'), p.credencialId, p.chavePublica, p.tipo, endereco, p.email ?? null],
   );
   return r[0];
 }

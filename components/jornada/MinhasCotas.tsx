@@ -11,6 +11,7 @@ import { Lina, AvatarLina, FalaDaLina } from '@/components/Lina';
 import { CamadaTecnica, LinhaTecnica } from '@/components/CamadaTecnica';
 import { BarrasCotas, Numero } from '@/components/linha';
 import { Moldura, Titulo, Aviso, Linha, Carregando, Passo } from './pecas';
+import { avisarPalco } from '@/lib/avisarPalco';
 import { transicionar, type Direcao } from './transicao';
 import { assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from '@/lib/cliente/acesso';
 import { formatarCotas, formatarReais, MICRO, paraCentesimo, reaisParaCentavos, valorResgateCentavos, PARAMETROS_CATALOGO } from '@/lib/dinheiro';
@@ -67,6 +68,7 @@ export function MinhasCotas() {
   const [pos, setPos] = useState<Posicao | null>(null);
   const [semSessao, setSemSessao] = useState(false);
   const [etapa, setEtapa] = useState<Etapa>('posicao');
+  useEffect(() => avisarPalco('resgate', etapa), [etapa]);
   const [modo, setModo] = useState<'tudo' | 'metade' | 'outro'>('tudo');
   const [valorOutro, setValorOutro] = useState('');
   const [resgate, setResgate] = useState<ResgateIniciado | null>(null);

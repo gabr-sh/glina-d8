@@ -421,3 +421,395 @@ html[data-direcao='tras']::view-transition-new(root) {
     opacity: 0;
   }
 }
+
+/* ---------- Página de auditoria (components/auditoria) ---------- */
+
+html:has(.pagina-auditoria) {
+  scroll-behavior: smooth;
+  background: var(--color-cacau-900);
+}
+html:has(.pagina-auditoria) body {
+  background: var(--color-cacau-900);
+}
+
+/* Pacote que viaja de uma peça a outra no raio-x: vai (68%), fica um instante no destino e some. */
+.pulso-diagrama {
+  animation: viajar-pulso 2.1s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+@keyframes viajar-pulso {
+  0% {
+    transform: translate(var(--x1), var(--y1));
+    opacity: 0.2;
+  }
+  10% {
+    opacity: 1;
+  }
+  68% {
+    transform: translate(var(--x2), var(--y2));
+    opacity: 1;
+  }
+  82% {
+    transform: translate(var(--x2), var(--y2));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--x2), var(--y2));
+    opacity: 0;
+  }
+}
+.no-pulsando {
+  animation: no-pulsando 1.4s ease-in-out infinite;
+}
+@keyframes no-pulsando {
+  50% {
+    stroke-opacity: 0.1;
+  }
+}
+.selo-cadeia {
+  animation: selo-cadeia 3.2s ease forwards;
+}
+@keyframes selo-cadeia {
+  0% {
+    opacity: 0;
+  }
+  10%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+.entrada-registro {
+  animation: entrada-registro 0.35s ease-out;
+}
+@keyframes entrada-registro {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.tela-simulada {
+  animation: entrada-registro 0.4s ease-out;
+}
+
+/* Celular emulado: o mesmo elemento muda de layout ao expandir (o iframe não recarrega).
+   Telas largas: o iPhone numa coluna à esquerda; à direita, o diagrama em cima e, embaixo,
+   cronômetro/marcos ao lado do registro. Telas estreitas: tudo empilhado. */
+.grade-emulador {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'barra' 'celular' 'diagrama' 'passos' 'registro';
+  align-items: start;
+}
+.grade-emulador > .area-barra { grid-area: barra; }
+.grade-emulador > .area-passos { grid-area: passos; }
+.grade-emulador > .area-celular { grid-area: celular; }
+.grade-emulador > .area-diagrama { grid-area: diagrama; }
+.grade-emulador > .area-registro { grid-area: registro; }
+@media (min-width: 1024px) {
+  .grade-emulador {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'barra barra barra'
+      'celular diagrama diagrama'
+      'celular passos registro';
+    grid-template-rows: auto auto 1fr;
+  }
+  .grade-emulador > .area-passos,
+  .grade-emulador > .area-registro {
+    align-self: stretch;
+  }
+}
+.grade-emulador.expandida {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: auto;
+  padding: 14px 20px;
+  background:
+    radial-gradient(1000px 500px at 70% -10%, rgba(143, 184, 217, 0.08), transparent 60%),
+    var(--color-cacau-950);
+}
+@media (min-width: 1024px) {
+  .grade-emulador.expandida {
+    height: 100dvh;
+    overflow: hidden;
+    grid-template-rows: auto auto minmax(0, 1fr);
+  }
+  .grade-emulador.expandida > .area-passos,
+  .grade-emulador.expandida > .area-registro {
+    overflow: auto;
+    min-height: 0;
+  }
+}
+.grade-emulador.expandida.foco {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'barra' 'celular';
+}
+.grade-emulador.expandida.foco > .area-celular {
+  justify-content: center;
+}
+.grade-emulador.expandida.foco > .area-passos,
+.grade-emulador.expandida.foco > .area-diagrama,
+.grade-emulador.expandida.foco > .area-registro {
+  display: none;
+}
+
+/* ---------- Raio-x: animações da seção 2 (pacotes, ondas, esteira da rede, faíscas) ---------- */
+.no-diagrama {
+  transition: opacity 0.6s ease;
+}
+/* A última ligação usada: tracinhos correndo de quem mandou para quem recebeu. */
+.fluxo-ativo {
+  animation: fluxo-ativo 0.9s linear infinite;
+  opacity: 0.95;
+}
+@keyframes fluxo-ativo {
+  to {
+    stroke-dashoffset: -32;
+  }
+}
+/* Onda que sai da peça no momento em que ela recebe o pacote. */
+.onda-no {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+  animation: onda-no 1.1s ease-out forwards;
+}
+@keyframes onda-no {
+  0% {
+    opacity: 0.9;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.22, 1.5);
+  }
+}
+.selo-chave {
+  animation: selo-chave 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+@keyframes selo-chave {
+  from {
+    opacity: 0;
+    transform: translate(120px, 318px) scale(0.6);
+  }
+}
+/* Blocos da rede: deslizam para a esquerda a cada bloco novo. */
+.bloco-rede {
+  transition: transform 0.8s cubic-bezier(0.3, 0, 0.2, 1);
+}
+.bloco-entra {
+  animation: bloco-entra 0.6s ease-out;
+}
+@keyframes bloco-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+.bloco-nosso {
+  animation: bloco-nosso 1.2s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes bloco-nosso {
+  0% {
+    opacity: 0;
+    transform: translateY(-60px) scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(4px) scale(1.06);
+  }
+}
+.faisca {
+  opacity: 0;
+  animation: faisca 1.3s ease-out forwards;
+}
+@keyframes faisca {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) scale(0.4);
+  }
+}
+/* Linha do tempo (vista "Sequência"): cada mensagem se desenha da origem ao destino. */
+.seq-linha {
+  animation: entrada-registro 0.4s ease-out;
+}
+.seq-traco {
+  stroke-dasharray: 1;
+  animation: seq-traco 0.7s ease-out forwards;
+}
+@keyframes seq-traco {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fluxo-ativo,
+  .onda-no,
+  .selo-chave,
+  .bloco-entra,
+  .bloco-nosso,
+  .faisca,
+  .seq-linha,
+  .seq-traco,
+  .pulso-diagrama,
+  .no-pulsando {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .bloco-rede {
+    transition: none;
+  }
+}
+
+/* ---------- Seção 3 (Tente quebrar): pacote barrado, impacto, escudo, legenda ao vivo ---------- */
+/* Pacote barrado: vai até a "porta" da peça, bate, treme e some. */
+.pulso-barrado {
+  animation: pulso-barrado 2.1s cubic-bezier(0.45, 0, 0.25, 1) forwards;
+}
+@keyframes pulso-barrado {
+  0% {
+    transform: translate(var(--x1), var(--y1));
+    opacity: 0.2;
+  }
+  10% {
+    opacity: 1;
+  }
+  45% {
+    transform: translate(var(--xm), var(--ym));
+  }
+  49% {
+    transform: translate(var(--xm), var(--ym)) translateX(-7px);
+  }
+  53% {
+    transform: translate(var(--xm), var(--ym)) translateX(6px);
+  }
+  57% {
+    transform: translate(var(--xm), var(--ym)) translateX(-4px);
+  }
+  61%,
+  80% {
+    transform: translate(var(--xm), var(--ym));
+    opacity: 1;
+  }
+  100% {
+    transform: translate(var(--xm), var(--ym)) scale(0.4);
+    opacity: 0;
+  }
+}
+.barrado-x {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: barrado-x 1.2s ease-out 0.95s forwards;
+}
+@keyframes barrado-x {
+  0% {
+    opacity: 0;
+    transform: scale(0.3) rotate(-40deg);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1.15) rotate(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+/* A peça atingida treme e pisca em vermelho. */
+.no-tremendo {
+  animation: no-tremendo 0.55s ease-in-out both;
+}
+@keyframes no-tremendo {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-8px, 0);
+  }
+  40% {
+    transform: translate(7px, 0);
+  }
+  60% {
+    transform: translate(-5px, 0);
+  }
+  80% {
+    transform: translate(3px, 0);
+  }
+}
+/* Só depois do atraso (quando o pacote bate): antes disso fica invisível. */
+.impacto-flash {
+  opacity: 0;
+  animation: impacto-flash 0.9s ease-out forwards;
+}
+@keyframes impacto-flash {
+  0% {
+    opacity: 0.4;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+/* Escudo que surge na peça que se defendeu. */
+.escudo-surge {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: escudo-surge 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+@keyframes escudo-surge {
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-25deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+/* Legenda ao vivo: entra deslizando a cada etapa. */
+.legenda-entra {
+  animation: legenda-entra 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes legenda-entra {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+/* Barra de progresso da etapa atual (enche no tempo da reprodução). */
+.etapa-enchendo {
+  animation: etapa-enchendo var(--dur, 2.6s) linear forwards;
+  transform-origin: left;
+}
+@keyframes etapa-enchendo {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pulso-barrado,
+  .barrado-x,
+  .no-tremendo,
+  .impacto-flash,
+  .escudo-surge,
+  .legenda-entra {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+  }
+}

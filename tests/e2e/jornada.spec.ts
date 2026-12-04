@@ -199,3 +199,81 @@ test('página do projeto mostra QR, painel ao vivo e placar', async ({ page }) =
   await expect(page.getByTestId('painel-caos')).toBeVisible();
   await expect(page.getByText('Medido, não prometido')).toBeVisible();
 });
+
+test('página de auditoria: o app abre e avança dentro do celular emulado (sem derrubar a aba)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const app = page.frameLocator('iframe[title="App Glina rodando no celular emulado"]');
+  await expect(app.getByTestId('abertura').or(app.getByTestId('entrar'))).toBeVisible({ timeout: 20_000 });
+  if (await app.getByTestId('abertura').isVisible()) {
+    await app.getByTestId('abertura').click();
+    await app.getByTestId('proximo').click();
+  }
+  // O app avisa a página em que tela está: o painel "Tela agora" acompanha.
+  await expect(page.getByTestId('emulador')).not.toContainText('Abrindo o app…');
+  await expect(page.getByTestId('painel-caos')).toBeVisible();
+});
+
+test('seção 3: a falha é contada etapa por etapa, com legenda e resumo no fim', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto('/');
+  const secao = page.getByTestId('painel-caos');
+  await secao.getByRole('button', { name: /Webhook repetido/ }).last().click();
+  // Escolher a falha já reproduz; pausa para ir na mão.
+  await secao.getByTestId('falha-reproduzir').click();
+  const etapa = secao.getByTestId('falha-etapa');
+  const legenda = secao.getByTestId('legenda-falha');
+  const total = Number((await etapa.innerText()).match(/de (\d+)/)![1]);
+  let anterior = await legenda.innerText();
+  while ((await etapa.innerText()) !== `Etapa ${total} de ${total}`) {
+    await secao.getByTestId('falha-proxima').click();
+    await expect(legenda).not.toHaveText(anterior);
+    anterior = await legenda.innerText();
+  }
+  await expect(legenda).toContainText('O resultado');
+  await expect(secao.getByTestId('resumo-falha')).toContainText('O problema');
+  await expect(secao.getByTestId('resumo-falha')).toContainText('A defesa');
+  // Voltar uma etapa pelo teclado tira o resumo.
+  await secao.locator('[aria-label^="Simulação da falha"]').focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(etapa).toHaveText(`Etapa ${total - 1} de ${total}`);
+  await expect(secao.getByTestId('resumo-falha')).toHaveCount(0);
+});
+
+test('teste por e-mail: só aceita @gmail.com, explica por que o padrão é o rosto e compra até o recibo', async ({ page }) => {
+  // Sem autenticador virtual: é o caminho de quem avalia num computador sem biometria.
+  const sessao = 'E2EMAIL';
+  await page.goto(`/app?s=${sessao}`);
+  await passarBoasVindas(page);
+  await page.getByTestId('usar-email').click();
+
+  const continuar = page.getByTestId('continuar-email');
+  await page.getByTestId('email').fill('jurado@hotmail.com');
+  await expect(continuar).toBeDisabled();
+  await page.getByTestId('email').fill('Jurado.Teste@gmail.com');
+  await expect(continuar).toBeEnabled();
+  await page.getByTestId('por-que-rosto').locator('summary').click();
+  await expect(page.getByTestId('por-que-rosto')).toContainText('nunca sai dele');
+  await semJargao(page, 'entrar com e-mail');
+  await continuar.click();
+
+  await expect(page.getByTestId('valor')).toBeVisible();
+  await page.getByTestId('continuar-valor').click();
+  await expect(page.getByTestId('texto-consentimento')).toContainText('Eu autorizo a compra de');
+  await expect(page.getByText('Você entrou com e-mail')).toBeVisible();
+  await page.getByTestId('confirmar').click();
+  await page.getByTestId('abrir-banco').click();
+  const conectar = page.getByTestId('conectar-banco');
+  const pagar = page.getByRole('button', { name: 'Pagar agora' });
+  await expect(conectar.or(pagar)).toBeVisible();
+  if (await conectar.isVisible()) await conectar.click();
+  await pagar.click();
+  await expect(page.getByTestId('recibo')).toBeVisible({ timeout: 30_000 });
+
+  // O servidor registrou o acesso como e-mail de teste, e a página de auditoria enxerga isso.
+  const painel = await (await page.request.get(`/api/painel/${sessao}`)).json();
+  expect(painel.eventos.some((e: { tipo: string; detalhe?: { tipo?: string } }) => e.tipo === 'acesso_criado' && e.detalhe?.tipo === 'email')).toBe(true);
+  // E recusa e-mail fora do formato, mesmo chamado direto.
+  const r = await page.request.post('/api/sessao/registrar', { data: { credencialId: 'email-x', chavePublica: '0xabc', tipo: 'local', email: 'a@yahoo.com' } });
+  expect(r.status()).toBe(400);
+});

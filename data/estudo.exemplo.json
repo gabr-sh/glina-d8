@@ -1,4 +1,15 @@
 {
+  "insights": [
+    {
+      "titulo": "Ninguém procurou a palavra \"carteira\"",
+      "texto": "O que a pessoa observou ou disse, em uma ou duas frases.",
+      "mudanca": "O que mudamos no app por causa disso (opcional).",
+      "quem": [
+        "P1",
+        "P3"
+      ]
+    }
+  ],
   "participantes": [
     {
       "codigo": "P1",

@@ -5,6 +5,8 @@
 //   (no iPhone, fica no Chaves do iCloud e acompanha a pessoa num aparelho novo).
 // - Modo sem biometria (só demonstração): uma chave guardada neste navegador, para quem avalia
 //   num computador sem leitor biométrico. Fica claramente identificado na tela.
+// - E-mail (teste): o mesmo modo sem biometria, com um e-mail fictício @gmail.com como rótulo.
+//   Pedido da mentoria, para o jurado testar sem Face ID. A tela explica por que o padrão é o rosto.
 
 import { WebAuthnP256, Signature } from 'ox';
 import type { Hex } from 'viem';
@@ -16,7 +18,10 @@ const CHAVE = 'glina-acesso-v1';
 
 export type AcessoLocal =
   | { tipo: 'passkey'; credencialId: string; chavePublica: Hex }
-  | { tipo: 'local'; credencialId: string; chavePrivada: Hex; endereco: Hex };
+  | { tipo: 'local'; credencialId: string; chavePrivada: Hex; endereco: Hex; email?: string };
+
+/** Mesmo formato que o servidor aceita (lib/servicos/usuarios.ts → EMAIL_DE_TESTE). */
+export const EMAIL_DE_TESTE = /^[a-z0-9._%+-]{1,64}@gmail\.com$/i;
 
 export function lerAcesso(): AcessoLocal | null {
   try {
@@ -73,22 +78,22 @@ export class ErroApi extends Error {
 }
 
 /** Cria a passkey (um toque no Face ID) e registra a chave pública no servidor. */
-export async function criarAcessoComBiometria() {
+export async function criarAcessoComBiometria(sessao?: string | null) {
   const cred = await createWebAuthnCredential({
     name: 'Investidor Glina',
     rp: { id: window.location.hostname, name: 'Glina' },
   });
   const acesso: AcessoLocal = { tipo: 'passkey', credencialId: cred.id, chavePublica: cred.publicKey };
-  await postar('/api/sessao/registrar', { credencialId: cred.id, chavePublica: cred.publicKey, tipo: 'passkey' });
+  await postar('/api/sessao/registrar', { credencialId: cred.id, chavePublica: cred.publicKey, tipo: 'passkey', sessao });
   salvarAcesso(acesso);
   return acesso;
 }
 
-export async function criarAcessoSemBiometria() {
+export async function criarAcessoSemBiometria(sessao?: string | null, email?: string) {
   const chavePrivada = generatePrivateKey();
   const conta = privateKeyToAccount(chavePrivada);
-  const acesso: AcessoLocal = { tipo: 'local', credencialId: 'local-' + conta.address, chavePrivada, endereco: conta.address };
-  await postar('/api/sessao/registrar', { credencialId: acesso.credencialId, chavePublica: conta.address, tipo: 'local' });
+  const acesso: AcessoLocal = { tipo: 'local', credencialId: (email ? 'email-' : 'local-') + conta.address, chavePrivada, endereco: conta.address, email };
+  await postar('/api/sessao/registrar', { credencialId: acesso.credencialId, chavePublica: conta.address, tipo: 'local', email, sessao });
   salvarAcesso(acesso);
   return acesso;
 }
@@ -117,3 +122,10 @@ export async function entrar() {
 }
 
 export { postar };
+
+/** Acesso de teste por e-mail: nada é enviado ao endereço; ele só identifica o acesso na demonstração. */
+export async function criarAcessoPorEmail(email: string, sessao?: string | null) {
+  const limpo = email.trim().toLowerCase();
+  if (!EMAIL_DE_TESTE.test(limpo)) throw new ErroApi('Use um e-mail que termine em @gmail.com. Pode ser inventado.', 400, 'email_invalido');
+  return criarAcessoSemBiometria(sessao, limpo);
+}
