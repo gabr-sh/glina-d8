@@ -169,7 +169,7 @@ function ConviteRolar() {
       // com o `transform` escrito pelo efeito e empurrava o convite meia largura para a esquerda.
       // A centralização fica só no transform (definido já na primeira renderização, em style).
       style={{ transform: 'translate(-50%, 0px)' }}
-      className="fixed bottom-6 left-1/2 z-30 flex flex-col items-center gap-1.5 bg-cacau-900/70 px-6 py-3 text-[19px] font-medium tracking-[0.01em] text-creme-100 backdrop-blur-sm transition-colors hover:text-creme-50"
+      className="fixed bottom-6 left-1/2 z-30 flex flex-col items-center gap-1.5 px-6 py-3 text-[19px] font-medium tracking-[0.01em] text-creme-100 transition-colors hover:text-creme-50"
       data-testid="convite-rolar"
     >
       Role para conhecer a arquitetura

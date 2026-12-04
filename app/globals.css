@@ -494,8 +494,8 @@ html:has(.pagina-auditoria) body {
 }
 
 /* Celular emulado: o mesmo elemento muda de layout ao expandir (o iframe não recarrega).
-   Telas largas: o iPhone numa coluna à esquerda; à direita, o diagrama em cima e, embaixo,
-   cronômetro/marcos ao lado do registro. Telas estreitas: tudo empilhado. */
+   Telas largas: lista de falhas | iPhone | diagrama em cima e, embaixo, o cronômetro (coluna
+   estreita) ao lado do registro. Telas estreitas: tudo empilhado. */
 .grade-emulador {
   display: grid;
   gap: 16px;
@@ -512,7 +512,7 @@ html:has(.pagina-auditoria) body {
 @media (min-width: 1024px) {
   .grade-emulador {
     /* Lista de falhas à esquerda do celular (o antigo "Tente quebrar" agora mora aqui). */
-    grid-template-columns: minmax(240px, 280px) auto minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: minmax(240px, 280px) auto minmax(220px, 260px) minmax(0, 1fr);
     grid-template-areas:
       'barra barra barra barra'
       'falhas celular diagrama diagrama'

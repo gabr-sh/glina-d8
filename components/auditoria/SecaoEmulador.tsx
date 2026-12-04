@@ -7,9 +7,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Diagrama } from './Diagrama';
-import { acessoDaSessao, marcosDaJornada, passosAoVivo, TELA_APP, type TipoAcesso } from './arquitetura';
+import { acessoDaSessao, passosAoVivo, type TipoAcesso } from './arquitetura';
 import { Sequencia } from './Sequencia';
-import { BotaoControle, CabecalhoSecao, Cronometro, IphoneEscalado, Marcos, Registro, useEspacoDisponivel } from './pecas';
+import { BotaoControle, CabecalhoSecao, Cronometro, IphoneEscalado, Registro, useEspacoDisponivel } from './pecas';
 import type { AoVivo } from './useAoVivo';
 import type { Falha } from './falhas';
 import { PainelFalhas, type EstadoPiloto } from './PainelFalhas';
@@ -35,8 +35,6 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const passos = useMemo(() => passosAoVivo(vivo.painel, vivo.telas), [vivo.painel, vivo.telas]);
   // Último passo com transação na rede (emissão ou resgate) desta sessão.
   const ultimaGravacao = useMemo(() => [...passos].reverse().find((p) => p.link)?.link ?? null, [passos]);
-  const marcos = marcosDaJornada(vivo.painel, vivo.telas);
-  const telaAtual = vivo.telas[vivo.telas.length - 1];
   const acesso = acessoDaSessao(vivo.painel, vivo.telas);
 
   useEffect(() => {
@@ -152,7 +150,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const alturaCelular = expandido ? espaco.alturaJanela - 96 : Math.min(espaco.alturaJanela - 132, 900);
   // 30% (e não 40%): a lista de falhas ocupa uma coluna à esquerda do celular.
   const larguraCelular = largo ? (foco && expandido ? espaco.largura : espaco.largura * 0.3) : Math.min(espaco.largura, 430);
-  // O diagrama não passa de ~55% da janela: cronômetro, marcos e registro ficam à vista logo abaixo.
+  // O diagrama não passa de ~55% da janela: cronômetro e registro ficam à vista logo abaixo.
   const alturaDiagrama = expandido ? espaco.alturaJanela * 0.5 : Math.min(espaco.alturaJanela * 0.55, 560);
   const alturaRegistro = Math.max(240, alturaCelular - alturaDiagrama - 110);
 
@@ -187,26 +185,11 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
           </span>
         </div>
 
-        {/* Lateral: marcos + cronômetro */}
+        {/* Lateral: só o cronômetro e como a pessoa entrou. A tela atual já está no celular, as etapas
+            no diagrama e no registro, e a falha ligada no painel de falhas: repetir aqui só ocupava espaço. */}
         <div className="area-passos cartao-palco flex flex-col gap-4 p-4">
           <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} />
           <JeitosDeEntrar acesso={acesso} />
-          <div>
-            <div className="mb-2 text-[12px] uppercase tracking-[0.14em] text-cacau-500">Tela agora</div>
-            <div className="text-[15px] text-creme-50">{telaAtual ? (TELA_APP[telaAtual.tela]?.titulo ?? telaAtual.tela) : 'Abrindo o app…'}</div>
-            {telaAtual && TELA_APP[telaAtual.tela]?.detalhe && <div className="text-[12.5px] text-cacau-300">{TELA_APP[telaAtual.tela]?.detalhe}</div>}
-          </div>
-          <Marcos marcos={marcos} compacto />
-          {vivo.falhaAtiva ? (
-            <div className="border-l-2 border-[#D9B07A] pl-3 text-[13px] text-[#D9B07A]">
-              Falha ligada: <b>{vivo.falhaAtiva.titulo}</b>. Faça uma compra e veja o diagrama reagir.
-              <button type="button" onClick={() => vivo.ligarFalha()} className="mt-1 block text-creme-100 underline">
-                Desligar a falha
-              </button>
-            </div>
-          ) : (
-            <p className="text-[12.5px] text-cacau-500">Para ver o sistema se defender, escolha uma falha na lista ao lado do celular.</p>
-          )}
         </div>
 
         {/* Falhas: ao lado do celular */}
@@ -339,27 +322,23 @@ function Legenda({ cor, texto }: { cor: string; texto: string }) {
   );
 }
 
-/** Os dois jeitos de entrar no teste, com o que está em uso nesta sessão destacado. */
+/** Como a pessoa entrou nesta sessão, numa linha. Responde à pergunta óbvia do avaliador:
+ *  entrar só com e-mail não é mais fraco? O fluxo e a verificação no servidor são os mesmos. */
 function JeitosDeEntrar({ acesso }: { acesso: TipoAcesso | null }) {
   const email = acesso === 'email' || acesso === 'local';
   return (
-    <div data-testid="jeitos-de-entrar">
-      <div className="mb-1.5 text-[12px] uppercase tracking-[0.14em] text-cacau-500">Como entrar</div>
-      <div className="grid grid-cols-2 gap-1.5 text-[12.5px]">
-        <div className={`px-2.5 py-2 ring-1 ${acesso === 'passkey' ? 'bg-[#7FA37A]/15 ring-[#A9C6A1]/60' : 'ring-white/10'}`}>
-          <div className="font-semibold text-creme-50">🔑 Rosto ou digital</div>
-          <div className="text-cacau-300">padrão · a chave nasce e fica no aparelho</div>
-        </div>
-        <div className={`px-2.5 py-2 ring-1 ${email ? 'bg-[#D9B07A]/15 ring-[#D9B07A]/60' : 'ring-white/10'}`}>
-          <div className="font-semibold text-creme-50">✉ E-mail (teste)</div>
-          <div className="text-cacau-300">qualquer e-mail · chave no navegador</div>
-        </div>
-      </div>
-      {email && (
-        <p className="mt-1.5 text-[12px] leading-snug text-[#D9B07A]">
-          Mesmo fluxo e mesma verificação no servidor. A diferença: a chave fica no navegador, sem biometria. Por isso o app usa o rosto no dia a dia.
-        </p>
+    <p data-testid="jeitos-de-entrar" className={`border-l-2 pl-3 text-[12.5px] leading-snug ${email ? 'border-[#D9B07A] text-[#D9B07A]' : 'border-white/15 text-cacau-300'}`}>
+      {email ? (
+        <>
+          <b>Entrou com e-mail (teste).</b> Mesmo fluxo e mesma verificação no servidor; a chave fica no navegador, sem biometria. No dia a dia, o padrão é o rosto ou a digital.
+        </>
+      ) : acesso === 'passkey' ? (
+        <>
+          <b>Entrou com rosto ou digital.</b> A chave nasce e fica no aparelho.
+        </>
+      ) : (
+        <>Entrada: rosto ou digital (padrão) ou e-mail de teste, sem cadastro.</>
       )}
-    </div>
+    </p>
   );
 }

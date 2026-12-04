@@ -209,8 +209,8 @@ test('página de auditoria: o app abre e avança dentro do celular emulado (sem 
     await app.getByTestId('abertura').click();
     await app.getByTestId('proximo').click();
   }
-  // O app avisa a página em que tela está: o painel "Tela agora" acompanha.
-  await expect(page.getByTestId('emulador')).not.toContainText('Abrindo o app…');
+  // O app avisa a página em que tela está: o registro passo a passo acompanha.
+  await expect(page.getByTestId('registro-passos')).toContainText('App aberto');
   await expect(page.getByTestId('painel-caos')).toBeVisible();
 });
 

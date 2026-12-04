@@ -10,6 +10,7 @@ import { LogoGlina } from '@/components/linha';
 import { SecaoEmulador } from './SecaoEmulador';
 import { SecaoEntrega } from './SecaoEntrega';
 import { SecaoPessoas, TEM_ESTUDO } from './SecaoPessoas';
+import { SecaoComoUsar } from './SecaoComoUsar';
 import { SecaoTeste } from './SecaoTeste';
 import { useAoVivo } from './useAoVivo';
 
@@ -79,6 +80,8 @@ export function PaginaAuditoria() {
 
       <main className="mx-auto max-w-[1840px] px-4 pb-10 sm:px-6 xl:px-10">
         <SecaoTeste vivo={vivo} />
+        {/* Tutorial curto: como ler o diagrama ao vivo, o registro e o Tente quebrar. */}
+        <SecaoComoUsar />
         <SecaoEmulador vivo={vivo} />
         <SecaoPessoas />
         <SecaoEntrega placar={vivo.placar} numero={TEM_ESTUDO ? '04' : '03'} />
