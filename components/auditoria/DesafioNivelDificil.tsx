@@ -175,7 +175,8 @@ function BotaoDesafio({
   aoAbrirEnsaio: () => void;
 }) {
   const ensaio = !!f.ensaio;
-  const podeAoVivo = ensaio ? !!caps?.recuperacao : aoVivo(f, caps);
+  // Perdi o celular abre sempre a tela dos dois aparelhos; o ensaio roda quando a recuperação está ligada.
+  const podeAoVivo = ensaio || aoVivo(f, caps);
   const deste = !!piloto && piloto.falha?.id === f.id;
   const rodandoAqui = deste && piloto!.etapa !== 'fim';
   const tocando = animando?.id === f.id;
@@ -207,7 +208,7 @@ function BotaoDesafio({
         type="button"
         onClick={agir}
         // Antes do placar chegar não dá para saber se roda ao vivo ou como animação.
-        disabled={!caps}
+        disabled={!ensaio && !caps}
         onMouseDown={(e) => e.preventDefault()}
         title={f.pergunta}
         className={`min-h-[34px] px-3 text-[13.5px] font-semibold transition-colors disabled:cursor-wait disabled:opacity-50 ${
