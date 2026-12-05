@@ -1,8 +1,14 @@
 {
   "contrato": "CotaGlina",
-  "endereco": "0x3fb1bdabbd09ef0f7cd596801816c9e1f47d6f0d",
+  "versao": 2,
+  "endereco": "0x8468b5f3433422cc717ffd5731c7ecfa429610f0",
+  "recoveryController": "0x8ac6b8779ef69c0542ce816fd771524f17de3920",
+  "blocoInicial": 67710337,
   "emissor": "0x59AFD8C6Bee95Dc2B1C8749E740E78Bf888d30b4",
+  "compliance": "0x14E67E66CeeFf08B881c72779233757d1a0BEb26",
+  "atestador": "0x207F2B747FA4902ab62BE7D99ad92A030030b72b",
   "regulador": "0x15b46fad4f88906ac6907fbcfe078c24640864c4",
   "carencia": 120,
-  "publicadoEm": "2026-12-02T22:32:37.974Z"
+  "esperaRecuperacao": 120,
+  "publicadoEm": "2026-12-05T09:45:47.873Z"
 }
