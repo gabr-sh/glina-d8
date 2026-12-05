@@ -27,7 +27,9 @@ type Participante = {
   codigoPedido?: string;
 };
 
-const PARTICIPANTES = (estudo as { participantes: Participante[] }).participantes;
+// O estudo publicado usa o formato novo (compras + vídeos), mostrado na página de auditoria
+// (components/auditoria/SecaoPessoas.tsx). Este painel antigo só mostra o formato antigo.
+const PARTICIPANTES = (estudo as unknown as { participantes: Participante[] }).participantes.filter((p) => typeof p.idade === 'number');
 
 /** Aceita links do YouTube (watch, youtu.be, shorts) e devolve o endereço de incorporação. */
 function incorporar(url?: string) {
