@@ -29,10 +29,11 @@ test('liquidação atômica ao vivo: termos adulterados depois das atestações 
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  const painel = page.getByTestId('painel-caos');
-  await painel.getByRole('button', { name: /Liquidação atômica/ }).click();
-  await painel.getByTestId('reproduzir-ao-vivo').click();
-  await expect(painel.getByTestId('piloto-estado')).toContainText('Pronto', { timeout: 90_000 });
+  // O nível difícil fica em destaque no alto da seção, fora da lista de falhas.
+  const desafio = page.getByTestId('desafio-atomica');
+  await desafio.getByTestId('reproduzir-ao-vivo').click();
+  await expect(desafio.getByTestId('piloto-estado')).toContainText('Pronto', { timeout: 90_000 });
+  await expect(page.getByTestId('desafio-progresso')).toContainText('1 de 2 testados');
   await expect(page.getByTestId('registro-passos')).toContainText('Termos adulterados');
   const dados = await dadosCrus(page);
   const tipos = dados.eventos.map((e) => e.tipo);
@@ -46,9 +47,7 @@ test('perdi o celular: ensaio com dois aparelhos — compra, guardiões, cotas b
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/');
-  const painel = page.getByTestId('painel-caos');
-  await painel.getByRole('button', { name: /Perdi o celular/ }).click();
-  await painel.getByTestId('abrir-ensaio').click();
+  await page.getByTestId('desafio-perda-celular').getByTestId('abrir-ensaio').click();
   const ensaio = page.getByTestId('ensaio-recuperacao');
   await ensaio.getByTestId('ensaio-comecar').click();
   await expect(ensaio.getByTestId('ensaio-fim')).toBeVisible({ timeout: 220_000 });
@@ -67,9 +66,7 @@ test('perdi o celular: golpe barrado — o celular antigo cancela durante a espe
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   await page.goto('/');
-  const painel = page.getByTestId('painel-caos');
-  await painel.getByRole('button', { name: /Perdi o celular/ }).click();
-  await painel.getByTestId('abrir-ensaio').click();
+  await page.getByTestId('desafio-perda-celular').getByTestId('abrir-ensaio').click();
   const ensaio = page.getByTestId('ensaio-recuperacao');
   await ensaio.getByTestId('ensaio-comecar').click();
   await ensaio.getByTestId('ensaio-golpe').click({ timeout: 200_000 });

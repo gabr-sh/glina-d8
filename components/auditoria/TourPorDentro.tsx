@@ -71,7 +71,8 @@ const PASSOS: Passo[] = [
     titulo: 'Nível difícil',
     texto: (
       <>
-        <b>Perdi o celular</b> usa <b>dois aparelhos</b>, o perdido e o novo, e mostra a conta voltando sem perder cotas.
+        Os dois testes mais difíceis ficam aqui, em destaque. <b>Perdi o celular</b> usa <b>dois aparelhos</b>, o perdido e o novo. <b>Liquidação atômica</b> adultera
+        a ordem no caminho até a rede, e nada é emitido.
       </>
     ),
   },
