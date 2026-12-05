@@ -13,8 +13,25 @@ export const ESTUDO: Record<string, string> = {
   "Pix pendente, pago depois": "Pending Pix, paid later",
   "tempo não legível": "time not readable",
   "O que aparece no vídeo": "What the video shows",
-  "Este ângulo mostra as mãos durante a mesma compra. A linha do tempo está no vídeo da tela.":
-    "This angle shows the hands during the same purchase. The timeline is on the screen video.",
+  "Este ângulo mostra as mãos durante a mesma compra. Os momentos estão no vídeo da tela.":
+    "This angle shows the hands during the same purchase. The moments are on the screen video.",
+  "Assista a cada compra do começo ao recibo. Toque numa barra, numa pessoa ou num aprendizado para ir direto ao trecho do vídeo.":
+    "Watch each purchase from start to receipt. Tap a bar, a person or a finding to jump straight to that part of the video.",
+  "Como gravamos": "How we recorded",
+  "Tempo até o recibo": "Time to receipt",
+  "medido pelo próprio app": "measured by the app itself",
+  "meta 60 s": "goal 60 s",
+  "não legível": "not readable",
+  "Na primeira compra, o tempo a mais foi lendo custos e o texto da autorização, sem travar.":
+    "On the first purchase, the extra time went into reading the costs and the authorization text, without getting stuck.",
+  "Detalhes da compra": "Purchase details",
+  "Agora no vídeo": "Now in the video",
+  "Toque em ▶ no vídeo ou num ponto da régua abaixo.": "Tap ▶ on the video or a point on the ruler below.",
+  "▶ Começar do primeiro momento": "▶ Start from the first moment",
+  "evidência": "evidence",
+  "ação": "action",
+  "Ver todos os momentos": "See all moments",
+  "Abra um aprendizado para ver a prova no vídeo.": "Open a finding to see the proof in the video.",
   "Falas transcritas do áudio original da gravação.": "Quotes transcribed from the recording’s original audio (in Portuguese).",
   "O que os vídeos mostram": "What the videos show",
   "Gravação da tela do iPhone, sem som.": "iPhone screen recording, muted.",

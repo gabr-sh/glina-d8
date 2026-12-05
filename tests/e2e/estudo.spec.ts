@@ -21,7 +21,12 @@ test('a seção mostra cada participante, com vídeo e linha do tempo', async ({
     await page.getByTestId(`participante-${p.codigo}`).click();
     await expect(page.getByTestId(`participante-${p.codigo}`)).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('estudo-video')).toHaveAttribute('src', p.videos[0].src);
-    if (p.videos[0].eventos?.length) await expect(page.getByTestId('estudo-eventos').locator('li')).toHaveCount(p.videos[0].eventos.length);
+    if (p.videos[0].eventos?.length) {
+      // A lista completa fica fechada até a pessoa pedir.
+      await expect(page.getByTestId('estudo-eventos')).toHaveCount(0);
+      await page.getByTestId('estudo-ver-todos').click();
+      await expect(page.getByTestId('estudo-eventos').locator('li')).toHaveCount(p.videos[0].eventos.length);
+    }
     // Todo vídeo e pôster citado existe em public/.
     for (const v of p.videos) {
       expect((await request.head(v.src)).status(), v.src).toBe(200);
@@ -31,4 +36,15 @@ test('a seção mostra cada participante, com vídeo e linha do tempo', async ({
   // P2: o recibo de 75,7 s aparece na ficha.
   await page.getByTestId('participante-P2').click();
   await expect(secao).toContainText('75,7 s');
+
+  // A barra do placar abre a pessoa.
+  await page.getByTestId('placar-P1').click();
+  await expect(page.getByTestId('participante-P1')).toHaveAttribute('aria-selected', 'true');
+
+  // Abrir um aprendizado e tocar na prova leva o vídeo até o momento.
+  await page.getByRole('button', { name: /O Pix pendente não se perdeu/ }).click();
+  await page.getByRole('button', { name: /P3\s*0:12/ }).click();
+  await expect(page.getByTestId('participante-P3')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('estudo-video')).toHaveAttribute('src', '/estudo/p3-tela-1.mp4');
+  await expect(page.getByTestId('estudo-legenda')).toContainText('ainda não foi paga');
 });
