@@ -102,7 +102,7 @@ export function Registro({ passos, vazio = 'Nada ainda. Comece a jornada no celu
   // tirar do lugar quem está lendo um passo antigo enquanto a compra avança.
   const recentes = [...passos].reverse();
   return (
-    <ol className="space-y-1.5 overflow-auto pr-1 font-mono text-[12px]" style={{ maxHeight: alto }} aria-live="polite" data-testid="registro-passos">
+    <ol className="rolagem-creme space-y-1.5 overflow-auto pr-1 font-mono text-[12px]" style={{ maxHeight: alto }} aria-live="polite" data-testid="registro-passos">
       {passos.length === 0 && <li className="font-sans text-[14px] text-cacau-500">{vazio}</li>}
       {recentes.map((p, i) => (
         <li key={p.id} className={`entrada-registro border-l-2 bg-black/20 px-3 py-1.5 ${i === 0 ? 'bg-white/[0.06]' : ''}`} style={{ borderColor: COR[p.tom] }}>
@@ -157,7 +157,8 @@ export function Cronometro({ segundos, concluido, parada, tamanho = 'g' }: { seg
         <span className="text-[11px] uppercase tracking-[0.14em] text-cacau-500">do Pix à cota</span>
         <span className={`font-numero font-medium tabular-nums ${tamanho === 'g' ? 'text-[30px]' : 'text-[22px]'} ${dentro ? 'text-[#A9C6A1]' : 'text-[#D9B07A]'}`}>
           {segundos == null ? '—' : `${virgula(segundos)} s`}
-          {concluido ? ' ✓' : parada ? ' ■' : ''}
+          {/* ✓ só quando ficou dentro da meta de 60 s; acima dela o número em âmbar já diz o resultado. */}
+          {concluido && dentro ? ' ✓' : parada ? ' ■' : ''}
         </span>
       </div>
       <div className="mt-1 h-[3px] bg-white/10">

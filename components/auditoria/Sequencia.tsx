@@ -54,7 +54,7 @@ export function Sequencia({ passos, alturaMax }: { passos: Passo[]; alturaMax?: 
         ))}
       </svg>
 
-      <div ref={caixa} className="min-h-[200px] flex-1 overflow-y-auto" data-testid="sequencia">
+      <div ref={caixa} className="rolagem-creme min-h-[200px] flex-1 overflow-y-auto" data-testid="sequencia">
         <svg viewBox={`0 0 1000 ${altura}`} className="block h-auto w-full" role="img" aria-label="Linha do tempo da arquitetura, mensagem por mensagem">
           <defs>
             {Object.entries(COR).map(([tom, cor]) => (

@@ -59,7 +59,7 @@ const PASSOS: Passo[] = [
   {
     alvos: ['falhas'],
     pose: 'prancheta',
-    titulo: 'Tente quebrar',
+    titulo: 'Simule uma falha',
     texto: (
       <>
         Toque numa falha para abrir e depois em <b>▶ Simular falha ao vivo</b>: o celular compra sozinho e a falha acontece de verdade no servidor, só
