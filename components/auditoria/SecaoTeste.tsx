@@ -96,7 +96,7 @@ export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
           <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
             <div className="flex flex-col items-center gap-1.5">
               <div className="bg-creme-100 p-2.5">
-                {vivo.linkApp ? <Qr texto={linkQr} tamanho={196} claro="#F4F2ED" rotulo="QR Code para abrir a jornada no celular" /> : <div className="h-[196px] w-[196px]" />}
+                {vivo.linkApp ? <div data-testid="qr-jornada" data-link={linkQr}><Qr texto={linkQr} tamanho={196} claro="#F4F2ED" rotulo="QR Code para abrir a jornada no celular" /></div> : <div className="h-[196px] w-[196px]" />}
               </div>
               <span className="font-mono text-[12px] text-cacau-500">sessão {vivo.sessao ?? '……'}</span>
             </div>
