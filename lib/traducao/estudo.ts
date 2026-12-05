@@ -42,6 +42,15 @@ export const ESTUDO: Record<string, string> = {
   "Tela · compra seguinte": "Screen · next purchase",
   "Mãos · compra seguinte": "Hands · next purchase",
   "Participantes": "Participants",
+  "Assista a cada compra do começo ao recibo. Toque numa pessoa, num momento do vídeo ou num aprendizado para ir direto ao trecho.":
+    "Watch each purchase from start to receipt. Tap a person, a moment in the video or a finding to jump straight to that part.",
+  "Momentos do vídeo": "Moments in the video",
+  "Toque num momento e o vídeo vai direto até ele.": "Tap a moment and the video jumps straight to it.",
+  "evidência para o desafio": "evidence for the challenge",
+  "Detalhes": "Details",
+  "o tempo não aparece na filmagem": "the time doesn’t show in the footage",
+  "Momento anterior": "Previous moment",
+  "Próximo momento": "Next moment",
   "Ângulo do vídeo": "Video angle",
 
   // Pedido × entregue

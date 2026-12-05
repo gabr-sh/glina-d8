@@ -22,9 +22,7 @@ test('a seção mostra cada participante, com vídeo e linha do tempo', async ({
     await expect(page.getByTestId(`participante-${p.codigo}`)).toHaveAttribute('aria-selected', 'true');
     await expect(page.getByTestId('estudo-video')).toHaveAttribute('src', p.videos[0].src);
     if (p.videos[0].eventos?.length) {
-      // A lista completa fica fechada até a pessoa pedir.
-      await expect(page.getByTestId('estudo-eventos')).toHaveCount(0);
-      await page.getByTestId('estudo-ver-todos').click();
+      // O roteiro mostra todos os momentos do vídeo, cada um numa linha.
       await expect(page.getByTestId('estudo-eventos').locator('li')).toHaveCount(p.videos[0].eventos.length);
     }
     // Todo vídeo e pôster citado existe em public/.
@@ -47,4 +45,9 @@ test('a seção mostra cada participante, com vídeo e linha do tempo', async ({
   await expect(page.getByTestId('participante-P3')).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByTestId('estudo-video')).toHaveAttribute('src', '/estudo/p3-tela-1.mp4');
   await expect(page.getByTestId('estudo-legenda')).toContainText('ainda não foi paga');
+
+  // Tocar num momento do roteiro leva o vídeo até ele e abre a fala.
+  await page.getByTestId('participante-P1').click();
+  await page.getByTestId('estudo-eventos').getByRole('button', { name: /0:46/ }).click();
+  await expect(page.getByTestId('estudo-legenda')).toContainText('939');
 });
