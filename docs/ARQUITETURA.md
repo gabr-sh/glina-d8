@@ -18,7 +18,9 @@ flowchart LR
     PALCO[Palco / painel ao vivo] --> API
   end
   J --> API
-  REDE -->|multicall aprovarConta+emitir| C[CotaGlina.sol]
+  REDE -->|v2: liquidarPedido com 2 atestações<br/>v1: multicall aprovarConta+emitir| C[CotaGlina.sol]
+  J -->|perdi o celular: 2 de 3 guardiões + espera| REC[GlinaRecoveryController.sol]
+  REC -->|RecoveryLock durante a espera| C
   J -->|resgate: operação da conta<br/>assinada pela passkey| BUN[/api/bundler → CDP/]
   BUN --> C
 ```
@@ -50,7 +52,9 @@ Cobrança, confirmação, emissão e recibo são estados separados. A tela de su
 | **Passkey como dona de conta inteligente Coinbase v1.1** (viem `toCoinbaseSmartAccount`), no nosso domínio | Sem pop-up de terceiro, sem frase de recuperação. Validado num iPhone real no Bloco 1: 7,7 s do toque à confirmação. |
 | **Assinatura única na compra**, verificada no servidor | O desafio é `SHA-256(texto em português ‖ nonce do servidor)`, de uso único e com validade. Prova que *aquele* texto foi aprovado. A origem é conferida (anti-phishing). |
 | **A compra não exige transação do investidor** | A emissão vai para o endereço da conta dele (que existe antes de ser implantada). O investidor só assina na rede quando decide resgatar. |
-| **Aprovação + emissão numa transação** (`multicall`) e **papéis separados** no contrato | Compliance e emissão são funções distintas; o servidor recebe os dois papéis na demo, mas o contrato permite separá-los. |
+| **Aprovação + emissão numa transação** e **papéis separados** no contrato | v2: `liquidarPedido` só emite com duas atestações EIP-712 de chaves diferentes (compliance e pagamento), sobre os termos exatos. v1 (publicado hoje): `multicall` idempotente. O servidor detecta a versão por `versao()`. |
+| **Saldo segregado + devolução rastreada** (Glina Settlement) | Pix e rede não compartilham transação. O Pix fica separado até a entrega estar em bloco final; se a emissão falhar de vez, volta por uma devolução única por Pix original. |
+| **Recuperação por guardiões, 2 de 3, com espera** (Glina Recovery) | Quem perde todas as chaves recupera a mesma conta. A Glina sozinha não chega ao quórum, as cotas ficam bloqueadas na espera e qualquer chave da conta cancela. O controlador não sabe transferir nem resgatar. |
 | **Webhook responde já; emissão roda com `after()`** | O PSP não espera a rede. Se o processo morrer, a consulta de status (ou o painel) agenda a retomada. |
 | **Idempotência em camadas** | `endToEndId` PK → trava por `txid` → reivindicação atômica → hash salvo antes de esperar (outbox) → contrato recusa `pagamentoId` repetido. Qualquer camada sozinha já impede a duplicação. |
 | **SQL explícito em vez de ORM** | As garantias (UNIQUE, ON CONFLICT, travas, CAS) ficam visíveis na revisão. Mesmo SQL no Neon e no PGlite. |
@@ -79,4 +83,4 @@ Hoje o pagamento é simulado por um serviço nosso, como o edital pede. Em produ
 
 ## Fora do escopo (por prazo)
 
-Guardiões de recuperação, limite diário, comprovante compartilhável, liquidação atômica Pix↔cota e regras de concentração/jurisdição no contrato. Ver [`CUSTODIA-E-ACESSO.md`](CUSTODIA-E-ACESSO.md).
+Limite diário, comprovante compartilhável e regras de concentração/jurisdição no contrato. Guardiões de recuperação e liquidação atômica foram implementados depois; o funcionamento está em [`CONTEXTO-RECOVERY-E-SETTLEMENT.md`](CONTEXTO-RECOVERY-E-SETTLEMENT.md). Os contratos v2 ainda não estão publicados na Base Sepolia: até lá, a produção usa o v1 e as duas aparecem como animação no "Tente quebrar".

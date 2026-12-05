@@ -1,3 +1,171 @@
 {
-  "participantes": []
+  "sobre": "Quatro pessoas, cada uma no próprio iPhone, no app publicado (glina-d8.vercel.app), em 03 e 04/12/2026. Os vídeos estão sem som; as falas citadas foram transcritas do áudio original. Os tempos são os que o próprio recibo mostrou.",
+  "insights": [
+    {
+      "titulo": "Entendeu o custo antes de pagar",
+      "texto": "P1 leu a conta em voz alta: “Eu vou pagar um IOF de 10, tem uma tarifa de operação. Pro fundo mesmo vai 939, né?”. P2 abriu “Ver a conta passo a passo” antes de seguir.",
+      "quem": ["P1", "P2"]
+    },
+    {
+      "titulo": "Leu o que estava autorizando",
+      "texto": "P1 leu o texto assinado em voz alta: “Eu vou comprar 18,41 cotas do Fundo Global”. P2 ficou cerca de 15 s nessa tela antes de confirmar.",
+      "quem": ["P1", "P2"]
+    },
+    {
+      "titulo": "Ninguém digitou senha",
+      "texto": "Todas confirmaram com o rosto, pela chave-senha do iPhone, ao criar o acesso, ao entrar de novo e ao assinar. P1: “Usa a chave.”",
+      "quem": ["P1", "P2", "P3", "P4"]
+    },
+    {
+      "titulo": "Na compra seguinte, 14,9 s",
+      "texto": "Com o acesso criado e o banco já conectado, P3 entrou com o rosto, escolheu o valor, confirmou e pagou: o recibo mostrou 14,9 s.",
+      "quem": ["P3"]
+    },
+    {
+      "titulo": "Na primeira compra, o tempo foi lendo",
+      "texto": "P1 (63,7 s) e P2 (75,7 s) passaram da meta de 60 s sem travar: o tempo foi gasto lendo custos e o texto da autorização. P2 também tocou em “Mais opções” na tela do iPhone que salva a chave e voltou (cerca de 9 s).",
+      "quem": ["P1", "P2"]
+    },
+    {
+      "titulo": "O Pix pendente não se perdeu",
+      "texto": "P3 tinha deixado um Pix sem pagar. Ao entrar de novo, a primeira tela avisou “Sua compra de R$ 1.000,00 ainda não foi paga”, com Pagar e Desistir. Pagou dali e recebeu as cotas.",
+      "quem": ["P3"]
+    }
+  ],
+  "participantes": [
+    {
+      "codigo": "P1",
+      "celular": "iPhone",
+      "data": "03/12/2026, 20:09",
+      "resumo": "Primeira compra, pensando em voz alta.",
+      "semAjuda": true,
+      "compras": [
+        { "tipo": "primeira", "valor": 1000, "cotas": 18.41, "tempoSegundos": 63.7, "codigoPedido": "GL-9NDWF" }
+      ],
+      "videos": [
+        {
+          "tipo": "tela",
+          "rotulo": "Tela do celular",
+          "src": "/estudo/p1-tela.mp4",
+          "poster": "/estudo/p1-tela.jpg",
+          "eventos": [
+            { "t": 6.6, "fala": "Eu vou fazer uma aplicação no exterior através de um aplicativo que uma amiga me mandou." },
+            { "t": 33.4, "texto": "Cria o acesso." },
+            { "t": 40.4, "fala": "Vou investir mil reais." },
+            { "t": 46.4, "fala": "Eu vou pagar um IOF de 10. Tem uma tarifa de operação. Pro fundo mesmo vai 939, né?", "prova": "Entendeu o custo e quanto vai para o fundo." },
+            { "t": 66.2, "fala": "Eu vou comprar 18,41 cotas do Fundo Global.", "prova": "Leu o texto que assina." },
+            { "t": 75.9, "fala": "Usa a chave.", "prova": "Confirma com o rosto, sem senha." },
+            { "t": 88.0, "fala": "Eu tenho um limite aqui por dia.", "prova": "Leu o limite da autorização do banco." },
+            { "t": 101.7, "texto": "Recibo: +18,41 cotas, pronto em 63,7 s." },
+            { "t": 103.7, "fala": "Vou guardar esse recibo." },
+            { "t": 112.7, "fala": "Vou compartilhar." }
+          ]
+        },
+        { "tipo": "maos", "rotulo": "Mãos", "src": "/estudo/p1-maos.mp4", "poster": "/estudo/p1-maos.jpg" }
+      ]
+    },
+    {
+      "codigo": "P2",
+      "celular": "iPhone",
+      "data": "03/12/2026, 20:32",
+      "resumo": "Primeira compra, de R$ 500.",
+      "compras": [
+        { "tipo": "primeira", "valor": 500, "cotas": 8.7, "tempoSegundos": 75.7, "codigoPedido": "GL-SDSPU" }
+      ],
+      "videos": [
+        {
+          "tipo": "tela",
+          "rotulo": "Tela do celular",
+          "src": "/estudo/p2-tela.mp4",
+          "poster": "/estudo/p2-tela.jpg",
+          "eventos": [
+            { "t": 5, "texto": "Abre o app e passa pelas três telas de apresentação." },
+            { "t": 56, "texto": "Toca em “Criar meu acesso”." },
+            { "t": 59, "texto": "O iPhone pergunta se pode salvar a chave-senha. Toca em “Mais opções”, volta e salva.", "prova": "Única pausa: cerca de 9 s na tela do sistema." },
+            { "t": 74, "texto": "Troca o valor de R$ 1.000 para R$ 500." },
+            { "t": 79, "texto": "Abre “Ver a conta passo a passo”.", "prova": "Conferiu os custos antes de seguir." },
+            { "t": 92, "texto": "Lê o que está autorizando: 8,70 cotas por R$ 500,00.", "prova": "Cerca de 15 s lendo o texto assinado." },
+            { "t": 107, "texto": "Confirma com o rosto." },
+            { "t": 122, "texto": "Paga pelo banco de teste e autoriza a conexão." },
+            { "t": 140, "texto": "Recibo: +8,70 cotas, pronto em 75,7 s." }
+          ]
+        },
+        { "tipo": "maos", "rotulo": "Mãos", "src": "/estudo/p2-maos.mp4", "poster": "/estudo/p2-maos.jpg" }
+      ]
+    },
+    {
+      "codigo": "P3",
+      "celular": "iPhone",
+      "data": "04/12/2026, 18:34",
+      "resumo": "Voltou para pagar um Pix pendente e depois comprou de novo.",
+      "compras": [
+        {
+          "tipo": "retomada",
+          "valor": 1000,
+          "cotas": 18.41,
+          "tempoSegundos": 128.2,
+          "nota": "Contado desde que o pedido foi aberto, antes da gravação."
+        },
+        { "tipo": "seguinte", "valor": 1000, "cotas": 18.41, "tempoSegundos": 14.9, "codigoPedido": "GL-YEBKH" }
+      ],
+      "videos": [
+        {
+          "tipo": "tela",
+          "rotulo": "Tela · Pix pendente",
+          "src": "/estudo/p3-tela-1.mp4",
+          "poster": "/estudo/p3-tela-1.jpg",
+          "eventos": [
+            { "t": 4, "texto": "Entra de novo com o rosto." },
+            { "t": 12, "texto": "A primeira tela avisa: “Sua compra de R$ 1.000,00 ainda não foi paga”.", "prova": "O pedido pendente não se perdeu." },
+            { "t": 22, "texto": "Toca em Pagar e vai ao banco de teste." },
+            { "t": 25, "texto": "Autoriza a conexão com a Glina (primeira vez)." },
+            { "t": 34, "texto": "“Recebemos seu Pix.”" }
+          ]
+        },
+        {
+          "tipo": "tela",
+          "rotulo": "Tela · compra seguinte",
+          "src": "/estudo/p3-tela-2.mp4",
+          "poster": "/estudo/p3-tela-2.jpg",
+          "eventos": [
+            { "t": 4, "texto": "Entra com o rosto e vê as 18,41 cotas da compra anterior." },
+            { "t": 14, "texto": "Toca em Investir e mantém R$ 1.000." },
+            { "t": 22, "texto": "Confere o texto e confirma com o rosto." },
+            { "t": 29, "texto": "Paga: o banco já estava conectado." },
+            { "t": 35, "texto": "Recibo: +18,41 cotas, pronto em 14,9 s.", "prova": "Compra seguinte em menos de 15 s." }
+          ]
+        },
+        { "tipo": "maos", "rotulo": "Mãos · compra seguinte", "src": "/estudo/p3-maos.mp4", "poster": "/estudo/p3-maos.jpg" }
+      ]
+    },
+    {
+      "codigo": "P4",
+      "celular": "iPhone",
+      "resumo": "Primeira compra, filmada por cima do ombro.",
+      "compras": [
+        {
+          "tipo": "primeira",
+          "valor": 1000,
+          "cotas": 18.41,
+          "tempoSegundos": null,
+          "nota": "O tempo do recibo não é legível neste vídeo."
+        }
+      ],
+      "videos": [
+        {
+          "tipo": "maos",
+          "rotulo": "Mãos",
+          "src": "/estudo/p4-maos.mp4",
+          "poster": "/estudo/p4-maos.jpg",
+          "eventos": [
+            { "t": 3, "texto": "Abre o app." },
+            { "t": 30, "texto": "Cria o acesso: o iPhone salva a chave-senha." },
+            { "t": 45, "texto": "Lê o que está autorizando." },
+            { "t": 55, "texto": "Paga pelo banco de teste." },
+            { "t": 76, "texto": "Recibo: +18,41 cotas." }
+          ]
+        }
+      ]
+    }
+  ]
 }

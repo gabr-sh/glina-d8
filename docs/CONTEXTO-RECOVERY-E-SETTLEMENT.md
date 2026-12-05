@@ -88,10 +88,16 @@ Os tipos de mudança são `dispositivo` (outro aparelho), `ativar` (guardiões, 
 
 **O pedido de recuperação (tabela `recuperacoes`):**
 
-```
-AGUARDANDO_APROVACOES ──(2 de 3 aprovações)──► EM_ESPERA ──(espera venceu)──► EXECUTANDO ──► CONCLUIDA
-          │                                         │
-          └──────────── cancelar (qualquer chave da conta) ────────────────────────────────► CANCELADA
+```mermaid
+stateDiagram-v2
+  [*] --> AGUARDANDO_APROVACOES: chave nova criada no aparelho novo
+  AGUARDANDO_APROVACOES --> EM_ESPERA: 2 de 3 guardiões aprovaram (cotas bloqueadas)
+  EM_ESPERA --> EXECUTANDO: espera venceu (uma execução por vez)
+  EXECUTANDO --> CONCLUIDA: chave nova entra, antiga sai
+  AGUARDANDO_APROVACOES --> CANCELADA: qualquer chave da conta
+  EM_ESPERA --> CANCELADA: qualquer chave da conta
+  CONCLUIDA --> [*]
+  CANCELADA --> [*]
 ```
 
 **As funções que movem o pedido:**
@@ -251,18 +257,27 @@ Quem chama é o servidor, com `EMISSOR_ROLE`. Mas ele **não consegue inventar u
 
 **Pedido:**
 
+```mermaid
+stateDiagram-v2
+  AGUARDANDO_PAGAMENTO --> PAGO: webhook autêntico, valor certo
+  PAGO --> EMITINDO: reivindicação atômica
+  EMITINDO --> CONCLUIDO: rede confirmou
+  EMITINDO --> EMISSAO_PENDENTE: rede fora / resposta perdida
+  EMISSAO_PENDENTE --> EMITINDO: nova tentativa (reconcilia antes)
+  EMITINDO --> FALHA_EMISSAO: rejeição definitiva → devolução
 ```
-AGUARDANDO_PAGAMENTO ─► PAGO ─► EMITINDO ─┬─► CONCLUIDO
-                                         ├─► EMISSAO_PENDENTE ─► EMITINDO …   (rede fora / resposta perdida)
-                                         └─► FALHA_EMISSAO                    (rejeição definitiva → devolução)
-```
+
+A máquina completa, com consentimento, expiração e valor divergente, está em [ARQUITETURA.md](ARQUITETURA.md#máquina-de-estados-do-pedido).
 
 **Dinheiro (`pedidos.saldo`):**
 
-```
-PAGO (webhook autêntico) ─► SEGREGADO
-CONCLUIDO ───────────────► AGUARDANDO_FINALIZACAO ─(bloco final)─► LIBERADO_AO_EMISSOR
-FALHA_EMISSAO ───────────► EM_DEVOLUCAO ─(PSP confirma)──────────► DEVOLVIDO
+```mermaid
+stateDiagram-v2
+  [*] --> SEGREGADO: pedido PAGO (webhook autêntico)
+  SEGREGADO --> AGUARDANDO_FINALIZACAO: pedido CONCLUIDO
+  AGUARDANDO_FINALIZACAO --> LIBERADO_AO_EMISSOR: bloco da emissão finalizado
+  SEGREGADO --> EM_DEVOLUCAO: pedido FALHA_EMISSAO
+  EM_DEVOLUCAO --> DEVOLVIDO: PSP confirmou a devolução
 ```
 
 **Eventos que aparecem no raio-x:** `liquidacao_atestada`, `termos_adulterados`, `emissao_enviada`, `atestacao_recusada`, `devolucao_solicitada`, `devolucao_enviada_ao_psp`, `devolucao_concluida` e `repasse_liberado`.

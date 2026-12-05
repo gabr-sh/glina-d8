@@ -35,7 +35,7 @@ Pix e rede **não compartilham uma transação**. Delimitamos assim:
 | Resgate na rede ↔ Pix de volta | **Não** | A custódia só paga depois de ler o evento confirmado; pagamento único por chave primária |
 | Falha definitiva da emissão | — | Devolução simulada do Pix e estado `FALHA_EMISSAO`; nunca sucesso silencioso |
 
-Liquidação atômica de verdade (cotas e dinheiro trocando de mãos na mesma transação) exigiria o dinheiro também na rede (ex.: real digital/stablecoin). Ficou fora do escopo.
+Liquidação atômica de verdade entre Pix e cotas exigiria o dinheiro também na rede (ex.: real digital/stablecoin). O que existe é o **Glina Settlement**: dentro da rede, aprovação e emissão acontecem juntas e só com duas atestações independentes; fora dela, o Pix fica segregado até a entrega e volta por devolução rastreada se a entrega falhar. Detalhes em [`CONTEXTO-RECOVERY-E-SETTLEMENT.md`](CONTEXTO-RECOVERY-E-SETTLEMENT.md#3-glina-settlement-liquidação-atômica).
 
 ## Perda de acesso
 
@@ -43,6 +43,6 @@ A passkey **autentica a pessoa**; ela é a dona da conta inteligente. No iPhone,
 
 - **Trocou de iPhone:** mesma conta Apple → "Já tenho acesso · Entrar" → a passkey sincronizada assina um desafio do servidor → mesma conta, mesmas cotas.
 - **Perdeu o iPhone:** quem achar não autoriza nada sem o rosto/digital; bloqueie pelo Buscar.
-- **Perdeu também a conta Apple:** **não resolvido nesta demo** — e dizemos isso na tela "E se eu perder o celular?". A proposta para o produto: guardiões escolhidos pelo investidor (ex.: familiar + Glina) que, juntos e após um prazo de espera, podem **trocar o dono** da conta inteligente (a Coinbase Smart Account aceita múltiplos donos) — sem nunca poder resgatar.
+- **Perdeu também a conta Apple:** **Glina Recovery**. Guardiões (chave de emergência, pessoa de confiança e Verificação Glina) aprovam, 2 de 3, a troca da chave perdida por uma nova na mesma conta. Há espera com as cotas bloqueadas, qualquer chave da conta cancela, e o controlador nunca pode resgatar. Telas `/app/acesso` e `/app/recuperar`; detalhes em [`CONTEXTO-RECOVERY-E-SETTLEMENT.md`](CONTEXTO-RECOVERY-E-SETTLEMENT.md#2-glina-recovery-perdi-o-celular). Funciona completo na rede simulada; na Base Sepolia, depende de publicar os contratos v2.
 
 O **modo sem biometria** (chave guardada no navegador) existe só para avaliação em computadores sem leitor; é rotulado como demonstração e não é recomendado para valores reais.
