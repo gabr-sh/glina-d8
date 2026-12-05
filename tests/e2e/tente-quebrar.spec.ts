@@ -73,17 +73,16 @@ test('perdi o celular: golpe barrado — o celular antigo cancela durante a espe
   await expect(ensaio.getByTestId('ensaio-golpe-barrado')).toContainText('nada mudou na conta', { timeout: 60_000 });
 });
 
-test('perdi o celular sem o ensaio ao vivo (como em produção): a gravação do ensaio ao vivo, com os dois celulares', async ({ page }) => {
+test('perdi o celular sem o ensaio ao vivo (como em produção): a mesma janela, com os dois celulares animados', async ({ page }) => {
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
   // ?nivel=animacao força o modo de quando a recuperação não está na rede (capacidades.recuperacao = false).
   await page.goto('/?nivel=animacao');
   await page.getByTestId('desafio-perda-celular').getByTestId('abrir-ensaio').click();
   const janela = page.getByTestId('ensaio-animado');
-  await expect(janela).toContainText('Gravação do ensaio ao vivo');
+  await expect(janela).toContainText('Animação');
   await janela.getByTestId('ensaio-comecar').click();
-  await expect(janela.getByTestId('ensaio-video')).toBeVisible();
-  await expect(janela.getByTestId('ensaio-fim')).toContainText('mesma conta, mesmas cotas');
+  await expect(janela.getByTestId('ensaio-fim')).toContainText('Mesma conta, mesmas cotas', { timeout: 60_000 });
   await expect(page.getByTestId('desafio-progresso')).toContainText('1 de 2 testados');
 });
 

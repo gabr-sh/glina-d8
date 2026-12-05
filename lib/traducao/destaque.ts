@@ -52,10 +52,4 @@ export const DESTAQUE: Record<string, string> = {
   "A chave nova entrou e a perdida saiu, na mesma operação. Mesmo endereço.": "The new key came in and the lost one left, in the same operation. Same address.",
   "✓ Acesso restaurado": "✓ Access restored",
   "mesma conta, mesmas cotas": "same account, same shares",
-  // Perdi o celular · gravação do ensaio ao vivo
-  "Gravação do ensaio ao vivo · nível difícil": "Recording of the live rehearsal · hard level",
-  "Nesta publicação a recuperação ainda não está na rede, então aqui você vê a gravação do ensaio ao vivo: o app de verdade nos dois celulares, cada um com a própria sessão e a própria chave, falando com o mesmo servidor na rede simulada. O mesmo ensaio é verificado pelos testes automatizados.": "In this deployment recovery is not on the network yet, so here you see the recording of the live rehearsal: the real app on both phones, each with its own session and its own key, talking to the same server on the simulated network. The same rehearsal is verified by the automated tests.",
-  "▶ Assistir ao ensaio": "▶ Watch the rehearsal",
-  "O que acontece no ensaio": "What happens in the rehearsal",
-  "O investidor compra cotas e cria o kit de emergência. Perde o celular. No celular novo, abre o kit e cria uma chave nova; a Glina confere. Durante a espera, as cotas ficam bloqueadas e o celular antigo pode cancelar. Depois, a chave perdida sai e a nova entra, na mesma operação: mesma conta, mesmas cotas, e o celular antigo perde até a sessão aberta.": "The investor buys shares and creates the emergency kit. Loses the phone. On the new phone, opens the kit and creates a new key; Glina checks. During the wait, the shares are locked and the old phone can cancel. Then the lost key leaves and the new one comes in, in the same operation: same account, same shares, and the old phone loses even its open session.",
 };
