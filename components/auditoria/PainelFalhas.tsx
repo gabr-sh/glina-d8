@@ -25,7 +25,8 @@ export type EstadoPiloto = {
   sessaoAntiga?: string | null;
 };
 
-const GRUPOS = ['Pix e webhook', 'Rede', 'Assinatura e acesso', 'Nível difícil'] as const;
+// O nível difícil saiu da lista: fica em destaque no alto da seção (DesafioNivelDificil).
+const GRUPOS = ['Pix e webhook', 'Rede', 'Assinatura e acesso'] as const;
 const REPO = 'https://github.com/gabr-sh/glina-d8';
 
 type Capacidades = { liquidacaoAtomica: boolean; recuperacao: boolean } | undefined;
@@ -88,7 +89,7 @@ export function PainelFalhas({
   const baralho = useRef<string[]>([]);
   const ultima = useRef<string | null>(null);
   function sortear(): Falha | null {
-    const candidatas = FALHAS.filter((f) => !f.ensaio && aoVivo(f, caps));
+    const candidatas = FALHAS.filter((f) => f.grupo !== 'Nível difícil' && aoVivo(f, caps));
     if (!candidatas.length) return null;
     baralho.current = baralho.current.filter((id) => candidatas.some((f) => f.id === id));
     if (!baralho.current.length) {
@@ -371,7 +372,7 @@ export function PainelFalhas({
           </ItemFalha>
         </div>
         {GRUPOS.map((g) => (
-          <div key={g} className="flex flex-col gap-2" data-tour={g === 'Nível difícil' ? 'nivel-dificil' : undefined}>
+          <div key={g} className="flex flex-col gap-2">
             <div className="pt-1.5 text-[12px] uppercase tracking-[0.12em] text-cacau-500">{g}</div>
             {FALHAS.filter((f) => f.grupo === g).map((f) => (
               <ItemFalha
@@ -389,6 +390,22 @@ export function PainelFalhas({
             ))}
           </div>
         ))}
+        {/* Atalho para o nível difícil, que agora fica no alto da seção. */}
+        <div className="flex flex-col gap-2">
+          <div className="pt-1.5 text-[12px] uppercase tracking-[0.12em] text-cacau-500">Nível difícil</div>
+          <button
+            type="button"
+            onClick={() => {
+              const alvo = document.querySelector('[data-testid="desafio-nivel-dificil"]');
+              rolarAte(alvo, 'center');
+              destacar(alvo);
+            }}
+            className="px-3 py-2.5 text-left text-[13px] leading-snug text-[#D9B07A] ring-1 ring-[#D9B07A]/40 hover:bg-white/5"
+            data-testid="ir-nivel-dificil"
+          >
+            ↑ Perdi o celular e Liquidação atômica estão em destaque na barra acima
+          </button>
+        </div>
       </div>
 
     </div>

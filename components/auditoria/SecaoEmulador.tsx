@@ -18,6 +18,7 @@ import { FASE, type Falha } from './falhas';
 import { PainelFalhas, type EstadoPiloto } from './PainelFalhas';
 import { EnsaioRecuperacao } from './EnsaioRecuperacao';
 import { TourPorDentro } from './TourPorDentro';
+import { DesafioNivelDificil } from './DesafioNivelDificil';
 
 /** Ritmo da animação de roteiro: um passo a cada 3,4 s (dá tempo de ler a legenda). */
 const RITMO_ANIMACAO_MS = 3400;
@@ -256,7 +257,7 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
         bateu e como o sistema se defendeu. Tudo o que aparece aqui vem do registro desta sessão.
       </CabecalhoSecao>
 
-      <div ref={grade} className={`grade-emulador ${expandido ? 'expandida' : ''} ${foco ? 'foco' : ''}`} data-testid="emulador">
+      <div ref={grade} className={`grade-emulador scroll-mt-16 ${expandido ? 'expandida' : ''} ${foco ? 'foco' : ''}`} data-testid="emulador">
         {/* Barra de controles */}
         <div className="area-barra flex flex-wrap items-center gap-2" data-tour="barra">
           <BotaoControle onClick={reiniciarSimulacao} titulo="Sessão nova e acesso novo: diagrama, registro e cronômetro do zero">
@@ -281,7 +282,26 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
             </span>
             Ver tutorial
           </button>
-          <span className="ml-auto flex gap-2">
+          {/* Nível difícil em destaque: os dois testes que a banca não pode deixar de ver. */}
+          <div className="ml-auto">
+            <DesafioNivelDificil
+              vivo={vivo}
+              piloto={piloto}
+              animando={animacao?.falha ?? null}
+              aoReproduzir={(f) => {
+                setEscolhida(f);
+                void reproduzir(f);
+              }}
+              aoParar={pararPiloto}
+              aoAnimar={animar}
+              aoAbrirEnsaio={() => {
+                pararPiloto();
+                setAnimacao(null);
+                setEnsaio(true);
+              }}
+            />
+          </div>
+          <span className="flex gap-2">
             {expandido && (
               <BotaoControle onClick={() => setFoco((v) => !v)} ativo={foco}>
                 {foco ? '◧ Mostrar a arquitetura' : '◻ Só o app'}

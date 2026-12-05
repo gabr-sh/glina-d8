@@ -5,7 +5,6 @@
 // (como entregamos e as provas) aparece no painel ao lado, que passeia sozinho pelos itens até a
 // pessoa escolher um. Os números do placar contam ao entrar na tela.
 
-import { mostrarNoPalco, type MostrarNoPalco } from '@/components/estilos/destaque';
 import { useEffect, useRef, useState } from 'react';
 import { CabecalhoSecao } from './pecas';
 import { virgula, type Placar } from './useAoVivo';
@@ -175,55 +174,6 @@ const GRUPOS: { nivel: string; itens: Item[] }[] = [
 
 const TODOS = GRUPOS.flatMap((g) => g.itens);
 
-// Cada cartão mostra a prova do que afirma (retorno da mentoria: "vocês dizem, mas não mostram").
-// "Ver acontecer" leva ao ponto exato da página e marca onde olhar; "Ver no código" abre a linha ou o
-// teste no GitHub. Onde não há o que ver na página, fica só o código: nada de prova encenada.
-const ALEM: { icone: NomeIcone; titulo: string; texto: string; acontecer?: MostrarNoPalco; codigo: { texto: string; href: string } }[] = [
-  {
-    icone: 'olho',
-    titulo: 'Raio-x ao vivo',
-    texto: 'Cada peça da arquitetura acende enquanto o app é usado.',
-    acontecer: { alvo: 'raio-x' },
-    codigo: { texto: 'Diagrama.tsx', href: `${REPO}/blob/main/components/auditoria/Diagrama.tsx` },
-  },
-  {
-    icone: 'raio',
-    titulo: 'Caos sob demanda',
-    texto: 'Falhas que a banca liga e confere no sistema real.',
-    acontecer: { alvo: 'falha', falha: 'duplicado' },
-    codigo: { texto: 'teste "Tente quebrar"', href: `${REPO}/blob/main/tests/e2e/tente-quebrar.spec.ts` },
-  },
-  {
-    icone: 'cofre',
-    titulo: 'Custódia verificada',
-    texto: 'O resgate só é pago depois de conferir o registro público.',
-    acontecer: {
-      alvo: 'registro',
-      linha: 'Custódia conferindo o registro público',
-      aviso: 'Esta linha aparece quando alguém resgata: no celular ao lado, 2 minutos depois de uma compra, toque em Resgatar.',
-    },
-    codigo: { texto: 'verificarECustodiar', href: `${REPO}/blob/main/lib/servicos/resgates.ts#L186` },
-  },
-  {
-    icone: 'texto',
-    titulo: 'Linter anti-jargão',
-    texto: 'O build falha se uma tela usar termo técnico.',
-    codigo: { texto: 'passo no CI', href: `${REPO}/blob/main/.github/workflows/ci.yml#L41-L42` },
-  },
-  {
-    icone: 'cadeado',
-    titulo: 'Contra golpe',
-    texto: 'Assinatura feita em site falso é recusada.',
-    codigo: { texto: 'teste com site falso', href: `${REPO}/blob/main/tests/unit/dinheiro-pix-assinatura.test.ts#L87` },
-  },
-  {
-    icone: 'pausa',
-    titulo: 'Intervenção pública',
-    texto: 'A Glina só pode pausar o fundo, com motivo na rede.',
-    codigo: { texto: 'pausarPorOrdemRegulatoria', href: `${REPO}/blob/main/contracts/contracts/CotaGlina.sol#L234-L239` },
-  },
-];
-
 const SELO: Record<Status, { texto: string; cor: string; fundo: string }> = {
   ok: { texto: 'entregue', cor: '#A9C6A1', fundo: 'rgba(127,163,122,0.14)' },
   parcial: { texto: 'parcial', cor: '#D9B07A', fundo: 'rgba(217,176,122,0.14)' },
@@ -344,7 +294,6 @@ export function SecaoEntrega({ placar, numero = '04' }: { placar: Placar | null;
         </div>
       </div>
 
-      <Alem />
       <PlacarVivo placar={placar} />
     </section>
   );
@@ -447,40 +396,6 @@ function AnelEntrega({ visto }: { visto: boolean }) {
           {contagem}
           <span className="text-[15px] text-cacau-500">/{n}</span>
         </span>
-      </div>
-    </div>
-  );
-}
-
-function Alem() {
-  const [ref, visto] = useNaTela<HTMLDivElement>(0.2);
-  return (
-    <div ref={ref} className="mt-14">
-      <p className="l-editorial text-pessego-400">E mais</p>
-      <h3 className="mt-1 font-display text-[26px] font-medium tracking-[-0.02em] text-creme-50">Além do que foi pedido</h3>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-        {ALEM.map((a, i) => (
-          <div key={a.titulo} className={`revelar ${visto ? 'visto' : ''}`} style={{ transitionDelay: `${i * 80}ms` }}>
-          <div className="cartao-palco group relative h-full overflow-hidden p-4 transition-[translate,background-color] duration-300 hover:-translate-y-1 hover:bg-white/[0.06]">
-            <span className="absolute inset-x-0 top-0 h-[2px] origin-left scale-x-0 bg-pessego-400 transition-transform duration-500 group-hover:scale-x-100" />
-            <span className="grid h-10 w-10 place-items-center bg-pessego-500/15 text-pessego-300 transition-colors group-hover:bg-pessego-500 group-hover:text-creme-50">
-              <Icone nome={a.icone} />
-            </span>
-            <div className="mt-3 text-[15px] font-semibold leading-tight text-creme-50">{a.titulo}</div>
-            <div className="mt-1 text-[13px] leading-snug text-cacau-300">{a.texto}</div>
-            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[12.5px]">
-              {a.acontecer && (
-                <button type="button" onClick={() => mostrarNoPalco(a.acontecer!)} className="text-pessego-300 underline decoration-pessego-300/40 underline-offset-2 hover:text-pessego-200" data-testid="ver-acontecer">
-                  ↑ Ver acontecer
-                </button>
-              )}
-              <a href={a.codigo.href} target="_blank" rel="noreferrer" className="text-cacau-300 underline decoration-white/20 underline-offset-2 hover:text-creme-100" title={a.codigo.texto}>
-                ↗ Ver no código
-              </a>
-            </div>
-          </div>
-          </div>
-        ))}
       </div>
     </div>
   );

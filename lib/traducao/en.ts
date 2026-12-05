@@ -9,6 +9,7 @@ import { FALHAS } from './falhas';
 import { APP_1 } from './app-1';
 import { APP_2 } from './app-2';
 import { ESTUDO } from './estudo';
+import { DESTAQUE } from './destaque';
 
 export const DICIONARIO: Record<string, string> = {
   ...AUDITORIA_1,
@@ -18,6 +19,7 @@ export const DICIONARIO: Record<string, string> = {
   ...APP_1,
   ...APP_2,
   ...ESTUDO,
+  ...DESTAQUE,
 };
 
 const ETAPA: Record<string, string> = { Acesso: 'Access', Valor: 'Amount', Pagamento: 'Payment' };
@@ -81,6 +83,7 @@ export const PADROES: [RegExp, Troca][] = [
   [/^(.+) · assinatura presa à chave nova, à antiga e ao nonce$/, '$1 · signature bound to the new key, the old one and the nonce'],
   [/^(\d+) de (\d+) itens entregues por completo$/, '$1 of $2 items fully delivered'],
   [/^Todos os (\d+) itens entregues$/, 'All $1 items delivered'],
+  [/^(\d+) de (\d+) testados$/, '$1 of $2 tested'],
   [/^(\d+) de (\d+)$/, '$1 of $2'],
   [/^(\d{1,2}) de (jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\.? de (\d{4})(.*)$/, (_, d, m, a, resto) => `${MES[m]} ${d}, ${a}${resto.replace(/ às /, ' at ')}`],
   [/^\+([\d.,]+) cotas ›$/, '+$1 shares ›'],
