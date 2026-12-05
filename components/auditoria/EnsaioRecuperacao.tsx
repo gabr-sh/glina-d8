@@ -317,7 +317,7 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
   const montar = estado !== 'preparando';
 
   return (
-    <div className="fixed inset-0 z-[80] overflow-auto bg-[#151311]/[0.97] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Ensaio ao vivo: perdi o celular" data-testid="ensaio-recuperacao">
+    <div className="rolagem-creme fixed inset-0 z-[80] overflow-auto bg-[#151311]/[0.97] backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Ensaio ao vivo: perdi o celular" data-testid="ensaio-recuperacao">
       <div className="mx-auto flex min-h-full max-w-[1600px] flex-col gap-4 p-5">
         <header className="flex items-start justify-between gap-4">
           <div>
@@ -353,7 +353,7 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
             {etapa < 3 && <div className="absolute inset-0 z-10 bg-[#0d0c0a]/80" aria-hidden />}
           </Aparelho>
 
-          <aside className="cartao-palco flex w-[min(100%,440px)] flex-col gap-3 overflow-auto p-4" style={{ maxHeight: alturaCelular + 40 }}>
+          <aside className="rolagem-creme cartao-palco flex w-[min(100%,440px)] flex-col gap-3 overflow-auto p-4" style={{ maxHeight: alturaCelular + 40 }}>
             <ol className="flex flex-col gap-1.5" data-testid="ensaio-etapas">
               {ETAPAS.map((e, i) => {
                 const feito = i < etapa || (estado === 'fim' && i <= etapa);

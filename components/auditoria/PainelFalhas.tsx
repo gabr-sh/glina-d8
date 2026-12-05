@@ -79,6 +79,19 @@ export function PainelFalhas({
     if (!rodando && vivo.falhaAtiva && vivo.falhaAtiva.id !== f?.id) void vivo.ligarFalha();
   }
 
+  // Botão do cabeçalho: abre a falha sugerida (webhook repetido, a mais fácil de entender) e já
+  // começa a simulação; o andamento aparece dentro dela, na lista. Rodando, vira "Parar".
+  function simularSugerida() {
+    if (rodando) {
+      aoParar();
+      return;
+    }
+    const f = FALHAS.find((x) => x.id === 'duplicado') ?? null;
+    setAberto(f?.id ?? 'normal');
+    aoEscolher(f);
+    aoReproduzir(f);
+  }
+
   // O andamento do piloto aparece dentro do item que ele está reproduzindo.
   const pilotoDe = (f: Falha | null) => !!piloto && (piloto.falha?.id ?? null) === (f?.id ?? null);
 
@@ -160,7 +173,7 @@ export function PainelFalhas({
     const ligadaAqui = !!f && vivo.falhaAtiva?.id === f.id;
     return (
       <div className="flex flex-col gap-2.5">
-        <p className="text-[13px] font-semibold leading-snug text-creme-50">{f ? f.pergunta : 'A compra completa, do Pix ao recibo, sem defeito nenhum.'}</p>
+        <p className="text-[13px] font-semibold leading-snug text-creme-50">{f ? f.pergunta : 'A compra completa, do Pix ao recibo, sem nenhuma falha.'}</p>
         <button
           type="button"
           onClick={() => (rodandoAqui ? aoParar() : aoReproduzir(f))}
@@ -198,16 +211,43 @@ export function PainelFalhas({
   };
 
   return (
-    <div id="falhas" className="area-falhas cartao-palco flex scroll-mt-24 flex-col gap-3 p-4" data-testid="painel-caos" data-tour="falhas">
-      <div>
-        <div className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Tente quebrar</div>
-        <p className="mt-1 text-[13px] leading-snug text-cacau-300">Toque numa falha para abrir. Ela acontece de verdade no servidor, só nesta sessão.</p>
+    <div id="falhas" className="rolagem-creme area-falhas cartao-palco flex scroll-mt-24 flex-col gap-3 p-4" data-testid="painel-caos" data-tour="falhas">
+      {/* Cabeçalho fixo no topo do painel (a lista rola por baixo dele): o nome da ação, os três passos e
+          um botão que já faz a primeira simulação, para quem chega sem saber por onde começar.
+          -top-4: gruda na borda real do painel (que tem 16 px de margem interna); com top-0 sobrava uma
+          faixa aberta em cima, por onde aparecia a lista passando. A sombra marca a lista indo por baixo. */}
+      <div className="sticky -top-4 z-10 -mx-4 -mt-4 flex flex-col gap-3 border-b border-white/10 bg-[#322f2a] px-4 pb-4 pt-4 shadow-[0_10px_14px_-10px_rgba(0,0,0,0.7)] [.expandida_&]:bg-[#22201c]">
+        <h3 className="font-display text-[19px] font-semibold leading-tight text-creme-50">Simule uma falha</h3>
+        <ol className="flex flex-col gap-1.5 text-[12.5px] leading-snug text-cacau-300">
+          {['Toque numa falha da lista.', 'Toque em ▶ Simular falha ao vivo.', 'Veja o diagrama e o registro reagirem.'].map((t, k) => (
+            <li key={t} className="flex items-start gap-2">
+              <span className="mt-px flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full ring-1 ring-[#D9B07A]/60 font-numero text-[11px] text-[#D9B07A]" aria-hidden>
+                {k + 1}
+              </span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ol>
+        <button
+          type="button"
+          onClick={simularSugerida}
+          onMouseDown={semFocoNoClique}
+          className={`min-h-[46px] px-4 font-display text-[15px] font-semibold ${rodando ? 'text-creme-50 ring-1 ring-white/30 hover:bg-white/5' : 'bg-[#D9B07A] text-tinta hover:bg-[#E3BE8C]'}`}
+          data-testid="simular-sugerida"
+        >
+          {rodando ? '■ Parar a simulação' : '▶ Simular uma falha agora'}
+        </button>
+        {!rodando && <p className="-mt-1 text-[11.5px] leading-snug text-cacau-500">Começa pelo webhook repetido. Depois, escolha outra na lista.</p>}
       </div>
 
       <div className="flex flex-col gap-2.5" aria-label="Falhas para testar">
-        <ItemFalha titulo="Jornada normal" sub="sem falha" aoVivo aberto={aberto === 'normal'} onClick={() => alternar('normal', null)}>
-          {detalhe(null, aberto === 'normal')}
-        </ItemFalha>
+        {/* A jornada normal ganha um título de grupo como as falhas, para não parecer presa sob o cabeçalho. */}
+        <div className="flex flex-col gap-1">
+          <div className="pt-1 text-[11px] uppercase tracking-[0.12em] text-cacau-500">Para começar</div>
+          <ItemFalha titulo="Jornada normal" sub="sem falha" aoVivo aberto={aberto === 'normal'} onClick={() => alternar('normal', null)}>
+            {detalhe(null, aberto === 'normal')}
+          </ItemFalha>
+        </div>
         {GRUPOS.map((g) => (
           <div key={g} className="flex flex-col gap-1" data-tour={g === 'Nível difícil' ? 'nivel-dificil' : undefined}>
             <div className="pt-1 text-[11px] uppercase tracking-[0.12em] text-cacau-500">{g}</div>

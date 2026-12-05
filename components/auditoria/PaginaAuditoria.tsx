@@ -4,6 +4,7 @@
 // 01 teste real (QR) · 02 celular emulado + raio-x ao vivo · 03 tente quebrar · 04 pessoas
 // · 05 pedido × entregue + placar. Uma única sessão de demonstração liga as seções.
 
+import { ROLAGEM_CREME } from '@/components/estilos/rolagemCreme';
 import { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
 import { LogoGlina } from '@/components/linha';
@@ -60,6 +61,7 @@ export function PaginaAuditoria() {
     // rolagem, para a navegação continuar "sticky".
     <div className="palco pagina-auditoria min-h-dvh overflow-x-clip">
       <style>{BARRA_DE_ROLAGEM}</style>
+      <style>{ROLAGEM_CREME}</style>
       <nav ref={nav} className="sticky top-0 z-40 border-b border-white/10 bg-cacau-900/85 backdrop-blur">
         <div className="mx-auto flex max-w-[1840px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 xl:px-10">
           {/* A marca precisa aparecer: logo maior que o resto do cabeçalho, com um fio separando o rótulo do desafio. */}

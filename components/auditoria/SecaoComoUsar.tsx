@@ -59,15 +59,15 @@ const SLIDES: Slide[] = [
     rotulo: 'Miniatura do registro passo a passo, com marcações numeradas',
   },
   {
-    etiqueta: 'Tente quebrar',
+    etiqueta: 'Simule uma falha',
     titulo: (
       <>
-        Escolha um defeito
+        Escolha uma falha
         <br />e solte no sistema.
       </>
     ),
     texto:
-      'Na lista ao lado do celular, toque num defeito. Em Simular falha ao vivo, o celular compra sozinho e o defeito acontece de verdade no servidor, só na sua sessão. Prefere tocar você mesmo? Ligue a chave e faça a compra.',
+      'Na lista ao lado do celular, toque numa falha. Em Simular falha ao vivo, o celular compra sozinho e a falha acontece de verdade no servidor, só na sua sessão. Prefere tocar você mesmo? Ligue a chave e faça a compra.',
     arte: <ArteFalhas />,
     rotulo: 'Miniatura da lista de falhas com uma falha aberta, o botão de simular e a chave',
   },
@@ -387,7 +387,7 @@ function ItemFalha({ titulo, selo, cor }: { titulo: string; selo: string; cor: s
 function ArteFalhas() {
   return (
     <div className="flex w-[82%] flex-col gap-1.5">
-      <span className="mb-1 text-[11px] uppercase tracking-[1.6px] text-cacau-500">Tente quebrar</span>
+      <span className="mb-1 text-[11px] uppercase tracking-[1.6px] text-cacau-500">Simule uma falha</span>
       <ItemFalha titulo="Jornada normal" selo="● sem falha" cor="#A9C6A1" />
       <div className="flex flex-col gap-2.5 border border-pessego-300 bg-pessego-300/[0.08] px-3 py-2.5">
         <div className="flex items-center justify-between">
@@ -413,7 +413,7 @@ function ArteFalhas() {
       <ItemFalha titulo="Rede indisponível" selo="● ao vivo" cor="#A9C6A1" />
       <ItemFalha titulo="Perdi o celular" selo="○ explicação e teste" cor="#8F8578" />
       <div className="mt-2.5 flex flex-col gap-1.5">
-        <Nota n={1}>Toque num defeito para abrir.</Nota>
+        <Nota n={1}>Toque numa falha para abrir.</Nota>
         <Nota n={2}>O celular compra sozinho, num ritmo que dá para acompanhar.</Nota>
         <Nota n={3}>Ou ligue a falha e faça a compra você mesmo.</Nota>
       </div>

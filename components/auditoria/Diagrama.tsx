@@ -10,6 +10,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ARESTAS, COR, NO, NOS, type NoId, type Passo, type TipoAcesso } from './arquitetura';
+import { traduzir } from '@/components/Tradutor';
+import { useIdioma, type Idioma } from '@/lib/cliente/idioma';
 
 const L = 214; // largura do nó
 const A = 98; // altura do nó
@@ -48,6 +50,9 @@ export function Diagrama({
   animarInicio?: boolean;
   ajustarAltura?: boolean;
 }) {
+  // O estado de cada peça é recortado para caber ("Pix confirmado pelo web…"). O tradutor da página
+  // só reconhece o texto inteiro, então a tradução acontece aqui, antes do recorte.
+  const idioma = useIdioma();
   const vistos = useRef<Set<string>>(new Set());
   const jaRodou = useRef(false);
   const [pulsos, setPulsos] = useState<Pulso[]>([]);
@@ -238,7 +243,7 @@ export function Diagrama({
               {sub}
             </text>
             <text x="18" y="82" fill={cor ?? '#8f8578'} className="text-[15px]">
-              {p ? recortar(p.titulo, 24) : 'aguardando'}
+              {p ? recortar(noIdioma(p.titulo, idioma), 24) : 'aguardando'}
             </text>
             </g>
           </g>
@@ -469,6 +474,11 @@ const FAISCAS = Array.from({ length: 16 }, (_, i) => {
   const dist = 70 + (i % 3) * 28;
   return { dx: Math.round(Math.cos(ang) * dist * 1.4), dy: Math.round(Math.sin(ang) * dist), r: 3 + (i % 3), cor: i % 2 ? '#A9C6A1' : '#E9D9B8', atraso: (i % 4) * 40 };
 });
+
+/** Texto no idioma escolhido (o dicionário é o mesmo do tradutor da página). */
+function noIdioma(t: string, idioma: Idioma) {
+  return idioma === 'en' ? (traduzir(t)?.trim() ?? t) : t;
+}
 
 function recortar(t: string, n: number) {
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
