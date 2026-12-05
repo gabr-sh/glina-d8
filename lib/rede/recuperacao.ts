@@ -117,7 +117,7 @@ export async function lerGuardioes(conta: Address) {
 
 export async function lerPedido(conta: Address) {
   const p = (await clientes().pub.readContract({ ...controlador(), functionName: 'pedido', args: [conta] })) as { digest: Hex; executavelEm: bigint };
-  return { aberto: !/^0x0+$/.test(p.digest), executavelEm: Number(p.executavelEm) };
+  return { aberto: !/^0x0+$/.test(p.digest), digest: p.digest, executavelEm: Number(p.executavelEm) };
 }
 
 /** Índice de uma chave na conta (procura do mais novo para o mais antigo). null = não é dona. */

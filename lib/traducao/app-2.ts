@@ -278,6 +278,7 @@ export const APP_2: Record<string, string> = {
   "Duas proteções a mais, que você ativa abaixo.": "Two extra protections, which you turn on below.",
   "Outro aparelho": "Another device",
   "Aparelho principal": "Main device",
+  "Outro pedido de recuperação desta conta já está na espera.": "Another recovery request for this account is already in the wait.",
   "Aparelho recuperado": "Recovered device",
   ": uma segunda chave da mesma conta (outro celular, um computador). E a": ": a second key for the same account (another phone, a computer). And",
   "recuperação de emergência": "emergency recovery",

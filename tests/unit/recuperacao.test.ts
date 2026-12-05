@@ -264,11 +264,38 @@ describe('Glina Recovery · emergência (kit + Verificação Glina, espera, troc
     expect(nonces.find((n) => n.id === outro.r.id)!.nonce).toBeGreaterThan(nonces.find((n) => n.id === r.id)!.nonce);
   });
 
-  it('um pedido por vez', async () => {
+  it('aprovações por pedido: dois pedidos abertos, o primeiro a ser confirmado vale e o outro cai', async () => {
     const ctx = await novoCtx();
     const inv = await comRecuperacaoAtiva(ctx);
-    await pedirRecuperacao(ctx, inv);
-    await expect(pedirRecuperacao(ctx, inv)).rejects.toThrow(/em andamento/);
+    const primeiro = await pedirRecuperacao(ctx, inv);
+    const segundo = await pedirRecuperacao(ctx, inv);
+    const nonceAntes = (await ctx.db.query<{ nonce: number }>(`SELECT nonce FROM recuperacao_config`))[0].nonce;
+    expect((await verificarIdentidade(ctx, segundo.r.id)).estado).toBe('EM_ESPERA');
+    expect((await situacaoRecuperacao(ctx, primeiro.r.id)).estado).toBe('CANCELADA');
+    // Como no contrato: chegar ao quórum sobe o nonce (as assinaturas dos outros pedidos deixam de valer).
+    expect((await ctx.db.query<{ nonce: number }>(`SELECT nonce FROM recuperacao_config`))[0].nonce).toBe(nonceAntes + 1);
+    expect((await verificarIdentidade(ctx, primeiro.r.id)).estado).toBe('CANCELADA');
+    const motivo = (await eventos(ctx, 'recuperacao_cancelada')).find((d) => d.recuperacao === primeiro.r.id);
+    expect(motivo).toMatchObject({ por: 'outro_pedido', vencedor: segundo.r.id });
+  });
+
+  it('com um pedido na espera, outro não pode ser aberto', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const { r } = await pedirRecuperacao(ctx, inv);
+    await verificarIdentidade(ctx, r.id);
+    await expect(pedirRecuperacao(ctx, inv)).rejects.toThrow(/já está na espera/);
+  });
+
+  it('o dono cancela antes da confirmação: todos os pedidos abertos caem', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const a = await pedirRecuperacao(ctx, inv);
+    const b = await pedirRecuperacao(ctx, inv);
+    await autorizar(ctx, inv, { tipo: 'cancelar' });
+    expect((await situacaoRecuperacao(ctx, a.r.id)).estado).toBe('CANCELADA');
+    expect((await situacaoRecuperacao(ctx, b.r.id)).estado).toBe('CANCELADA');
+    expect((await estadoProtecao(ctx, inv.usuario)).pedidoEmAndamento).toBeNull();
   });
 
   it('mudar os guardiões com um pedido aberto é recusado', async () => {

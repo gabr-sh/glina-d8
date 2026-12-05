@@ -25,7 +25,7 @@
 // texto em português que a pessoa leu.
 
 import { createHash } from 'node:crypto';
-import { encodeFunctionData, getAddress, isAddress, type Address, type Hex } from 'viem';
+import { encodeFunctionData, getAddress, hashTypedData, isAddress, type Address, type Hex } from 'viem';
 import type { Consulta } from '../db';
 import type { Ctx } from './contexto';
 import { ErroNegocio } from './contexto';
@@ -52,6 +52,7 @@ import {
   retransmitirAprovacao,
   temPessoaDeConfiancaDemo,
   dominioRecuperacao,
+  TIPOS_RECUPERACAO,
   type PedidoRecuperacao,
 } from '../rede/recuperacao';
 import { termosDoPedido } from '../rede/tipos-recuperacao';
@@ -130,14 +131,23 @@ async function configDe(q: Consulta, endereco: string) {
   return (await q.query<Config>('SELECT * FROM recuperacao_config WHERE endereco_conta = $1', [endereco]))[0] ?? null;
 }
 
+/** Um pedido em andamento desta conta (o mais adiantado: executando, na espera, aguardando). */
 async function emAndamento(q: Consulta, endereco: string) {
   return (
     await q.query<Recuperacao>(
-      `SELECT * FROM recuperacoes WHERE endereco_conta = $1 AND estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA', 'EXECUTANDO')`,
+      `SELECT * FROM recuperacoes WHERE endereco_conta = $1 AND estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA', 'EXECUTANDO')
+       ORDER BY CASE estado WHEN 'EXECUTANDO' THEN 0 WHEN 'EM_ESPERA' THEN 1 ELSE 2 END, criado_em DESC LIMIT 1`,
       [endereco],
     )
   )[0] ?? null;
 }
+
+/** O pedido que chegou ao quórum (na espera ou executando). Como no contrato, só há um por conta. */
+async function naEspera(q: Consulta, endereco: string) {
+  return (await q.query<Recuperacao>(`SELECT * FROM recuperacoes WHERE endereco_conta = $1 AND estado IN ('EM_ESPERA', 'EXECUTANDO') LIMIT 1`, [endereco]))[0] ?? null;
+}
+
+const MSG_OUTRO_NA_ESPERA = 'Outro pedido de recuperação desta conta já está na espera.';
 
 /** RecoveryLock: com o quórum atingido, as cotas ficam paradas até a troca ou o cancelamento. */
 export async function contaEmRecuperacao(q: Consulta, endereco: string) {
@@ -382,14 +392,18 @@ async function cancelar(q: Consulta, u: Usuario, por: 'conta' | 'guardioes', txH
   // Durante a execução a troca já está saindo (na rede, ela é atômica e não volta atrás): cancelar ali
   // deixaria a tela dizendo "cancelado" com a chave trocada. Só antes de executar.
   if (r.estado === 'EXECUTANDO') throw new ErroNegocio(MSG_JA_EXECUTANDO, 409, 'executando');
-  const feito = await q.query(
+  // Como no contrato: o pedido na espera e os que ainda aguardam aprovações caem juntos (o nonce sobe).
+  const feitos = await q.query<{ id: string; sessao_demo: string | null }>(
     `UPDATE recuperacoes SET estado = 'CANCELADA', atualizado_em = now(), tx_hashes = tx_hashes || $2::jsonb
-     WHERE id = $1 AND estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA') RETURNING id`,
-    [r.id, JSON.stringify(txHash ? [txHash] : [])],
+     WHERE endereco_conta = $1 AND estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA')
+     RETURNING id, sessao_demo`,
+    [u.endereco, JSON.stringify(txHash ? [txHash] : [])],
   );
-  if (!feito.length) throw new ErroNegocio(MSG_JA_EXECUTANDO, 409, 'executando');
+  if (!feitos.length) throw new ErroNegocio(MSG_JA_EXECUTANDO, 409, 'executando');
   await q.query('UPDATE recuperacao_config SET nonce = nonce + 1 WHERE endereco_conta = $1', [u.endereco]);
-  await registrarEvento(q, { sessao: r.sessao_demo, tipo: 'recuperacao_cancelada', de: r.estado, para: 'CANCELADA', detalhe: { recuperacao: r.id, por, txHash } });
+  for (const f of feitos) {
+    await registrarEvento(q, { sessao: f.sessao_demo, tipo: 'recuperacao_cancelada', de: f.id === r.id ? r.estado : 'AGUARDANDO_APROVACOES', para: 'CANCELADA', detalhe: { recuperacao: f.id, por, txHash } });
+  }
   return { ok: true, cancelada: r.id };
 }
 
@@ -444,7 +458,7 @@ async function montarPedido(ctx: Ctx, chaveKit: string, nova: ChaveNova) {
  */
 export async function prepararRecuperacao(ctx: Ctx, p: { chaveKit: string } & ChaveNova) {
   const m = await montarPedido(ctx, p.chaveKit, p);
-  if (await emAndamento(ctx.db, m.u.endereco)) throw new ErroNegocio('Já existe um pedido de recuperação em andamento para esta conta.', 409, 'em_andamento');
+  if (await naEspera(ctx.db, m.u.endereco)) throw new ErroNegocio(MSG_OUTRO_NA_ESPERA, 409, 'em_andamento');
   const desafio = await criarDesafio(ctx.db, 'recuperacao', m.texto, null, m.referencia);
   return { termos: m.termos, dominio: dominioRecuperacao(), desafio, texto: m.texto };
 }
@@ -473,7 +487,7 @@ export async function iniciarRecuperacao(
     assinadoPor = '';
   }
   if (assinadoPor.toLowerCase() !== kit.toLowerCase()) throw new ErroNegocio('O kit de emergência não confirmou este pedido.', 401, 'assinatura_do_kit');
-  if (await emAndamento(ctx.db, m.u.endereco)) throw new ErroNegocio('Já existe um pedido de recuperação em andamento para esta conta.', 409, 'em_andamento');
+  if (await naEspera(ctx.db, m.u.endereco)) throw new ErroNegocio(MSG_OUTRO_NA_ESPERA, 409, 'em_andamento');
 
   // Rede real: a aprovação do kit vai para o controlador (o servidor só retransmite e paga a taxa).
   const txHash = recuperacaoNaRedeReal() ? await retransmitirAprovacao(m.pedido, kit, p.assinaturaKit) : undefined;
@@ -505,7 +519,7 @@ export async function iniciarRecuperacao(
       ],
     );
   } catch {
-    throw new ErroNegocio('Já existe um pedido de recuperação em andamento para esta conta.', 409, 'em_andamento');
+    throw new ErroNegocio(MSG_OUTRO_NA_ESPERA, 409, 'em_andamento');
   }
   await registrarEvento(ctx.db, { sessao: p.sessao, tipo: 'recuperacao_solicitada', para: 'AGUARDANDO_APROVACOES', detalhe: { recuperacao: id, conta: m.u.endereco, pelo: 'kit' } });
   await registrarEvento(ctx.db, { sessao: p.sessao, tipo: 'guardiao_aprovou', detalhe: { recuperacao: id, papel: 'emergencia', guardiao: kit, txHash } });
@@ -579,7 +593,9 @@ async function aprovar(ctx: Ctx, id: string, papel: 'glina' | 'confianca') {
   if (recuperacaoNaRedeReal()) {
     txHash = await retransmitirAprovacao(pedido, guardiao, assinatura);
     const p = await lerPedido(pedido.conta);
-    executavelEmRede = p.executavelEm || null;
+    // Aprovações por pedido: o ativo no contrato é o primeiro que chegou ao quórum. Só vale o horário dele se for este.
+    const nosso = hashTypedData({ domain: dominioRecuperacao(), types: TIPOS_RECUPERACAO, primaryType: 'Recuperacao', message: pedido });
+    executavelEmRede = p.aberto && p.digest.toLowerCase() === nosso.toLowerCase() ? p.executavelEm || null : null;
   } else {
     // Mesmas regras do contrato: o nonce vigente e a assinatura do guardião configurado.
     if (cfg.nonce !== r.nonce) throw new ErroNegocio('Este pedido ficou velho (a configuração mudou). Comece de novo.', 409);
@@ -588,8 +604,12 @@ async function aprovar(ctx: Ctx, id: string, papel: 'glina' | 'confianca') {
 
   const aprovacao = { papel, guardiao, assinatura, txHash, em: new Date().toISOString() };
   return ctx.db.tx(async (q) => {
+    await q.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['conta:' + r.endereco_conta]);
     const atual = (await q.query<Recuperacao>('SELECT * FROM recuperacoes WHERE id = $1 FOR UPDATE', [id]))[0];
     if (atual.estado !== 'AGUARDANDO_APROVACOES' || atual.aprovacoes.some((a) => a.papel === papel)) return resumoPublico(atual);
+    // Como no contrato: com outro pedido já na espera, este não avança.
+    const outro = await naEspera(q, r.endereco_conta);
+    if (outro && outro.id !== id) throw new ErroNegocio(MSG_OUTRO_NA_ESPERA, 409, 'em_andamento');
     const aprovacoes = [...atual.aprovacoes, aprovacao];
     const quorum = aprovacoes.length >= cfg.quorum;
     const executavelEm = quorum ? (executavelEmRede ? new Date(executavelEmRede * 1000) : new Date(Date.now() + (atual.espera_teste_segundos ?? cfg.espera_segundos) * 1000)) : null;
@@ -606,6 +626,16 @@ async function aprovar(ctx: Ctx, id: string, papel: 'glina' | 'confianca') {
         para: 'EM_ESPERA',
         detalhe: { recuperacao: id, executavelEm, cotasBloqueadas: true },
       });
+      // O primeiro a chegar ao quórum vale: o nonce sobe e os outros pedidos desta conta caem.
+      await q.query('UPDATE recuperacao_config SET nonce = nonce + 1 WHERE endereco_conta = $1', [r.endereco_conta]);
+      const superados = await q.query<{ id: string; sessao_demo: string | null }>(
+        `UPDATE recuperacoes SET estado = 'CANCELADA', atualizado_em = now()
+         WHERE endereco_conta = $1 AND id <> $2 AND estado = 'AGUARDANDO_APROVACOES' RETURNING id, sessao_demo`,
+        [r.endereco_conta, id],
+      );
+      for (const x of superados) {
+        await registrarEvento(q, { sessao: x.sessao_demo, tipo: 'recuperacao_cancelada', de: 'AGUARDANDO_APROVACOES', para: 'CANCELADA', detalhe: { recuperacao: x.id, por: 'outro_pedido', vencedor: id } });
+      }
       await avisarTitular(q, r.sessao_demo, id, 'espera');
     }
     return resumoPublico(await carregar(q, id));

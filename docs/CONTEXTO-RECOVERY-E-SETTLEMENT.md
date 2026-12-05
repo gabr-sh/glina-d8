@@ -57,16 +57,17 @@ Toda recuperação precisa de duas partes independentes, e uma delas é sempre o
   - `aprovarRecuperacao(conta, novoDono, indiceAntigo, donoAntigo, guardiao, assinatura)` recebe uma assinatura **EIP-712** `Recuperacao(conta, novoDono, indiceAntigo, donoAntigo, nonce)`.
   - A assinatura é conferida com `SignatureChecker`, que aceita tanto uma carteira comum quanto um contrato (ERC-1271).
   - Qualquer pessoa pode retransmitir a assinatura; na demonstração, quem retransmite e paga a taxa é o servidor.
-  - Um pedido por conta: um digest diferente reverte com `PedidoDiferente`.
-  - Cada guardião é um bit em `aprovacoes`; aprovar duas vezes reverte com `JaAprovou`.
+  - **Aprovações por pedido:** cada digest tem as suas (`aprovacoesDoPedido(conta, digest)`), um bit por guardião; aprovar duas vezes o mesmo pedido reverte com `JaAprovou`. Vários pedidos podem receber aprovações ao mesmo tempo, então um guardião sozinho não trava a recuperação abrindo um pedido falso.
+  - Com um pedido já na espera, nenhuma aprovação nova é aceita (`RecuperacaoEmAndamento`).
 - **Quórum atingido.**
+  - O primeiro pedido a chegar ao quórum vira o pedido ativo (`pedido(conta)`) e o **nonce sobe**, o que invalida as assinaturas de todos os outros.
   - `executavelEm = agora + espera`.
   - O controlador liga o **RecoveryLock** no CotaGlina (`definirBloqueioPorRecuperacao(conta, true)`).
   - A partir daí, qualquer movimentação das cotas da conta reverte com `ContaEmRecuperacao`, verificado em `_update` do `CotaGlina`.
 - **Cancelamento.**
-  - `cancelar()`: chamado pela própria conta, ou seja, por qualquer chave que ainda funcione.
-  - `cancelarPorGuardiao`: quórum de guardiões.
-  - Os dois apagam o pedido, incrementam o nonce e desligam o bloqueio.
+  - `cancelar()`: chamado pela própria conta, ou seja, por qualquer chave que ainda funcione. Funciona também antes do quórum: o nonce sobe e as aprovações pendentes deixam de valer.
+  - `cancelarPorGuardiao`: quórum de guardiões, para o pedido na espera.
+  - Os dois apagam o pedido ativo, incrementam o nonce e desligam o bloqueio.
 - **Execução.**
   - `executar(conta)` só funciona depois da espera; antes, reverte com `AindaEmEspera`.
   - Na **mesma transação**: `addOwner…(novoDono)`, depois `removeOwnerAtIndex(indiceAntigo, donoAntigo)`, depois desliga o bloqueio.
@@ -177,7 +178,7 @@ No fim, o ensaio mostra um resumo do que o servidor registrou: conta, quem aprov
 - **PIN de 6 números.** Quem tiver a folha consegue testar o milhão de combinações fora do sistema; as 210 mil rodadas do PBKDF2 só encarecem. Mesmo assim, o kit sozinho não move nada.
 - **Pessoa de confiança.** O convite por link (a conta Glina de um familiar como guardião B, aprovando com o rosto via ERC-1271) ainda não existe. Na demonstração, ela é uma chave do servidor, só no ensaio e só na rede simulada.
 - **Contratos sem prova na conta real.** Os testes de contrato usam uma réplica mínima da conta multi-dono (`contracts/contracts/teste/ContaCoinbaseDeTeste.sol`). Falta a prova com a Coinbase Smart Wallet real, o bundler e o patrocínio.
-- **Um pedido por conta no contrato.** O primeiro pedido aprovado é o único (`PedidoDiferente`). Como abrir um pedido agora exige o kit, só quem tem o kit consegue travar a recuperação assim. A mudança para aprovações por pedido (seção 7 do plano de correção) fica para quando os testes de contrato rodarem com ela.
+- **Aprovações por pedido ainda sem a rede real.** O contrato conta as aprovações por pedido e a rede simulada segue a mesma regra (o primeiro a chegar ao quórum vale; os outros pedidos da conta caem). A prova na Base Sepolia vem com a publicação do v2.
 
 ---
 

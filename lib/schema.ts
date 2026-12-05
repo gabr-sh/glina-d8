@@ -229,7 +229,10 @@ CREATE TABLE IF NOT EXISTS recuperacoes (
   criado_em TIMESTAMPTZ NOT NULL DEFAULT now(),
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE UNIQUE INDEX IF NOT EXISTS recuperacoes_ativa_idx ON recuperacoes (endereco_conta) WHERE estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA', 'EXECUTANDO');
+-- Aprovações por pedido (como no contrato): vários pedidos podem aguardar aprovações ao mesmo tempo,
+-- mas só um por conta fica na espera ou executando. O índice antigo (um pedido aberto por vez) sai.
+CREATE UNIQUE INDEX IF NOT EXISTS recuperacoes_em_espera_idx ON recuperacoes (endereco_conta) WHERE estado IN ('EM_ESPERA', 'EXECUTANDO');
+DROP INDEX IF EXISTS recuperacoes_ativa_idx;
 ALTER TABLE donos_conta ADD COLUMN IF NOT EXISTS chave_publica TEXT;
 ALTER TABLE recuperacao_config ADD COLUMN IF NOT EXISTS nonce INTEGER NOT NULL DEFAULT 1;
 ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS identidade_verificada_em TIMESTAMPTZ;
