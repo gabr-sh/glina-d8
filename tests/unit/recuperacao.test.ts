@@ -12,13 +12,16 @@ import {
   estadoProtecao,
   iniciarRecuperacao,
   prepararMudanca,
+  prepararRecuperacao,
   situacaoRecuperacao,
   verificarIdentidade,
   type Mudanca,
 } from '@/lib/servicos/recuperacao';
-import { buscarUsuario, buscarUsuarioPorQualquerCredencial, chaveDaCredencial, type Usuario } from '@/lib/servicos/usuarios';
+import { TIPOS_RECUPERACAO, pedidoDosTermos } from '@/lib/rede/tipos-recuperacao';
+import { buscarUsuario, buscarUsuarioPorQualquerCredencial, chaveDaCredencial } from '@/lib/servicos/usuarios';
 import { iniciarResgate } from '@/lib/servicos/resgates';
 import { RedeSimulada } from '@/lib/rede';
+import { bytesDoDono } from '@/lib/rede/recuperacao';
 import type { AssinaturaCliente } from '@/lib/autenticacao';
 
 type Inv = Awaited<ReturnType<typeof novoInvestidor>>;
@@ -33,20 +36,50 @@ const chaveNova = () => {
   return { conta: c, credencialId: 'local-' + c.address, chavePublica: c.address };
 };
 
+type Conta = ReturnType<typeof privateKeyToAccount>;
+
+/** Investidor com o kit de emergência criado (a chave do kit fica com ele, o servidor só vê o endereço). */
 async function comRecuperacaoAtiva(ctx: CtxTeste) {
   const inv = await novoInvestidor(ctx);
-  const emergencia = privateKeyToAccount(generatePrivateKey());
-  await autorizar(ctx, inv, { tipo: 'ativar', chaveEmergencia: emergencia.address });
-  return inv;
+  const kit = privateKeyToAccount(generatePrivateKey());
+  await autorizar(ctx, inv, { tipo: 'ativar', chaveEmergencia: kit.address });
+  return { ...inv, kit };
 }
 
-async function pedirRecuperacao(ctx: CtxTeste, u: Usuario) {
+/** "Perdi meu celular": abre o kit, cria a chave nova, o kit assina os termos e a chave nova prova a posse. */
+async function pedirRecuperacao(
+  ctx: CtxTeste,
+  inv: { kit: Conta },
+  o: { ensaio?: boolean; kit?: Conta; assinaKit?: Conta; provaCom?: Conta } = {},
+) {
   const nova = chaveNova();
-  const r = await iniciarRecuperacao(ctx, { identificador: u.endereco, credencialId: nova.credencialId, chavePublica: nova.chavePublica, tipo: 'local', sessao: null });
-  return { r, nova };
+  const kit = o.kit ?? inv.kit;
+  const prep = await prepararRecuperacao(ctx, { chaveKit: kit.address, credencialId: nova.credencialId, chavePublica: nova.chavePublica, tipo: 'local' });
+  const assinaturaKit = await (o.assinaKit ?? kit).signTypedData({
+    domain: prep.dominio,
+    types: TIPOS_RECUPERACAO,
+    primaryType: 'Recuperacao',
+    message: pedidoDosTermos(prep.termos),
+  });
+  const provaPosse: AssinaturaCliente = { tipo: 'local', credencialId: nova.credencialId, assinatura: await (o.provaCom ?? nova.conta).sign({ hash: prep.desafio.desafio }) };
+  const pedido = {
+    chaveKit: kit.address,
+    credencialId: nova.credencialId,
+    chavePublica: nova.chavePublica,
+    tipo: 'local' as const,
+    desafioId: prep.desafio.id,
+    provaPosse,
+    assinaturaKit,
+    sessao: null,
+    ensaio: o.ensaio,
+  };
+  const r = await iniciarRecuperacao(ctx, pedido);
+  return { r, nova, pedido };
 }
 
 const vencerEspera = (ctx: CtxTeste, id: string) => ctx.db.query(`UPDATE recuperacoes SET executavel_em = now() - interval '1 second' WHERE id = $1`, [id]);
+const eventos = async (ctx: CtxTeste, tipo: string) =>
+  (await ctx.db.query<{ detalhe: Record<string, unknown> }>(`SELECT detalhe FROM eventos WHERE tipo = $1 ORDER BY id`, [tipo])).map((e) => e.detalhe);
 
 describe('Glina Recovery · segundo aparelho', () => {
   it('a conta autoriza uma segunda chave; ela entra e assina pela mesma conta', async () => {
@@ -77,15 +110,13 @@ describe('Glina Recovery · segundo aparelho', () => {
   });
 });
 
-describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () => {
+describe('Glina Recovery · emergência (kit + Verificação Glina, espera, troca atômica)', () => {
   it('ensaio do palco: espera de teste de 10 s, marcada como teste; fora do ensaio, a espera configurada', async () => {
     const ctx = await novoCtx();
     for (const ensaio of [true, false]) {
       const inv = await comRecuperacaoAtiva(ctx);
-      const nova = chaveNova();
-      const r = await iniciarRecuperacao(ctx, { identificador: inv.usuario.endereco, credencialId: nova.credencialId, chavePublica: nova.chavePublica, tipo: 'local', sessao: null, ensaio });
-      await verificarIdentidade(ctx, r.id);
-      const s = await aprovarPelaPessoaDeConfianca(ctx, r.id);
+      const { r } = await pedirRecuperacao(ctx, inv, { ensaio });
+      const s = await verificarIdentidade(ctx, r.id);
       expect(s.estado).toBe('EM_ESPERA');
       expect(s.esperaDeTeste).toBe(ensaio);
       if (ensaio) {
@@ -97,19 +128,16 @@ describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () =>
     }
   });
 
-  it('recuperação completa: mesma conta, chave nova, cotas bloqueadas só durante a espera, aparelho perdido perde a sessão', async () => {
+  it('recuperação completa: o kit abre o pedido, a Glina confere, cotas bloqueadas só na espera, aparelho perdido perde a sessão', async () => {
     const ctx = await novoCtx();
     const inv = await comRecuperacaoAtiva(ctx);
-    const { r, nova } = await pedirRecuperacao(ctx, inv.usuario);
-    expect(r.estado).toBe('AGUARDANDO_APROVACOES');
-
-    // A Glina não assina sem conferir a identidade; um guardião só não basta.
-    await aprovarPelaPessoaDeConfianca(ctx, r.id);
-    expect((await situacaoRecuperacao(ctx, r.id)).estado).toBe('AGUARDANDO_APROVACOES');
+    const { r, nova } = await pedirRecuperacao(ctx, inv);
+    // O pedido já nasce com a aprovação do kit; um guardião só não basta.
+    expect(r).toMatchObject({ estado: 'AGUARDANDO_APROVACOES', aprovacoes: ['emergencia'], fluxo: 'kit' });
     expect(await contaEmRecuperacao(ctx.db, inv.usuario.endereco)).toBe(false);
 
     const s = await verificarIdentidade(ctx, r.id);
-    expect(s).toMatchObject({ estado: 'EM_ESPERA', aprovacoes: ['confianca', 'glina'], cotasBloqueadas: true });
+    expect(s).toMatchObject({ estado: 'EM_ESPERA', aprovacoes: ['emergencia', 'glina'], cotasBloqueadas: true });
 
     // RecoveryLock: nem o servidor nem a "rede" aceitam resgate durante a espera.
     expect(await contaEmRecuperacao(ctx.db, inv.usuario.endereco)).toBe(true);
@@ -137,11 +165,89 @@ describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () =>
     expect(trocas[0].n).toBe(1);
   });
 
+  it('sem o kit não há pedido: assinatura de outra chave é recusada e nada é gravado', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const intruso = privateKeyToAccount(generatePrivateKey());
+    await expect(pedirRecuperacao(ctx, inv, { assinaKit: intruso })).rejects.toThrow(/kit de emergência não confirmou/);
+    expect((await ctx.db.query(`SELECT COUNT(*)::int n FROM recuperacoes`))[0].n).toBe(0);
+  });
+
+  it('a chave nova precisa provar que funciona: prova assinada por outra chave é recusada', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const outra = privateKeyToAccount(generatePrivateKey());
+    await expect(pedirRecuperacao(ctx, inv, { provaCom: outra })).rejects.toThrow(/chave nova deste aparelho/);
+    expect((await ctx.db.query(`SELECT COUNT(*)::int n FROM recuperacoes`))[0].n).toBe(0);
+  });
+
+  it('o desafio vale uma vez: repetir o mesmo pedido é recusado', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const { r, pedido } = await pedirRecuperacao(ctx, inv);
+    await expect(iniciarRecuperacao(ctx, pedido)).rejects.toThrow(/expirou ou ficou velho/);
+    expect((await situacaoRecuperacao(ctx, r.id)).estado).toBe('AGUARDANDO_APROVACOES');
+  });
+
+  it('kit desconhecido e kit substituído recebem a mesma resposta; o kit novo funciona', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const qualquer = privateKeyToAccount(generatePrivateKey());
+    await expect(pedirRecuperacao(ctx, inv, { kit: qualquer })).rejects.toThrow(/Este kit não abre nenhuma conta/);
+
+    // Gerar o kit novo: o antigo deixa de valer.
+    const kitNovo = privateKeyToAccount(generatePrivateKey());
+    await autorizar(ctx, inv, { tipo: 'ativar', chaveEmergencia: kitNovo.address });
+    await expect(pedirRecuperacao(ctx, inv)).rejects.toThrow(/Este kit não abre nenhuma conta/);
+    const { r } = await pedirRecuperacao(ctx, inv, { kit: kitNovo });
+    expect(r.aprovacoes).toEqual(['emergencia']);
+  });
+
+  it('a pessoa de confiança simulada só aprova dentro do ensaio do palco', async () => {
+    const ctx = await novoCtx();
+    const fora = await comRecuperacaoAtiva(ctx);
+    const { r } = await pedirRecuperacao(ctx, fora);
+    await expect(aprovarPelaPessoaDeConfianca(ctx, r.id)).rejects.toThrow(/só aprova dentro do ensaio/);
+    expect((await situacaoRecuperacao(ctx, r.id)).aprovacoes).toEqual(['emergencia']);
+
+    const ensaio = await comRecuperacaoAtiva(ctx);
+    const e = await pedirRecuperacao(ctx, ensaio, { ensaio: true });
+    expect(e.r.pessoaDeConfiancaSimulada).toBe(true);
+    expect((await aprovarPelaPessoaDeConfianca(ctx, e.r.id)).estado).toBe('EM_ESPERA');
+  });
+
+  it('aviso ao titular: quando o pedido é aberto e quando a espera começa', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const { r } = await pedirRecuperacao(ctx, inv);
+    expect((await eventos(ctx, 'aviso_enviado_ao_titular')).map((d) => d.momento)).toEqual(['pedido']);
+    await verificarIdentidade(ctx, r.id);
+    expect((await eventos(ctx, 'aviso_enviado_ao_titular')).map((d) => d.momento)).toEqual(['pedido', 'espera']);
+  });
+
+  it('pedido aberto antes da recuperação segura (caminho antigo) termina como antes', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const nova = chaveNova();
+    const antigo = (await ctx.db.query<{ dono: string; indice: number }>(`SELECT dono, indice FROM donos_conta WHERE endereco_conta = $1 AND indice = 0`, [inv.usuario.endereco]))[0];
+    const nonce = (await ctx.db.query<{ nonce: number }>(`SELECT nonce FROM recuperacao_config WHERE endereco_conta = $1`, [inv.usuario.endereco]))[0].nonce;
+    // Uma linha como as gravadas antes do patch: sem aprovação do kit e com o fluxo padrão ('v1').
+    await ctx.db.query(
+      `INSERT INTO recuperacoes (id, endereco_conta, usuario_id, estado, novo_dono, nova_credencial_id, nova_chave_publica, novo_tipo, indice_antigo, dono_antigo, nonce)
+       VALUES ('rec_antigo', $1, $2, 'AGUARDANDO_APROVACOES', $3, $4, $5, 'local', $6, $7, $8)`,
+      [inv.usuario.endereco, inv.usuario.id, bytesDoDono('local', nova.chavePublica), nova.credencialId, nova.chavePublica, antigo.indice, antigo.dono, nonce],
+    );
+    await verificarIdentidade(ctx, 'rec_antigo');
+    expect((await aprovarPelaPessoaDeConfianca(ctx, 'rec_antigo')).estado).toBe('EM_ESPERA');
+    await vencerEspera(ctx, 'rec_antigo');
+    await avancarRecuperacao(ctx, 'rec_antigo');
+    expect((await situacaoRecuperacao(ctx, 'rec_antigo')).estado).toBe('CONCLUIDA');
+  });
+
   it('o dono que ainda tem acesso cancela durante a espera: cotas liberadas e assinaturas antigas não valem mais', async () => {
     const ctx = await novoCtx();
     const inv = await comRecuperacaoAtiva(ctx);
-    const { r } = await pedirRecuperacao(ctx, inv.usuario);
-    await aprovarPelaPessoaDeConfianca(ctx, r.id);
+    const { r } = await pedirRecuperacao(ctx, inv);
     await verificarIdentidade(ctx, r.id);
     expect((await estadoProtecao(ctx, inv.usuario)).pedidoEmAndamento?.estado).toBe('EM_ESPERA');
 
@@ -153,28 +259,49 @@ describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () =>
     expect((await buscarUsuario(ctx.db, inv.usuario.id))!.credencial_id).toBe(inv.usuario.credencial_id);
 
     // Um pedido novo nasce com o nonce novo.
-    const outro = await pedirRecuperacao(ctx, inv.usuario);
+    const outro = await pedirRecuperacao(ctx, inv);
     const nonces = await ctx.db.query<{ id: string; nonce: number }>('SELECT id, nonce FROM recuperacoes ORDER BY criado_em');
     expect(nonces.find((n) => n.id === outro.r.id)!.nonce).toBeGreaterThan(nonces.find((n) => n.id === r.id)!.nonce);
   });
 
-  it('um pedido por vez; conta sem recuperação ativa ou inexistente recebe a mesma resposta', async () => {
+  it('aprovações por pedido: dois pedidos abertos, o primeiro a ser confirmado vale e o outro cai', async () => {
     const ctx = await novoCtx();
     const inv = await comRecuperacaoAtiva(ctx);
-    await pedirRecuperacao(ctx, inv.usuario);
-    await expect(pedirRecuperacao(ctx, inv.usuario)).rejects.toThrow(/em andamento/);
+    const primeiro = await pedirRecuperacao(ctx, inv);
+    const segundo = await pedirRecuperacao(ctx, inv);
+    const nonceAntes = (await ctx.db.query<{ nonce: number }>(`SELECT nonce FROM recuperacao_config`))[0].nonce;
+    expect((await verificarIdentidade(ctx, segundo.r.id)).estado).toBe('EM_ESPERA');
+    expect((await situacaoRecuperacao(ctx, primeiro.r.id)).estado).toBe('CANCELADA');
+    // Como no contrato: chegar ao quórum sobe o nonce (as assinaturas dos outros pedidos deixam de valer).
+    expect((await ctx.db.query<{ nonce: number }>(`SELECT nonce FROM recuperacao_config`))[0].nonce).toBe(nonceAntes + 1);
+    expect((await verificarIdentidade(ctx, primeiro.r.id)).estado).toBe('CANCELADA');
+    const motivo = (await eventos(ctx, 'recuperacao_cancelada')).find((d) => d.recuperacao === primeiro.r.id);
+    expect(motivo).toMatchObject({ por: 'outro_pedido', vencedor: segundo.r.id });
+  });
 
-    const semProtecao = await novoInvestidor(ctx);
-    const a = pedirRecuperacao(ctx, semProtecao.usuario);
-    const b = iniciarRecuperacao(ctx, { identificador: '0x' + '9'.repeat(40), credencialId: 'x', chavePublica: chaveNova().chavePublica, tipo: 'local', sessao: null });
-    await expect(a).rejects.toThrow(/Não encontramos uma conta com recuperação/);
-    await expect(b).rejects.toThrow(/Não encontramos uma conta com recuperação/);
+  it('com um pedido na espera, outro não pode ser aberto', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const { r } = await pedirRecuperacao(ctx, inv);
+    await verificarIdentidade(ctx, r.id);
+    await expect(pedirRecuperacao(ctx, inv)).rejects.toThrow(/já está na espera/);
+  });
+
+  it('o dono cancela antes da confirmação: todos os pedidos abertos caem', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const a = await pedirRecuperacao(ctx, inv);
+    const b = await pedirRecuperacao(ctx, inv);
+    await autorizar(ctx, inv, { tipo: 'cancelar' });
+    expect((await situacaoRecuperacao(ctx, a.r.id)).estado).toBe('CANCELADA');
+    expect((await situacaoRecuperacao(ctx, b.r.id)).estado).toBe('CANCELADA');
+    expect((await estadoProtecao(ctx, inv.usuario)).pedidoEmAndamento).toBeNull();
   });
 
   it('mudar os guardiões com um pedido aberto é recusado', async () => {
     const ctx = await novoCtx();
     const inv = await comRecuperacaoAtiva(ctx);
-    await pedirRecuperacao(ctx, inv.usuario);
+    await pedirRecuperacao(ctx, inv);
     await expect(prepararMudanca(ctx, inv.usuario, { tipo: 'ativar', chaveEmergencia: privateKeyToAccount(generatePrivateKey()).address })).rejects.toThrow(
       /pedido de recuperação em andamento/,
     );
@@ -183,8 +310,7 @@ describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () =>
   it('cancelar durante a execução é recusado e não deixa a tela dizer "cancelado" com a chave trocada', async () => {
     const ctx = await novoCtx();
     const inv = await comRecuperacaoAtiva(ctx);
-    const { r, nova } = await pedirRecuperacao(ctx, inv.usuario);
-    await aprovarPelaPessoaDeConfianca(ctx, r.id);
+    const { r, nova } = await pedirRecuperacao(ctx, inv);
     await verificarIdentidade(ctx, r.id);
     // Simula o instante em que a troca está saindo (na rede, a execução leva alguns segundos).
     await ctx.db.query(`UPDATE recuperacoes SET estado = 'EXECUTANDO' WHERE id = $1`, [r.id]);
@@ -203,8 +329,7 @@ describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () =>
   it('pedido cancelado com a espera vencida nunca é executado', async () => {
     const ctx = await novoCtx();
     const inv = await comRecuperacaoAtiva(ctx);
-    const { r } = await pedirRecuperacao(ctx, inv.usuario);
-    await aprovarPelaPessoaDeConfianca(ctx, r.id);
+    const { r } = await pedirRecuperacao(ctx, inv);
     await verificarIdentidade(ctx, r.id);
     await vencerEspera(ctx, r.id);
     await ctx.db.query(`UPDATE recuperacoes SET estado = 'CANCELADA' WHERE id = $1`, [r.id]);
@@ -216,8 +341,7 @@ describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () =>
   it('próxima tentativa marcada no futuro: a consulta de status não executa antes da hora', async () => {
     const ctx = await novoCtx();
     const inv = await comRecuperacaoAtiva(ctx);
-    const { r } = await pedirRecuperacao(ctx, inv.usuario);
-    await aprovarPelaPessoaDeConfianca(ctx, r.id);
+    const { r } = await pedirRecuperacao(ctx, inv);
     await verificarIdentidade(ctx, r.id);
     await vencerEspera(ctx, r.id);
     await ctx.db.query(`UPDATE recuperacoes SET tentativas = 4, proxima_tentativa_em = now() + interval '10 minutes' WHERE id = $1`, [r.id]);

@@ -18,15 +18,19 @@ const ETAPAS = [
   { id: 'preparar', titulo: 'O investidor compra cotas', explica: 'No celular antigo, a jornada de sempre: e-mail de teste, Pix e cotas na carteira.' },
   {
     id: 'ativar',
-    titulo: 'Ativa a recuperação de emergência',
-    explica: 'Escolhe 3 guardiões: a chave de emergência (um arquivo só dele), a pessoa de confiança e a Verificação Glina. Quem autoriza é a chave do próprio celular.',
+    titulo: 'Cria o kit de emergência',
+    explica: 'No celular antigo, o investidor cria o kit: uma folha com um QR, para imprimir ou salvar em PDF. Quem autoriza é a chave do próprio celular; a Glina não guarda cópia.',
   },
   { id: 'perder', titulo: 'Perde o celular', explica: 'E também a conta Apple ou Google, onde a passkey estava. O celular antigo continua por aí, com a sessão aberta.' },
-  { id: 'pedir', titulo: 'Pede a recuperação num celular novo', explica: 'Já na primeira tela, "Perdi meu celular". O celular novo cria uma chave nova e informa a conta. Nada muda ainda.' },
+  {
+    id: 'pedir',
+    titulo: 'Abre o kit num celular novo',
+    explica: 'Aponta a câmera para o QR da folha (aqui, o ensaio entrega o QR direto). O celular novo cria uma chave nova e o kit confirma o pedido. Nada muda ainda.',
+  },
   {
     id: 'guardioes',
-    titulo: '2 de 3 guardiões aprovam',
-    explica: 'A Verificação Glina confere a identidade de novo e a pessoa de confiança aprova. A Glina sozinha nunca chega ao quórum, e nenhum guardião consegue mover as cotas.',
+    titulo: 'A Glina confere',
+    explica: 'A Verificação Glina confere a identidade de novo e confirma: kit + Glina, duas partes independentes. Sem o kit não há pedido, e ninguém consegue mover as cotas.',
   },
   {
     id: 'bloqueio',
@@ -47,7 +51,7 @@ type Fatos = {
   estadoFinal?: string;
 };
 
-const NOME_GUARDIAO: Record<string, string> = { glina: 'a Verificação Glina', confianca: 'a pessoa de confiança', emergencia: 'a chave de emergência' };
+const NOME_GUARDIAO: Record<string, string> = { glina: 'a Verificação Glina', confianca: 'a pessoa de confiança', emergencia: 'o kit de emergência' };
 
 type Estado = 'preparando' | 'pronto' | 'rodando' | 'fim' | 'golpe-barrado' | 'erro';
 
@@ -137,14 +141,6 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
         await pausa(300);
       }
     }
-    async function esperarSumir(r: React.RefObject<HTMLIFrameElement | null>, testid: string, ms = 60_000) {
-      const fim = Date.now() + ms;
-      while (r.current?.contentDocument?.querySelector(`[data-testid="${testid}"]`)) {
-        checar();
-        if (Date.now() > fim) throw new Error(`O app não avançou depois de "${testid}".`);
-        await pausa(300);
-      }
-    }
     async function esperarTexto(r: React.RefObject<HTMLIFrameElement | null>, texto: string, ms = 30_000) {
       const fim = Date.now() + ms;
       for (;;) {
@@ -161,21 +157,22 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
       checar();
       el.click();
     }
-    async function digitar(r: React.RefObject<HTMLIFrameElement | null>, testid: string, valor: string) {
-      const el = (await esperar(r, testid)) as HTMLInputElement;
-      const janela = r.current!.contentWindow as (Window & typeof globalThis) | null;
-      if (!janela) throw new Error('O celular fechou.');
-      // Campo controlado pelo React: muda o valor pelo "setter" nativo e avisa com um evento de digitação.
-      Object.getOwnPropertyDescriptor(janela.HTMLInputElement.prototype, 'value')!.set!.call(el, valor);
-      el.dispatchEvent(new janela.Event('input', { bubbles: true }));
-      await pausa(600);
-    }
     function abrir(r: React.RefObject<HTMLIFrameElement | null>, caminho: string) {
       return new Promise<void>((ok) => {
         const f = r.current;
         if (!f) return ok();
         f.addEventListener('load', () => ok(), { once: true });
         f.contentWindow?.location.replace(url(caminho));
+      });
+    }
+    /** Abre "Perdi meu celular" com o kit, como a câmera faria ao ler o QR da folha. */
+    function abrirComKit(r: React.RefObject<HTMLIFrameElement | null>, link: string) {
+      return new Promise<void>((ok) => {
+        const f = r.current;
+        const kit = new URL(link, location.origin).hash;
+        if (!f) return ok();
+        f.addEventListener('load', () => ok(), { once: true });
+        f.contentWindow?.location.replace(`/app/recuperar?s=${sessao}${kit}`);
       });
     }
     function esperarPiloto(ms: number) {
@@ -224,7 +221,9 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
       setEtapa(1);
       await abrir(antigo, '/app/acesso');
       await tocar(antigo, 'ativar-recuperacao');
-      await esperar(antigo, 'kit-emergencia', 120_000);
+      const folha = await esperar(antigo, 'kit-emergencia', 120_000);
+      const linkDoKit = folha.getAttribute('data-kit-link');
+      if (!linkDoKit) throw new Error('O app não mostrou o QR do kit.');
       await pausa(2000);
 
       setEtapa(2);
@@ -235,8 +234,8 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
       await pausa(3000);
 
       setEtapa(3);
-      await tocar(novo, 'perdi-celular-abertura');
-      await digitar(novo, 'recuperar-conta', email);
+      await abrirComKit(novo, linkDoKit);
+      await esperar(novo, 'kit-aberto', 30_000);
       await tocar(novo, 'pedir-recuperacao');
       await esperar(novo, 'recuperacao-andamento', 60_000);
       try {
@@ -248,8 +247,6 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
 
       setEtapa(4);
       await tocar(novo, 'verificar-identidade');
-      await esperarSumir(novo, 'verificar-identidade', 90_000);
-      await tocar(novo, 'simular-confianca');
       // Com uma espera curta (testes), a troca pode acontecer antes de a tela da espera aparecer.
       await esperarUma([[novo, 'recuperacao-espera'], [novo, 'recuperacao-concluida']], 120_000);
 
@@ -449,14 +446,14 @@ function Resumo({ fatos, golpe }: { fatos: Fatos; golpe: boolean }) {
   const espera = fatos.esperaSegundos ? `${fatos.esperaSegundos} s de espera de teste (no produto, 72 h)` : 'a espera';
   const linhas = golpe
     ? [
-        `Alguém pediu para trocar a chave ${daConta} e ${aprovaram.length ? `${aprovaram.join(' e ')} aprovaram` : 'os guardiões aprovaram'}.`,
+        `Alguém pediu para trocar a chave ${daConta}, e ${aprovaram.length ? `${aprovaram.join(' e ')} confirmaram` : 'o kit e a Glina confirmaram'}.`,
         `Durante ${espera}, as cotas ficaram bloqueadas: ninguém conseguia resgatar.`,
         'O celular antigo, que ainda era uma chave da conta, viu o alerta e tocou em "Não fui eu · Cancelar".',
         `Resultado: o pedido foi cancelado e nada mudou na conta. A chave do "celular novo" não entrou${fatos.cotasDepois ? `, e as ${fatos.cotasDepois} cotas continuam lá, liberadas` : ' e as cotas foram liberadas'}.`,
       ]
     : [
         `Antes: o celular antigo era a chave ${daConta}${fatos.cotasAntes ? `, com ${fatos.cotasAntes} cotas` : ''}.`,
-        `O celular foi perdido. No celular novo, uma chave nova pediu a recuperação e ${aprovaram.length ? `${aprovaram.join(' e ')} aprovaram` : '2 de 3 guardiões aprovaram'} (2 de 3; a chave de emergência nem foi usada).`,
+        `O celular foi perdido. No celular novo, o kit de emergência abriu o pedido com uma chave nova, e ${aprovaram.length ? `${aprovaram.join(' e ')} confirmaram` : 'o kit e a Glina confirmaram'} (duas partes independentes).`,
         `Durante ${espera}, as cotas ficaram bloqueadas e o celular antigo viu o alerta, podendo cancelar.`,
         'Depois da espera, a chave perdida saiu e a nova entrou, na mesma operação.',
         `Depois: o celular novo abre a mesma conta${fatos.cotasDepois ? `, com as mesmas ${fatos.cotasDepois} cotas` : ', com as mesmas cotas'}. O celular antigo perdeu até a sessão que estava aberta e agora pede para entrar.`,
@@ -471,8 +468,8 @@ function Resumo({ fatos, golpe }: { fatos: Fatos; golpe: boolean }) {
       </ol>
       <p className="mt-2 text-[12px] leading-snug text-cacau-300">
         {golpe
-          ? 'Nenhum guardião, nem a Glina, consegue mover as cotas: o máximo que um pedido faz é esperar, e o dono pode cancelar.'
-          : 'Ninguém além do investidor ganhou poder sobre as cotas: os guardiões só aprovaram a troca de uma chave por outra.'}
+          ? 'Ninguém, nem a Glina, consegue mover as cotas: o máximo que um pedido faz é esperar, e o dono pode cancelar.'
+          : 'Ninguém além do investidor ganhou poder sobre as cotas: o kit e a Glina só confirmaram a troca de uma chave por outra.'}
       </p>
     </section>
   );

@@ -236,10 +236,60 @@ describe("Glina Recovery", () => {
     // Assinou a passkey nova, mas alguém tenta usar a assinatura para colocar outra chave: inválida.
     const assinada = await assinarRecuperacao(guardiaoA, NOVA_PASSKEY, 0n, DONO_ANTIGO);
     await viem.assertions.revertWithCustomError(aprovar(guardiaoA, doIntruso, 0n, DONO_ANTIGO, assinada), controller, "AssinaturaInvalida");
-    // Com um pedido em andamento, outro guardião não consegue aprovar uma troca diferente.
+    // Uma troca diferente vira OUTRO pedido, com as aprovações dele: não aproveita a do primeiro.
     await aprovar(guardiaoA);
-    await viem.assertions.revertWithCustomError(aprovar(glina, doIntruso), controller, "PedidoDiferente");
+    await aprovar(glina, doIntruso);
+    assert.equal((await controller.read.pedido([conta.address])).digest, `0x${"0".repeat(64)}`, "nenhum dos dois chegou ao quórum");
     await viem.assertions.revertWithCustomError(aprovar(guardiaoA), controller, "JaAprovou");
+  });
+
+  it("guardião sozinho abre pedido falso: os outros dois aprovam o legítimo e ele executa", async () => {
+    const { viem, networkHelpers, cota, controller, conta, ativarRecuperacao, aprovar, guardiaoA, guardiaoB, glina, intruso, celular } = await montar();
+    await ativarRecuperacao();
+    // Um guardião mal-intencionado aprova um pedido que coloca a chave do intruso. Sozinho, não chega a 2.
+    const doIntruso = donoEndereco(intruso.account.address);
+    await aprovar(glina, doIntruso);
+    assert.equal((await controller.read.pedido([conta.address])).digest, `0x${"0".repeat(64)}`);
+    // Os outros dois aprovam o pedido legítimo: ele chega ao quórum e vira o ativo, mesmo com o falso aberto.
+    await aprovar(guardiaoA);
+    await viem.assertions.emit(aprovar(guardiaoB), controller, "RecuperacaoEmEspera");
+    assert.equal(await cota.read.emRecuperacao([conta.address]), true);
+    // Na espera, o pedido falso não avança mais (nem com outro guardião).
+    await viem.assertions.revertWithCustomError(aprovar(guardiaoA, doIntruso), controller, "RecuperacaoEmAndamento");
+    await networkHelpers.time.increase(Number(ESPERA));
+    await controller.write.executar([conta.address]);
+    assert.equal(await conta.read.isOwnerPublicKey([id("x-nova"), id("y-nova")]), true);
+    assert.equal(await conta.read.isOwnerAddress([intruso.account.address]), false);
+    assert.equal(await conta.read.isOwnerAddress([celular.account.address]), false);
+  });
+
+  it("chegar ao quórum invalida os outros pedidos (o nonce sobe), e as aprovações ficam contadas por pedido", async () => {
+    const { controller, conta, ativarRecuperacao, aprovar, assinarRecuperacao, guardiaoA, glina, intruso, DONO_ANTIGO } = await montar();
+    await ativarRecuperacao();
+    const nonceAntes = await controller.read.nonce([conta.address]);
+    const doIntruso = donoEndereco(intruso.account.address);
+    const falsa = await assinarRecuperacao(glina, doIntruso, 0n, DONO_ANTIGO);
+    await aprovar(glina, doIntruso, 0n, DONO_ANTIGO, falsa);
+    const digestFalso = await controller.read.hashRecuperacao([conta.address, doIntruso, 0n, DONO_ANTIGO]);
+    assert.equal(await controller.read.aprovacoesDoPedido([conta.address, digestFalso]), 4, "só o bit da Glina (3º guardião)");
+    await aprovar(guardiaoA);
+    await aprovar(glina);
+    assert.equal(await controller.read.nonce([conta.address]), nonceAntes + 1n);
+  });
+
+  it("o dono cancela antes do quórum: as aprovações pendentes deixam de valer", async () => {
+    const { viem, cota, controller, conta, pelaConta, ativarRecuperacao, aprovar, guardiaoA, glina, celular } = await montar();
+    await ativarRecuperacao();
+    await aprovar(guardiaoA);
+    await viem.assertions.emit(
+      pelaConta(celular, controller.address, encodeFunctionData({ abi: controller.abi, functionName: "cancelar" })),
+      controller,
+      "RecuperacaoCancelada",
+    );
+    // A aprovação do guardião A foi para o nonce antigo: a da Glina, agora, é de outro pedido e não soma.
+    await aprovar(glina);
+    assert.equal((await controller.read.pedido([conta.address])).digest, `0x${"0".repeat(64)}`);
+    assert.equal(await cota.read.emRecuperacao([conta.address]), false);
   });
 
   it("adicionar a chave nova e remover a antiga é uma operação atômica (índice errado: nada muda)", async () => {

@@ -4,7 +4,7 @@ Este documento explica como as duas arquiteturas foram implementadas: as peças,
 
 **Em uma frase cada:**
 
-- **Recovery:** quem perde todas as chaves recupera a mesma conta, com as mesmas cotas. Dois de três guardiões aprovam, há uma espera com as cotas bloqueadas, e ninguém, nem a Glina, ganha poder de mover o dinheiro.
+- **Recovery:** quem perde todas as chaves recupera a mesma conta, com as mesmas cotas. O kit de emergência do investidor abre o pedido e a Verificação Glina confirma (duas partes independentes, e uma delas é sempre o investidor), há uma espera com as cotas bloqueadas, e ninguém, nem a Glina, ganha poder de mover o dinheiro.
 - **Settlement:** o Pix recebido fica separado e só vira receita da Glina depois que as cotas estão comprovadamente entregues. Se a entrega falhar, o Pix volta por uma devolução rastreada.
 
 ---
@@ -33,17 +33,19 @@ Este documento explica como as duas arquiteturas foram implementadas: as peças,
 
 1. **Passkey sincronizada.** É o caso mais comum. Celular novo com a mesma conta Apple ou Google: basta entrar. Não envolve código da Glina, porque é o próprio iCloud Keychain ou o Gerenciador de senhas do Google.
 2. **Segundo aparelho.** Outra chave é cadastrada como dona da **mesma conta** (`addOwnerPublicKey` ou `addOwnerAddress`). Perder uma das chaves não é problema.
-3. **Emergência.** Para quem perdeu tudo. O quórum de guardiões, 2 de 3, aprova a troca da chave perdida por uma nova. Há espera obrigatória e cancelamento possível.
+3. **Emergência.** Para quem perdeu tudo. O kit de emergência (uma folha com QR, impressa ou em PDF) abre o pedido e a Verificação Glina confirma a troca da chave perdida por uma nova. Há espera obrigatória e cancelamento possível.
 
 ### 2.2 Os guardiões
 
 | | Guardião | Quem guarda a chave | Na demonstração |
 | --- | --- | --- | --- |
-| A | Chave de emergência | o investidor, num arquivo baixado ("kit de emergência") | gerada no navegador; o servidor só conhece o endereço |
-| B | Pessoa de confiança | alguém escolhido pelo investidor | chave de demonstração no servidor, acionada pelo botão "Simular a aprovação…" |
-| C | Verificação Glina | a Glina | só assina depois de `verificarIdentidade`, que é simulada (no produto: prova de vida com documento) |
+| A | Kit de emergência | o investidor, numa folha com QR (impressa ou em PDF), com PIN opcional | gerado no navegador; o servidor só conhece o endereço. **É o kit que abre o pedido** |
+| B | Pessoa de confiança | alguém escolhido pelo investidor | só na rede simulada, e o botão que a simula só vale no ensaio do palco. Na rede real ela não entra até ser convidada |
+| C | Verificação Glina | a Glina | só assina depois de `verificarIdentidade` (simulada; no produto: prova de vida com documento), e só num pedido que já tem a aprovação do kit |
 
-A Glina sozinha (C) nunca chega ao quórum.
+Toda recuperação precisa de duas partes independentes, e uma delas é sempre o investidor (o kit). A Glina sozinha nunca abre nem aprova um pedido. Na rede real, sem pessoa de confiança convidada, os guardiões são A + C (2 de 2); na simulada, A + B + C (2 de 3).
+
+**O kit** (`lib/cliente/kit.ts`) é um link para `/app/recuperar` com a chave depois do `#kit=` (essa parte nunca vai ao servidor). Na tela, vira um QR e um botão "Imprimir ou salvar em PDF"; nenhum código legível aparece. Com PIN de 6 números, a chave vai cifrada (AES-GCM, chave derivada do PIN por PBKDF2 com 210 mil rodadas). Gerar um kit novo troca o guardião A: o anterior deixa de valer. O kit antigo em `.txt` ainda é aceito em "Perdi meu celular" até o investidor gerar o novo.
 
 ### 2.3 O contrato `GlinaRecoveryController`
 
@@ -55,16 +57,17 @@ A Glina sozinha (C) nunca chega ao quórum.
   - `aprovarRecuperacao(conta, novoDono, indiceAntigo, donoAntigo, guardiao, assinatura)` recebe uma assinatura **EIP-712** `Recuperacao(conta, novoDono, indiceAntigo, donoAntigo, nonce)`.
   - A assinatura é conferida com `SignatureChecker`, que aceita tanto uma carteira comum quanto um contrato (ERC-1271).
   - Qualquer pessoa pode retransmitir a assinatura; na demonstração, quem retransmite e paga a taxa é o servidor.
-  - Um pedido por conta: um digest diferente reverte com `PedidoDiferente`.
-  - Cada guardião é um bit em `aprovacoes`; aprovar duas vezes reverte com `JaAprovou`.
+  - **Aprovações por pedido:** cada digest tem as suas (`aprovacoesDoPedido(conta, digest)`), um bit por guardião; aprovar duas vezes o mesmo pedido reverte com `JaAprovou`. Vários pedidos podem receber aprovações ao mesmo tempo, então um guardião sozinho não trava a recuperação abrindo um pedido falso.
+  - Com um pedido já na espera, nenhuma aprovação nova é aceita (`RecuperacaoEmAndamento`).
 - **Quórum atingido.**
+  - O primeiro pedido a chegar ao quórum vira o pedido ativo (`pedido(conta)`) e o **nonce sobe**, o que invalida as assinaturas de todos os outros.
   - `executavelEm = agora + espera`.
   - O controlador liga o **RecoveryLock** no CotaGlina (`definirBloqueioPorRecuperacao(conta, true)`).
   - A partir daí, qualquer movimentação das cotas da conta reverte com `ContaEmRecuperacao`, verificado em `_update` do `CotaGlina`.
 - **Cancelamento.**
-  - `cancelar()`: chamado pela própria conta, ou seja, por qualquer chave que ainda funcione.
-  - `cancelarPorGuardiao`: quórum de guardiões.
-  - Os dois apagam o pedido, incrementam o nonce e desligam o bloqueio.
+  - `cancelar()`: chamado pela própria conta, ou seja, por qualquer chave que ainda funcione. Funciona também antes do quórum: o nonce sobe e as aprovações pendentes deixam de valer.
+  - `cancelarPorGuardiao`: quórum de guardiões, para o pedido na espera.
+  - Os dois apagam o pedido ativo, incrementam o nonce e desligam o bloqueio.
 - **Execução.**
   - `executar(conta)` só funciona depois da espera; antes, reverte com `AindaEmEspera`.
   - Na **mesma transação**: `addOwner…(novoDono)`, depois `removeOwnerAtIndex(indiceAntigo, donoAntigo)`, depois desliga o bloqueio.
@@ -96,18 +99,22 @@ AGUARDANDO_APROVACOES ──(2 de 3 aprovações)──► EM_ESPERA ──(espe
 
 **As funções que movem o pedido:**
 
-- **`iniciarRecuperacao`.**
-  - Recebe o e-mail ou o endereço da conta e a **chave nova criada neste aparelho**.
-  - Para conta inexistente ou conta sem recuperação, devolve a mesma resposta, para não revelar quem é cliente.
-  - Grava o nonce vigente, o índice e o valor da chave antiga.
-  - Recusa um segundo pedido em andamento.
-- **`verificarIdentidade`.** Marca a identidade conferida (simulada) e chama `aprovar('glina')`.
-- **`aprovarPelaPessoaDeConfianca`.** Chama `aprovar('confianca')`.
+- **`prepararRecuperacao`** (rota `POST /api/recuperacao/preparar`).
+  - Recebe o **endereço do kit** e a chave nova criada neste aparelho. A conta é achada pelo kit (não por e-mail, que não é único).
+  - Kit desconhecido e kit substituído recebem a mesma resposta, para não revelar quem é cliente.
+  - Devolve os termos exatos (conta, chave nova, índice e valor da chave antiga, nonce vigente), o domínio EIP-712 e um desafio de uso único.
+- **`iniciarRecuperacao`** (rota `POST /api/recuperacao`).
+  - Exige a **assinatura do kit** (EIP-712) sobre os termos e a **prova de posse** da chave nova (assinatura do desafio, conferida com `verificarAssinatura`). Sem o kit, não há pedido.
+  - Na rede real, retransmite a aprovação do kit ao controlador.
+  - O pedido nasce com uma aprovação (`emergencia`) e grava `recuperacao_solicitada`, `guardiao_aprovou` e `aviso_enviado_ao_titular`.
+  - Recusa um segundo pedido em andamento. Pedidos abertos antes desta versão (`fluxo = 'v1'`) terminam pelo caminho antigo.
+- **`verificarIdentidade`.** Só vale para pedido com a aprovação do kit. Marca a identidade conferida (simulada) e chama `aprovar('glina')`.
+- **`aprovarPelaPessoaDeConfianca`.** Só dentro do ensaio do palco (rede simulada); fora dele, responde 409. Chama `aprovar('confianca')`.
 - **`aprovar`.**
   - Assina como guardião (EIP-712).
   - Na rede real, retransmite ao controlador.
   - Na simulada, confere nonce e assinante com as mesmas regras.
-  - Ao chegar a 2, passa para `EM_ESPERA` com `executavel_em` e grava o evento `recuperacao_em_espera` com `cotasBloqueadas: true`.
+  - Ao chegar a 2, passa para `EM_ESPERA` com `executavel_em` e grava os eventos `recuperacao_em_espera` (com `cotasBloqueadas: true`) e `aviso_enviado_ao_titular` (envio simulado; no produto, e-mail e push com "Não fui eu").
 - **`avancarRecuperacao`.**
   - Roda nas consultas de status.
   - Só quem consegue passar o pedido de `EM_ESPERA` para `EXECUTANDO` segue, então há uma execução por vez.
@@ -136,9 +143,9 @@ AGUARDANDO_APROVACOES ──(2 de 3 aprovações)──► EM_ESPERA ──(espe
 | `/app/recuperar` "Perdi meu celular" | `components/jornada/Recuperacao.tsx` | Cria a chave nova, mostra os guardiões, a contagem da espera e "Ver minhas cotas"; também tem o atalho "Perdi meu celular" na primeira tela do app |
 | `/app/cotas` (Início) | `MinhasCotas.tsx` | Alerta enquanto há um pedido aberto contra a conta |
 
-**Rotas:** `GET /api/protecao`, `POST /api/protecao/preparar`, `POST /api/protecao/confirmar`, `POST /api/recuperacao`, `GET /api/recuperacao/[id]`, `POST /api/recuperacao/[id]/verificar-identidade` e `POST /api/recuperacao/[id]/pessoa-de-confianca`.
+**Rotas:** `GET /api/protecao`, `POST /api/protecao/preparar`, `POST /api/protecao/confirmar`, `POST /api/recuperacao/preparar`, `POST /api/recuperacao`, `GET /api/recuperacao/[id]`, `POST /api/recuperacao/[id]/verificar-identidade` e `POST /api/recuperacao/[id]/pessoa-de-confianca`. O `GET /api/config` diz se a recuperação está disponível: "Perdi meu celular" pergunta isso antes de criar qualquer chave.
 
-**Eventos que aparecem no raio-x:** `dono_adicionado`, `recuperacao_ativada`, `recuperacao_solicitada`, `identidade_verificada`, `guardiao_aprovou`, `recuperacao_em_espera`, `recuperacao_cancelada` e `recuperacao_concluida`.
+**Eventos que aparecem no raio-x:** `dono_adicionado`, `recuperacao_ativada`, `recuperacao_solicitada`, `aviso_enviado_ao_titular`, `identidade_verificada`, `guardiao_aprovou`, `recuperacao_em_espera`, `recuperacao_cancelada` e `recuperacao_concluida`.
 
 ### 2.6 O ensaio com dois celulares (página de auditoria)
 
@@ -152,10 +159,10 @@ O ensaio fica em `components/auditoria/EnsaioRecuperacao.tsx`.
 **Passos:**
 
 1. **Celular antigo compra cotas.** O piloto automático faz a jornada com e-mail de teste.
-2. **Ativa a recuperação.** Vai em `/app/acesso`, toca em "Ativar recuperação de emergência" e recebe o kit.
+2. **Cria o kit.** Vai em `/app/acesso`, toca em "Criar meu kit" e recebe a folha com o QR.
 3. **"Perde" o celular.** O iframe antigo fica de lado, mas continua com a sessão aberta.
-4. **Celular novo pede a recuperação.** Usa "Perdi meu celular" na abertura, informa o e-mail e cria a chave nova.
-5. **Guardiões aprovam.** Primeiro a Verificação Glina (identidade simulada), depois a pessoa de confiança: 2 de 3.
+4. **Celular novo abre o kit.** O ensaio entrega o link do QR direto (sem câmera); o celular novo cria a chave nova e o kit confirma o pedido.
+5. **A Glina confere.** A Verificação Glina (identidade simulada) confirma: kit + Glina.
 6. **Espera de 10 s com as cotas bloqueadas.**
    - O celular antigo mostra o alerta.
    - O botão "simular golpe" faz o antigo **cancelar**; o resultado é `CANCELADA`, nada muda e as cotas são liberadas.
@@ -167,9 +174,11 @@ No fim, o ensaio mostra um resumo do que o servidor registrou: conta, quem aprov
 ### 2.7 Limites conhecidos
 
 - **Chave normal comprometida.** Antes de a recuperação terminar, ela continua com os poderes normais da conta. Fechar isso exige uma conta com atraso para **toda** troca de dono.
-- **Chave de emergência sem caminho para aprovar.** Ela é criada, baixada e configurada como guardião, mas **ainda não há tela nem rota para ela assinar uma aprovação**. Na demonstração, o quórum é sempre Verificação Glina + pessoa de confiança; o app mostra a chave de emergência como "opcional: 2 de 3 bastam".
-- **Pessoa de confiança e verificação de identidade simuladas.** A pessoa de confiança é uma chave do servidor acionada por botão, e a verificação de identidade é marcada sem prova de vida.
+- **Verificação de identidade simulada.** Na demonstração, um botão faz a conferência. Por isso, quem tiver o kit consegue recuperar a conta depois da espera (que o dono pode cancelar). No produto, é a prova de vida com documento, e ela nunca basta sozinha.
+- **PIN de 6 números.** Quem tiver a folha consegue testar o milhão de combinações fora do sistema; as 210 mil rodadas do PBKDF2 só encarecem. Mesmo assim, o kit sozinho não move nada.
+- **Pessoa de confiança.** O convite por link (a conta Glina de um familiar como guardião B, aprovando com o rosto via ERC-1271) ainda não existe. Na demonstração, ela é uma chave do servidor, só no ensaio e só na rede simulada.
 - **Contratos sem prova na conta real.** Os testes de contrato usam uma réplica mínima da conta multi-dono (`contracts/contracts/teste/ContaCoinbaseDeTeste.sol`). Falta a prova com a Coinbase Smart Wallet real, o bundler e o patrocínio.
+- **Aprovações por pedido ainda sem a rede real.** O contrato conta as aprovações por pedido e a rede simulada segue a mesma regra (o primeiro a chegar ao quórum vale; os outros pedidos da conta caem). A prova na Base Sepolia vem com a publicação do v2.
 
 ---
 

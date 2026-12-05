@@ -28,7 +28,7 @@ export function calcularDesafio(texto: string, nonce: string): Hex.Hex {
 
 export async function criarDesafio(
   q: Consulta,
-  finalidade: 'consentimento' | 'resgate' | 'entrada' | 'conta',
+  finalidade: 'consentimento' | 'resgate' | 'entrada' | 'conta' | 'recuperacao',
   texto: string,
   usuarioId: string | null,
   referencia: string | null,

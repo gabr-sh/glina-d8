@@ -33,21 +33,22 @@ export const CONTA_MULTIDONO_ABI = parseAbi([
   'function nextOwnerIndex() view returns (uint256)',
 ]);
 
-export const TIPOS_RECUPERACAO = {
-  Recuperacao: [
-    { name: 'conta', type: 'address' },
-    { name: 'novoDono', type: 'bytes' },
-    { name: 'indiceAntigo', type: 'uint256' },
-    { name: 'donoAntigo', type: 'bytes' },
-    { name: 'nonce', type: 'uint256' },
-  ],
-} as const;
+import { TIPOS_RECUPERACAO, type PedidoRecuperacao } from './tipos-recuperacao';
 
-export type PedidoRecuperacao = { conta: Address; novoDono: Hex; indiceAntigo: bigint; donoAntigo: Hex; nonce: bigint };
+export { TIPOS_RECUPERACAO, type PedidoRecuperacao };
 
-/** Recuperação na rede real: contrato publicado + as duas chaves de guardião do servidor. */
+/**
+ * Recuperação na rede real: contrato publicado + a chave da Verificação Glina. A pessoa de confiança
+ * de demonstração (chave do servidor) não entra na rede real: lá, os guardiões são o kit de
+ * emergência do investidor e a Verificação Glina (2 de 2), até a pessoa de confiança ser convidada.
+ */
 export function recuperacaoNaRedeReal() {
-  return config.modoRede === 'base-sepolia' && !!config.recoveryControllerAddress && !!config.guardiaoGlinaPrivateKey && !!config.guardiaoConfiancaDemoPrivateKey;
+  return config.modoRede === 'base-sepolia' && !!config.recoveryControllerAddress && !!config.guardiaoGlinaPrivateKey;
+}
+
+/** A pessoa de confiança simulada (botão do ensaio do palco) só existe na rede simulada. */
+export function temPessoaDeConfiancaDemo() {
+  return config.modoRede === 'simulada' && !!config.guardiaoConfiancaDemoPrivateKey;
 }
 
 /** Disponível: na simulada sempre; na real, só com o controlador configurado. */
@@ -82,6 +83,7 @@ export const enderecoGuardiaoConfiancaDemo = () => privateKeyToAccount(config.gu
 
 /** Assinatura de um guardião do servidor sobre o pedido exato (conta, chave nova, chave antiga, nonce). */
 export function assinarComoGuardiao(papel: 'glina' | 'confianca', p: PedidoRecuperacao) {
+  if (papel === 'confianca' && !temPessoaDeConfiancaDemo()) throw new Error('pessoa de confiança de demonstração indisponível');
   const chave = papel === 'glina' ? config.guardiaoGlinaPrivateKey! : config.guardiaoConfiancaDemoPrivateKey!;
   return privateKeyToAccount(chave).signTypedData({ domain: dominioRecuperacao(), types: TIPOS_RECUPERACAO, primaryType: 'Recuperacao', message: p });
 }
@@ -115,7 +117,7 @@ export async function lerGuardioes(conta: Address) {
 
 export async function lerPedido(conta: Address) {
   const p = (await clientes().pub.readContract({ ...controlador(), functionName: 'pedido', args: [conta] })) as { digest: Hex; executavelEm: bigint };
-  return { aberto: !/^0x0+$/.test(p.digest), executavelEm: Number(p.executavelEm) };
+  return { aberto: !/^0x0+$/.test(p.digest), digest: p.digest, executavelEm: Number(p.executavelEm) };
 }
 
 /** Índice de uma chave na conta (procura do mais novo para o mais antigo). null = não é dona. */

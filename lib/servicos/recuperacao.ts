@@ -8,10 +8,15 @@
 //      possível por qualquer chave que ainda funcione. Depois, a chave nova entra e a perdida sai,
 //      na mesma transação. Endereço e cotas continuam os mesmos.
 //
-// Guardiões (quórum 2 de 3):
-//   A · Chave de emergência: gerada no aparelho da pessoa e guardada por ela (o servidor só vê o endereço).
-//   B · Pessoa de confiança: na demonstração, uma chave do servidor faz esse papel (botão "simular").
-//   C · Verificação Glina: só assina depois de conferir a identidade de novo.
+// Guardiões (quórum 2):
+//   A · Kit de emergência: a chave nasce no aparelho da pessoa e vai para o kit (QR para imprimir ou
+//       salvar em PDF); o servidor só conhece o endereço. É o kit que ABRE o pedido de recuperação:
+//       sem a assinatura dele, não há pedido.
+//   B · Pessoa de confiança: só na rede simulada, e o botão que a simula só vale no ensaio do palco.
+//       Na rede real ela não entra até ser convidada (aí os guardiões são A + C, 2 de 2).
+//   C · Verificação Glina: só assina depois de conferir a identidade de novo, e só num pedido que já
+//       tem a aprovação do kit.
+// Toda recuperação precisa de duas partes independentes, e uma delas é sempre o investidor (o kit).
 // A Glina sozinha nunca chega ao quórum, e nenhum guardião consegue mover cotas: o controlador só
 // sabe trocar uma chave por outra.
 //
@@ -20,7 +25,7 @@
 // texto em português que a pessoa leu.
 
 import { createHash } from 'node:crypto';
-import { encodeFunctionData, getAddress, isAddress, type Address, type Hex } from 'viem';
+import { encodeFunctionData, getAddress, hashTypedData, isAddress, type Address, type Hex } from 'viem';
 import type { Consulta } from '../db';
 import type { Ctx } from './contexto';
 import { ErroNegocio } from './contexto';
@@ -45,8 +50,12 @@ import {
   recuperacaoDisponivel,
   recuperacaoNaRedeReal,
   retransmitirAprovacao,
+  temPessoaDeConfiancaDemo,
+  dominioRecuperacao,
+  TIPOS_RECUPERACAO,
   type PedidoRecuperacao,
 } from '../rede/recuperacao';
+import { termosDoPedido } from '../rede/tipos-recuperacao';
 
 /** Espera de teste do ensaio com dois celulares no palco (o produto usa 72 h). */
 export const ESPERA_DO_ENSAIO_SEGUNDOS = 10;
@@ -97,6 +106,8 @@ export type Recuperacao = {
   identidade_verificada_em: Date | null;
   tentativas?: number;
   proxima_tentativa_em?: Date | null;
+  /** 'kit' = aberto pelo kit de emergência (v13); 'v1' = aberto antes, termina pelo caminho antigo. */
+  fluxo?: 'kit' | 'v1';
   tx_hashes: string[];
   criado_em: Date;
 };
@@ -120,14 +131,23 @@ async function configDe(q: Consulta, endereco: string) {
   return (await q.query<Config>('SELECT * FROM recuperacao_config WHERE endereco_conta = $1', [endereco]))[0] ?? null;
 }
 
+/** Um pedido em andamento desta conta (o mais adiantado: executando, na espera, aguardando). */
 async function emAndamento(q: Consulta, endereco: string) {
   return (
     await q.query<Recuperacao>(
-      `SELECT * FROM recuperacoes WHERE endereco_conta = $1 AND estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA', 'EXECUTANDO')`,
+      `SELECT * FROM recuperacoes WHERE endereco_conta = $1 AND estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA', 'EXECUTANDO')
+       ORDER BY CASE estado WHEN 'EXECUTANDO' THEN 0 WHEN 'EM_ESPERA' THEN 1 ELSE 2 END, criado_em DESC LIMIT 1`,
       [endereco],
     )
   )[0] ?? null;
 }
+
+/** O pedido que chegou ao quórum (na espera ou executando). Como no contrato, só há um por conta. */
+async function naEspera(q: Consulta, endereco: string) {
+  return (await q.query<Recuperacao>(`SELECT * FROM recuperacoes WHERE endereco_conta = $1 AND estado IN ('EM_ESPERA', 'EXECUTANDO') LIMIT 1`, [endereco]))[0] ?? null;
+}
+
+const MSG_OUTRO_NA_ESPERA = 'Outro pedido de recuperação desta conta já está na espera.';
 
 /** RecoveryLock: com o quórum atingido, as cotas ficam paradas até a troca ou o cancelamento. */
 export async function contaEmRecuperacao(q: Consulta, endereco: string) {
@@ -149,7 +169,8 @@ async function garantirDonoInicial(q: Consulta, u: Usuario) {
 function guardioesPadrao(chaveEmergencia: Address): Config['guardioes'] {
   return [
     { papel: 'emergencia', endereco: chaveEmergencia },
-    { papel: 'confianca', endereco: enderecoGuardiaoConfiancaDemo() },
+    // A pessoa de confiança de demonstração só existe na rede simulada (ensaio do palco).
+    ...(temPessoaDeConfiancaDemo() ? [{ papel: 'confianca' as const, endereco: enderecoGuardiaoConfiancaDemo() }] : []),
     { papel: 'glina', endereco: enderecoGuardiaoGlina() },
   ];
 }
@@ -185,6 +206,9 @@ function resumo(r: Recuperacao) {
     identidadeVerificada: !!r.identidade_verificada_em,
     executavelEm: r.executavel_em,
     esperaDeTeste: r.espera_teste_segundos != null,
+    /** Pedido do ensaio do palco: só nele existe o botão que simula a pessoa de confiança. */
+    pessoaDeConfiancaSimulada: r.espera_teste_segundos != null && temPessoaDeConfiancaDemo(),
+    fluxo: r.fluxo ?? 'v1',
     segundosRestantes: restante,
     cotasBloqueadas: r.estado === 'EM_ESPERA' || r.estado === 'EXECUTANDO',
     /** A troca falhou na rede várias vezes: a tela avisa que a Glina está concluindo. */
@@ -205,10 +229,10 @@ function textoDa(m: Mudanca, u: Usuario) {
   }
   if (m.tipo === 'ativar') {
     return (
-      `Eu ativo a recuperação de emergência da minha conta Glina (${u.endereco}). Se eu perder todas as minhas chaves, ` +
-      `2 de 3 guardiões (minha chave de emergência, minha pessoa de confiança e a Verificação Glina) poderão trocar a chave ` +
-      `perdida por uma nova, depois de uma espera obrigatória em que minhas cotas ficam bloqueadas e eu posso cancelar. ` +
-      `Nenhum guardião consegue mover as minhas cotas.`
+      `Eu crio o kit de emergência da minha conta Glina (${u.endereco}). Se eu perder todas as minhas chaves, ` +
+      `o meu kit, junto com a confirmação da Glina, poderá trocar a chave perdida por uma nova, depois de uma espera ` +
+      `obrigatória em que minhas cotas ficam bloqueadas e eu posso cancelar. Um kit criado antes deste deixa de valer. ` +
+      `Ninguém consegue mover as minhas cotas, nem a Glina.`
     );
   }
   return `Eu cancelo o pedido de recuperação da minha conta Glina (${u.endereco}). Fui eu que não pedi, ou desisti.`;
@@ -368,41 +392,106 @@ async function cancelar(q: Consulta, u: Usuario, por: 'conta' | 'guardioes', txH
   // Durante a execução a troca já está saindo (na rede, ela é atômica e não volta atrás): cancelar ali
   // deixaria a tela dizendo "cancelado" com a chave trocada. Só antes de executar.
   if (r.estado === 'EXECUTANDO') throw new ErroNegocio(MSG_JA_EXECUTANDO, 409, 'executando');
-  const feito = await q.query(
+  // Como no contrato: o pedido na espera e os que ainda aguardam aprovações caem juntos (o nonce sobe).
+  const feitos = await q.query<{ id: string; sessao_demo: string | null }>(
     `UPDATE recuperacoes SET estado = 'CANCELADA', atualizado_em = now(), tx_hashes = tx_hashes || $2::jsonb
-     WHERE id = $1 AND estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA') RETURNING id`,
-    [r.id, JSON.stringify(txHash ? [txHash] : [])],
+     WHERE endereco_conta = $1 AND estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA')
+     RETURNING id, sessao_demo`,
+    [u.endereco, JSON.stringify(txHash ? [txHash] : [])],
   );
-  if (!feito.length) throw new ErroNegocio(MSG_JA_EXECUTANDO, 409, 'executando');
+  if (!feitos.length) throw new ErroNegocio(MSG_JA_EXECUTANDO, 409, 'executando');
   await q.query('UPDATE recuperacao_config SET nonce = nonce + 1 WHERE endereco_conta = $1', [u.endereco]);
-  await registrarEvento(q, { sessao: r.sessao_demo, tipo: 'recuperacao_cancelada', de: r.estado, para: 'CANCELADA', detalhe: { recuperacao: r.id, por, txHash } });
+  for (const f of feitos) {
+    await registrarEvento(q, { sessao: f.sessao_demo, tipo: 'recuperacao_cancelada', de: f.id === r.id ? r.estado : 'AGUARDANDO_APROVACOES', para: 'CANCELADA', detalhe: { recuperacao: f.id, por, txHash } });
+  }
   return { ok: true, cancelada: r.id };
 }
 
 // ───────────────────────── "Perdi meu celular" ─────────────────────────
 
-/** Abre o pedido: quem perdeu tudo cria uma chave nova NESTE aparelho e diz qual é a conta. */
-export async function iniciarRecuperacao(
-  ctx: Ctx,
-  p: { identificador: string; credencialId: string; chavePublica: string; tipo: 'passkey' | 'local'; sessao: string | null; ensaio?: boolean },
-) {
-  if (!recuperacaoDisponivel()) throw new ErroNegocio('A recuperação ainda não está publicada nesta rede.', 409, 'indisponivel');
-  const ident = p.identificador.trim().toLowerCase();
-  const u = (
-    await ctx.db.query<Usuario>('SELECT * FROM usuarios WHERE lower(endereco) = $1 OR lower(email) = $1 ORDER BY criado_em LIMIT 1', [ident])
+/** A conta que tem este kit de emergência como guardião (o kit identifica a conta, sem e-mail). */
+async function contaDoKit(q: Consulta, chaveKit: string) {
+  if (!isAddress(chaveKit)) return null;
+  const cfg = (
+    await q.query<Config>(
+      `SELECT * FROM recuperacao_config c
+       WHERE EXISTS (SELECT 1 FROM jsonb_array_elements(c.guardioes) g WHERE g->>'papel' = 'emergencia' AND lower(g->>'endereco') = lower($1))`,
+      [chaveKit],
+    )
   )[0];
-  const cfg = u ? await configDe(ctx.db, u.endereco) : null;
-  // Mesma resposta para "conta não existe" e "conta sem recuperação": não revela quem é cliente.
-  if (!u || !cfg) throw new ErroNegocio('Não encontramos uma conta com recuperação de emergência ativada para esse dado.', 404, 'sem_recuperacao');
-  validar({ tipo: 'dispositivo', credencialId: p.credencialId, chavePublica: p.chavePublica, tipoChave: p.tipo, rotulo: 'Aparelho recuperado' });
+  if (!cfg) return null;
+  const u = (await q.query<Usuario>('SELECT * FROM usuarios WHERE id = $1', [cfg.usuario_id]))[0];
+  return u ? { u, cfg } : null;
+}
 
+type ChaveNova = { credencialId: string; chavePublica: string; tipo: 'passkey' | 'local' };
+
+/** Monta os termos do pedido (conta, chave nova, chave antiga, nonce): os mesmos que o kit assina. */
+async function montarPedido(ctx: Ctx, chaveKit: string, nova: ChaveNova) {
+  if (!recuperacaoDisponivel()) throw new ErroNegocio('A recuperação ainda não está disponível nesta demonstração.', 409, 'indisponivel');
+  const achado = await contaDoKit(ctx.db, chaveKit);
+  // Mesma resposta para "kit desconhecido" e "kit substituído": não revela quem é cliente.
+  if (!achado) throw new ErroNegocio('Este kit não abre nenhuma conta. Se você criou um kit novo, use o mais recente.', 404, 'kit_desconhecido');
+  const { u, cfg } = achado;
+  validar({ tipo: 'dispositivo', credencialId: nova.credencialId, chavePublica: nova.chavePublica, tipoChave: nova.tipo, rotulo: 'Aparelho recuperado' });
+  const usada = await ctx.db.query(`SELECT 1 FROM usuarios WHERE credencial_id = $1 UNION SELECT 1 FROM donos_conta WHERE credencial_id = $1 AND ativo`, [nova.credencialId]);
+  if (usada.length) throw new ErroNegocio('Esta chave já está cadastrada.', 409, 'chave_repetida');
   const antigo = (await donos(ctx.db, u.endereco)).find((d) => d.ativo && d.credencial_id === u.credencial_id);
   if (!antigo) throw new ErroNegocio('Não encontramos a chave principal desta conta.', 409);
-  const novoDono = bytesDoDono(p.tipo, p.chavePublica);
   const conta = getAddress(u.endereco);
-  const nonce = recuperacaoNaRedeReal() ? Number(await lerNonce(conta)) : cfg.nonce;
-  const indiceAntigo = recuperacaoNaRedeReal() ? ((await indiceDoDono(conta, antigo.dono as Hex)) ?? antigo.indice) : antigo.indice;
+  const pedido: PedidoRecuperacao = {
+    conta,
+    novoDono: bytesDoDono(nova.tipo, nova.chavePublica),
+    indiceAntigo: BigInt(recuperacaoNaRedeReal() ? ((await indiceDoDono(conta, antigo.dono as Hex)) ?? antigo.indice) : antigo.indice),
+    donoAntigo: antigo.dono as Hex,
+    nonce: recuperacaoNaRedeReal() ? await lerNonce(conta) : BigInt(cfg.nonce),
+  };
+  const termos = termosDoPedido(pedido);
+  const referencia = 'rec:' + createHash('sha256').update(JSON.stringify({ termos, credencialId: nova.credencialId })).digest('hex').slice(0, 32);
+  const texto = `Eu peço a recuperação da minha conta Glina (${conta}) com uma chave nova criada neste aparelho.`;
+  return { u, cfg, pedido, termos, referencia, texto };
+}
 
+/**
+ * "Perdi meu celular", passo 1: com o kit aberto e a chave nova criada neste aparelho, o servidor
+ * devolve os termos exatos que o kit vai assinar e um desafio que a chave nova assina (prova de posse).
+ */
+export async function prepararRecuperacao(ctx: Ctx, p: { chaveKit: string } & ChaveNova) {
+  const m = await montarPedido(ctx, p.chaveKit, p);
+  if (await naEspera(ctx.db, m.u.endereco)) throw new ErroNegocio(MSG_OUTRO_NA_ESPERA, 409, 'em_andamento');
+  const desafio = await criarDesafio(ctx.db, 'recuperacao', m.texto, null, m.referencia);
+  return { termos: m.termos, dominio: dominioRecuperacao(), desafio, texto: m.texto };
+}
+
+/**
+ * Passo 2: abre o pedido. Exige as duas provas, conferidas pelas mesmas regras do contrato:
+ * - a assinatura do kit de emergência (guardião A) sobre os termos exatos, com o nonce vigente;
+ * - a assinatura da chave nova sobre o desafio do servidor (ela funciona: a conta não fica trancada).
+ * O pedido já nasce com a aprovação do kit; falta a Verificação Glina.
+ */
+export async function iniciarRecuperacao(
+  ctx: Ctx,
+  p: { chaveKit: string; desafioId: string; provaPosse: AssinaturaCliente; assinaturaKit: Hex; sessao: string | null; ensaio?: boolean; origem?: string } & ChaveNova,
+) {
+  const m = await montarPedido(ctx, p.chaveKit, p);
+  const d = await consumirDesafio(ctx.db, p.desafioId, 'recuperacao', m.referencia);
+  if (!d) throw new ErroNegocio('O pedido expirou ou ficou velho. Comece de novo.', 409, 'desafio_invalido');
+  if (p.provaPosse?.tipo !== p.tipo || !(await verificarAssinatura(d.desafio as Hex, p.chavePublica, p.provaPosse, p.origem))) {
+    throw new ErroNegocio('Não conseguimos confirmar a chave nova deste aparelho.', 401, 'prova_de_posse');
+  }
+  const kit = getAddress(p.chaveKit);
+  let assinadoPor: string;
+  try {
+    assinadoPor = await quemAprovou(m.pedido, p.assinaturaKit);
+  } catch {
+    assinadoPor = '';
+  }
+  if (assinadoPor.toLowerCase() !== kit.toLowerCase()) throw new ErroNegocio('O kit de emergência não confirmou este pedido.', 401, 'assinatura_do_kit');
+  if (await naEspera(ctx.db, m.u.endereco)) throw new ErroNegocio(MSG_OUTRO_NA_ESPERA, 409, 'em_andamento');
+
+  // Rede real: a aprovação do kit vai para o controlador (o servidor só retransmite e paga a taxa).
+  const txHash = recuperacaoNaRedeReal() ? await retransmitirAprovacao(m.pedido, kit, p.assinaturaKit) : undefined;
+  const aprovacao = { papel: 'emergencia' as const, guardiao: kit, assinatura: p.assinaturaKit, txHash, em: new Date().toISOString() };
   const id = novoId('rec_') + novoId();
   // Ensaio do palco (dois celulares emulados): espera de TESTE de 10 s, só na rede simulada. Na rede
   // real, a espera é a do contrato e não muda por pedido.
@@ -410,15 +499,41 @@ export async function iniciarRecuperacao(
   try {
     await ctx.db.query(
       `INSERT INTO recuperacoes (id, endereco_conta, usuario_id, sessao_demo, estado, novo_dono, nova_credencial_id, nova_chave_publica, novo_tipo,
-                                 indice_antigo, dono_antigo, nonce, espera_teste_segundos)
-       VALUES ($1, $2, $3, $4, 'AGUARDANDO_APROVACOES', $5, $6, $7, $8, $9, $10, $11, $12)`,
-      [id, u.endereco, u.id, p.sessao, novoDono, p.credencialId, p.chavePublica, p.tipo, indiceAntigo, antigo.dono, nonce, esperaTeste],
+                                 indice_antigo, dono_antigo, nonce, espera_teste_segundos, aprovacoes, tx_hashes, fluxo)
+       VALUES ($1, $2, $3, $4, 'AGUARDANDO_APROVACOES', $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, 'kit')`,
+      [
+        id,
+        m.u.endereco,
+        m.u.id,
+        p.sessao,
+        m.pedido.novoDono,
+        p.credencialId,
+        p.chavePublica,
+        p.tipo,
+        Number(m.pedido.indiceAntigo),
+        m.pedido.donoAntigo,
+        Number(m.pedido.nonce),
+        esperaTeste,
+        JSON.stringify([aprovacao]),
+        JSON.stringify(txHash ? [txHash] : []),
+      ],
     );
   } catch {
-    throw new ErroNegocio('Já existe um pedido de recuperação em andamento para esta conta.', 409, 'em_andamento');
+    throw new ErroNegocio(MSG_OUTRO_NA_ESPERA, 409, 'em_andamento');
   }
-  await registrarEvento(ctx.db, { sessao: p.sessao, tipo: 'recuperacao_solicitada', para: 'AGUARDANDO_APROVACOES', detalhe: { recuperacao: id, conta: u.endereco } });
+  await registrarEvento(ctx.db, { sessao: p.sessao, tipo: 'recuperacao_solicitada', para: 'AGUARDANDO_APROVACOES', detalhe: { recuperacao: id, conta: m.u.endereco, pelo: 'kit' } });
+  await registrarEvento(ctx.db, { sessao: p.sessao, tipo: 'guardiao_aprovou', detalhe: { recuperacao: id, papel: 'emergencia', guardiao: kit, txHash } });
+  await avisarTitular(ctx.db, p.sessao, id, 'pedido');
   return situacaoRecuperacao(ctx, id);
+}
+
+/**
+ * Aviso ao titular: a proteção contra golpe depende de o dono perceber o pedido e cancelar. Na
+ * demonstração o envio é simulado (aparece no raio-x e no registro); no produto, sai por e-mail e push,
+ * com o botão "Não fui eu", que leva direto ao cancelamento.
+ */
+async function avisarTitular(q: Consulta, sessao: string | null, id: string, momento: 'pedido' | 'espera') {
+  await registrarEvento(q, { sessao, tipo: 'aviso_enviado_ao_titular', detalhe: { recuperacao: id, momento, canal: 'simulado (no produto: e-mail e push)' } });
 }
 
 async function carregar(q: Consulta, id: string) {
@@ -442,13 +557,26 @@ const pedidoDe = (r: Recuperacao): PedidoRecuperacao => ({
 export async function verificarIdentidade(ctx: Ctx, id: string) {
   const r = await carregar(ctx.db, id);
   if (r.estado !== 'AGUARDANDO_APROVACOES') return situacaoRecuperacao(ctx, id);
+  // Pedido novo: a Glina só confere quem já chegou com o kit (nunca decide sozinha).
+  if ((r.fluxo ?? 'v1') === 'kit' && !r.aprovacoes.some((a) => a.papel === 'emergencia')) {
+    throw new ErroNegocio('A Verificação Glina só confere um pedido aberto com o kit de emergência.', 409, 'sem_kit');
+  }
   await ctx.db.query('UPDATE recuperacoes SET identidade_verificada_em = COALESCE(identidade_verificada_em, now()) WHERE id = $1', [id]);
   await registrarEvento(ctx.db, { sessao: r.sessao_demo, tipo: 'identidade_verificada', detalhe: { recuperacao: id, simulada: true } });
   return aprovar(ctx, id, 'glina');
 }
 
-/** DEMONSTRAÇÃO: a pessoa de confiança aprovaria no aparelho dela; aqui, um botão faz esse papel. */
-export const aprovarPelaPessoaDeConfianca = (ctx: Ctx, id: string) => aprovar(ctx, id, 'confianca');
+/**
+ * DEMONSTRAÇÃO: a pessoa de confiança aprovaria no aparelho dela; aqui, um botão faz esse papel, e só
+ * dentro do ensaio do palco (rede simulada). Fora dele, a chave de demonstração não aprova nada.
+ */
+export async function aprovarPelaPessoaDeConfianca(ctx: Ctx, id: string) {
+  const r = await carregar(ctx.db, id);
+  if ((r.fluxo ?? 'v1') === 'kit' && (r.espera_teste_segundos == null || !temPessoaDeConfiancaDemo())) {
+    throw new ErroNegocio('Nesta demonstração, a pessoa de confiança só aprova dentro do ensaio do palco.', 409, 'fora_do_ensaio');
+  }
+  return aprovar(ctx, id, 'confianca');
+}
 
 async function aprovar(ctx: Ctx, id: string, papel: 'glina' | 'confianca') {
   const r = await carregar(ctx.db, id);
@@ -465,7 +593,9 @@ async function aprovar(ctx: Ctx, id: string, papel: 'glina' | 'confianca') {
   if (recuperacaoNaRedeReal()) {
     txHash = await retransmitirAprovacao(pedido, guardiao, assinatura);
     const p = await lerPedido(pedido.conta);
-    executavelEmRede = p.executavelEm || null;
+    // Aprovações por pedido: o ativo no contrato é o primeiro que chegou ao quórum. Só vale o horário dele se for este.
+    const nosso = hashTypedData({ domain: dominioRecuperacao(), types: TIPOS_RECUPERACAO, primaryType: 'Recuperacao', message: pedido });
+    executavelEmRede = p.aberto && p.digest.toLowerCase() === nosso.toLowerCase() ? p.executavelEm || null : null;
   } else {
     // Mesmas regras do contrato: o nonce vigente e a assinatura do guardião configurado.
     if (cfg.nonce !== r.nonce) throw new ErroNegocio('Este pedido ficou velho (a configuração mudou). Comece de novo.', 409);
@@ -474,8 +604,12 @@ async function aprovar(ctx: Ctx, id: string, papel: 'glina' | 'confianca') {
 
   const aprovacao = { papel, guardiao, assinatura, txHash, em: new Date().toISOString() };
   return ctx.db.tx(async (q) => {
+    await q.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['conta:' + r.endereco_conta]);
     const atual = (await q.query<Recuperacao>('SELECT * FROM recuperacoes WHERE id = $1 FOR UPDATE', [id]))[0];
     if (atual.estado !== 'AGUARDANDO_APROVACOES' || atual.aprovacoes.some((a) => a.papel === papel)) return resumoPublico(atual);
+    // Como no contrato: com outro pedido já na espera, este não avança.
+    const outro = await naEspera(q, r.endereco_conta);
+    if (outro && outro.id !== id) throw new ErroNegocio(MSG_OUTRO_NA_ESPERA, 409, 'em_andamento');
     const aprovacoes = [...atual.aprovacoes, aprovacao];
     const quorum = aprovacoes.length >= cfg.quorum;
     const executavelEm = quorum ? (executavelEmRede ? new Date(executavelEmRede * 1000) : new Date(Date.now() + (atual.espera_teste_segundos ?? cfg.espera_segundos) * 1000)) : null;
@@ -492,6 +626,17 @@ async function aprovar(ctx: Ctx, id: string, papel: 'glina' | 'confianca') {
         para: 'EM_ESPERA',
         detalhe: { recuperacao: id, executavelEm, cotasBloqueadas: true },
       });
+      // O primeiro a chegar ao quórum vale: o nonce sobe e os outros pedidos desta conta caem.
+      await q.query('UPDATE recuperacao_config SET nonce = nonce + 1 WHERE endereco_conta = $1', [r.endereco_conta]);
+      const superados = await q.query<{ id: string; sessao_demo: string | null }>(
+        `UPDATE recuperacoes SET estado = 'CANCELADA', atualizado_em = now()
+         WHERE endereco_conta = $1 AND id <> $2 AND estado = 'AGUARDANDO_APROVACOES' RETURNING id, sessao_demo`,
+        [r.endereco_conta, id],
+      );
+      for (const x of superados) {
+        await registrarEvento(q, { sessao: x.sessao_demo, tipo: 'recuperacao_cancelada', de: 'AGUARDANDO_APROVACOES', para: 'CANCELADA', detalhe: { recuperacao: x.id, por: 'outro_pedido', vencedor: id } });
+      }
+      await avisarTitular(q, r.sessao_demo, id, 'espera');
     }
     return resumoPublico(await carregar(q, id));
   });

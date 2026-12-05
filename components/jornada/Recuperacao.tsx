@@ -1,21 +1,26 @@
 'use client';
 
-// "Perdi meu celular" (Glina Recovery, camada de emergência). A pessoa cria uma chave nova neste
-// aparelho; 2 de 3 guardiões aprovam; depois da espera (com as cotas bloqueadas) a chave perdida
-// sai e a nova entra. Mesma conta, mesmo endereço, mesmas cotas.
+// "Perdi meu celular" (Glina Recovery, camada de emergência). A pessoa abre o kit de emergência neste
+// aparelho (o QR da folha impressa abre esta tela com o kit; o PDF também tem o link), cria uma chave
+// nova, e o kit confirma o pedido. Falta a Verificação Glina; depois de uma espera (com as cotas
+// bloqueadas e cancelável), a chave perdida sai e a nova entra. Mesma conta, mesmo endereço, mesmas cotas.
+// Antes de criar qualquer chave, a tela pergunta se a recuperação está disponível nesta publicação.
 
 import { voltarOuIr } from '@/components/BotaoVoltar';
 import { useCallback, useEffect, useState } from 'react';
+import type { Hex } from 'viem';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { FalaDaLina } from '@/components/Lina';
 import { Aviso, Carregando, Moldura, Passo, Titulo } from './pecas';
 import { textoEspera } from './Protecao';
-import { biometriaDisponivel, ErroApi, lerAcesso } from '@/lib/cliente/acesso';
+import { biometriaDisponivel, ErroApi } from '@/lib/cliente/acesso';
+import { abrirKit, chaveDoKitAntigo, kitDoEndereco, kitPedePin, PinErrado } from '@/lib/cliente/kit';
 import {
   consultarRecuperacao,
   entrarComChaveRecuperada,
   esquecerRecuperacao,
   pedirRecuperacao,
+  recuperacaoDisponivelAqui,
   recuperacaoPendente,
   simularPessoaDeConfianca,
   verificarIdentidade,
@@ -25,7 +30,10 @@ import {
 export function Recuperacao() {
   const router = useRouter();
   const sessao = useSearchParams().get('s');
-  const [ident, setIdent] = useState('');
+  const [disponivel, setDisponivel] = useState<boolean | null>(null);
+  const [kit, setKit] = useState<string | null>(null);
+  const [pin, setPin] = useState('');
+  const [chaveDoKit, setChaveDoKit] = useState<Hex | null>(null);
   const [temBiometria, setTemBiometria] = useState(false);
   const [s, setS] = useState<SituacaoRecuperacao | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -33,11 +41,17 @@ export function Recuperacao() {
 
   useEffect(() => {
     biometriaDisponivel().then(setTemBiometria);
+    recuperacaoDisponivelAqui().then(setDisponivel);
     const pendente = recuperacaoPendente();
     if (pendente) consultarRecuperacao(pendente.id).then(setS, () => esquecerRecuperacao());
-    // Demonstração no mesmo navegador: sugere o e-mail do último acesso por e-mail.
-    const a = lerAcesso();
-    if (a?.tipo === 'local' && a.email) setIdent(a.email);
+    // O QR do kit abre esta tela com o kit depois do # (essa parte nunca vai ao servidor). Lido o kit,
+    // ele sai do endereço da página, para não ficar no histórico do navegador.
+    const k = kitDoEndereco(window.location.hash);
+    if (k) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+      setKit(k);
+      if (!kitPedePin(k)) abrirKit(k).then(setChaveDoKit, () => setErro('Este kit não pôde ser lido. Confira se o QR é o da sua folha.'));
+    }
   }, []);
 
   const atualizar = useCallback(async () => {
@@ -59,34 +73,99 @@ export function Recuperacao() {
       const r = await fn();
       if (r) setS(r);
     } catch (e) {
-      setErro(e instanceof ErroApi ? e.message : 'Não deu certo desta vez. Tente de novo.');
+      setErro(e instanceof ErroApi || e instanceof PinErrado ? e.message : 'Não deu certo desta vez. Tente de novo.');
     } finally {
       setOcupado(null);
     }
   }
 
-  // 1 · Qual é a conta + chave nova neste aparelho.
+  async function lerArquivo(arquivo: File | undefined) {
+    if (!arquivo) return;
+    setErro(null);
+    const chave = chaveDoKitAntigo(await arquivo.text());
+    if (chave) setChaveDoKit(chave);
+    else setErro('Não achamos um kit neste arquivo.');
+  }
+
+  // 0 · Nesta publicação a recuperação não está ligada: avisa antes de criar qualquer chave.
+  if (!s && disponivel === false) {
+    return (
+      <Moldura voltar={() => voltarOuIr('/app')}>
+        <div className="surgir flex flex-1 flex-col" data-testid="recuperacao-indisponivel">
+          <Titulo rotulo="Recuperação de acesso" sub="Nesta demonstração, a recuperação com o kit de emergência ainda não está ligada.">
+            Ainda não
+            <br />
+            <span className="tom">disponível.</span>
+          </Titulo>
+          <FalaDaLina pose="explicando">
+            Trocou de celular, com a mesma conta Apple ou Google? Abra a Glina no aparelho novo e toque em <b>Já tenho acesso · Entrar</b>.
+          </FalaDaLina>
+          <div className="mt-auto pt-8">
+            <button className="botao-secundario" onClick={() => voltarOuIr('/app')}>
+              Voltar ao início
+            </button>
+          </div>
+        </div>
+      </Moldura>
+    );
+  }
+
+  // 1 · Abrir o kit e criar a chave nova neste aparelho.
   if (!s) {
+    const pedePin = !!kit && kitPedePin(kit) && !chaveDoKit;
     return (
       <Moldura voltar={() => voltarOuIr('/app')}>
         <div className="surgir flex flex-1 flex-col">
-          <Titulo rotulo="Recuperação de acesso" sub="Você vai criar uma chave nova neste aparelho. Seus guardiões aprovam a troca e, depois de uma espera, ela substitui a chave perdida.">
-            Perdeu todas
+          <Titulo
+            rotulo="Recuperação de acesso"
+            sub="Use o seu kit de emergência. Ele cria uma chave nova neste aparelho; depois da confirmação da Glina e de uma espera de segurança, ela entra no lugar da perdida."
+          >
+            Perdeu o celular
             <br />
-            <span className="tom">as suas chaves?</span>
+            <span className="tom">e a conta Apple ou Google?</span>
           </Titulo>
-          <label className="l-rotulo" htmlFor="ident">
-            E-mail de teste ou endereço da conta
-          </label>
-          <input
-            id="ident"
-            className="mt-2 w-full border-b-[1.5px] border-tinta bg-transparent py-2 text-[18px] outline-none"
-            placeholder="nome@exemplo.com ou 0x…"
-            value={ident}
-            onChange={(e) => setIdent(e.target.value)}
-            autoComplete="off"
-            data-testid="recuperar-conta"
-          />
+
+          {chaveDoKit ? (
+            <div data-testid="kit-aberto">
+              <Aviso tom="sucesso">Kit aberto. Agora, crie a chave nova deste aparelho.</Aviso>
+            </div>
+          ) : pedePin ? (
+            <div>
+              <label className="l-rotulo" htmlFor="kit-pin">
+                PIN do kit
+              </label>
+              <input
+                id="kit-pin"
+                className="mt-2 w-full border-b-[1.5px] border-tinta bg-transparent py-2 text-[22px] tracking-[0.3em] outline-none"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={6}
+                placeholder="••••••"
+                value={pin}
+                onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                data-testid="kit-pin"
+              />
+              <button
+                className="botao-secundario mt-4"
+                disabled={!!ocupado || pin.length !== 6}
+                onClick={() => agir('pin', async () => setChaveDoKit(await abrirKit(kit!, pin)))}
+                data-testid="abrir-kit"
+              >
+                {ocupado === 'pin' ? <Carregando texto="Abrindo…" /> : 'Abrir o kit'}
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-4" data-testid="kit-instrucoes">
+              <FalaDaLina pose="explicando">
+                Aponte a câmera do celular para o QR da folha do seu kit. Se você salvou o kit em PDF, toque no link dele.
+              </FalaDaLina>
+              <label className="block cursor-pointer text-[15.5px] text-tinta-suave underline underline-offset-4">
+                Tenho o kit em arquivo (versão antiga)
+                <input type="file" accept=".txt,text/plain" className="sr-only" onChange={(e) => lerArquivo(e.target.files?.[0])} data-testid="kit-arquivo" />
+              </label>
+            </div>
+          )}
+
           {erro && (
             <div className="mt-4">
               <Aviso tom="erro">{erro}</Aviso>
@@ -95,11 +174,11 @@ export function Recuperacao() {
           <div className="mt-auto space-y-3 pt-8">
             <button
               className="botao-principal"
-              disabled={!!ocupado || !ident.trim()}
-              onClick={() => agir('pedir', () => pedirRecuperacao(ident, temBiometria, sessao))}
+              disabled={!!ocupado || !chaveDoKit || disponivel === null}
+              onClick={() => agir('pedir', () => pedirRecuperacao(chaveDoKit!, temBiometria, sessao))}
               data-testid="pedir-recuperacao"
             >
-              {ocupado ? <Carregando texto={temBiometria ? 'Confirme com o seu rosto…' : 'Criando a chave nova…'} /> : 'Criar minha chave nova'}
+              {ocupado === 'pedir' ? <Carregando texto={temBiometria ? 'Confirme com o seu rosto…' : 'Criando a chave nova…'} /> : 'Criar minha chave nova'}
             </button>
           </div>
         </div>
@@ -170,8 +249,11 @@ export function Recuperacao() {
     );
   }
 
-  // 2 · Guardiões e espera.
+  // 2 · Confirmações e espera.
   const emEspera = s.estado === 'EM_ESPERA' || s.estado === 'EXECUTANDO';
+  // A pessoa de confiança simulada só aparece no ensaio do palco (e nos pedidos do caminho antigo).
+  const confiancaVisivel = !!s.pessoaDeConfiancaSimulada || s.fluxo === 'v1' || aprovou('confianca');
+  const falta = Math.max(0, s.quorum - s.aprovacoes.length);
   return (
     <Moldura voltar={() => voltarOuIr('/app')}>
       <div className="surgir flex flex-1 flex-col" data-testid="recuperacao-andamento">
@@ -182,9 +264,15 @@ export function Recuperacao() {
               <br />
               <span className="tom">Agora, a espera.</span>
             </>
+          ) : falta === 1 && !aprovou('glina') ? (
+            <>
+              Falta a confirmação
+              <br />
+              <span className="tom">da Glina.</span>
+            </>
           ) : (
             <>
-              Faltam {Math.max(0, s.quorum - s.aprovacoes.length)}
+              Faltam {falta}
               <br />
               <span className="tom">aprovações.</span>
             </>
@@ -192,24 +280,28 @@ export function Recuperacao() {
         </Titulo>
 
         <ol>
+          {s.fluxo !== 'v1' && (
+            <Passo estado={aprovou('emergencia') ? 'feito' : 'agora'}>
+              <span>
+                Seu kit de emergência
+                <span className="block text-[14px] text-tinta-suave">Confirmou o pedido neste aparelho.</span>
+              </span>
+            </Passo>
+          )}
           <Passo estado={aprovou('glina') ? 'feito' : 'agora'}>
             <span>
               Verificação Glina
-              <span className="block text-[14px] text-tinta-suave">Confere a sua identidade de novo antes de aprovar.</span>
+              <span className="block text-[14px] text-tinta-suave">Confere a sua identidade de novo antes de confirmar.</span>
             </span>
           </Passo>
-          <Passo estado={aprovou('confianca') ? 'feito' : 'agora'}>
-            <span>
-              Sua pessoa de confiança
-              <span className="block text-[14px] text-tinta-suave">Aprova no aparelho dela. Aqui, simulada.</span>
-            </span>
-          </Passo>
-          <Passo estado={aprovou('emergencia') ? 'feito' : 'depois'}>
-            <span>
-              Sua chave de emergência
-              <span className="block text-[14px] text-tinta-suave">Opcional: 2 de 3 bastam.</span>
-            </span>
-          </Passo>
+          {confiancaVisivel && (
+            <Passo estado={aprovou('confianca') ? 'feito' : 'depois'}>
+              <span>
+                Sua pessoa de confiança
+                <span className="block text-[14px] text-tinta-suave">Aprova no aparelho dela. Aqui, simulada, só no ensaio.</span>
+              </span>
+            </Passo>
+          )}
         </ol>
 
         {!emEspera && (
@@ -219,7 +311,7 @@ export function Recuperacao() {
                 {ocupado === 'glina' ? <Carregando texto="Conferindo…" /> : 'Verificar minha identidade (simulado)'}
               </button>
             )}
-            {!aprovou('confianca') && (
+            {confiancaVisivel && !aprovou('confianca') && (
               <button className="botao-secundario" disabled={!!ocupado} onClick={() => agir('confianca', () => simularPessoaDeConfianca(s.id))} data-testid="simular-confianca">
                 {ocupado === 'confianca' ? <Carregando texto="Aprovando…" /> : 'Simular a aprovação da pessoa de confiança'}
               </button>

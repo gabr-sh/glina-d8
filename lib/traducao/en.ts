@@ -45,6 +45,7 @@ export const PADROES: [RegExp, Troca][] = [
   // Transição de estado no registro ("EMITINDO → CONCLUIDO"), qualquer par de estados
   [/^([A-ZÀ-Ú_∅]+) → ([A-ZÀ-Ú_]+)$/, (_, a, b) => `${estadoEn(a)} → ${estadoEn(b)}`],
   [/^nova tentativa em (\d+) s · cotas seguem bloqueadas$/, 'next attempt in $1 s · shares stay locked'],
+  [/^Recuperação · conta (.+)$/, 'Recovery · account $1'],
   // Cartão de fim da operação no raio-x
   [/^([\d.,]+) cotas compradas$/, '$1 shares bought'],
   [/^do Pix às cotas em ([\d,]+) s$/, 'from Pix to shares in $1 s'],
@@ -116,6 +117,14 @@ export const PADROES: [RegExp, Troca][] = [
     (_, quem) => `The phone was lost. On the new phone, a new key requested recovery and ${traduzirLista(quem)} approved (2 of 3; the emergency key wasn’t even used).`,
   ],
   [
+    /^Alguém pediu para trocar a chave (.+?), e (.+) confirmaram\.$/,
+    (_, conta, quem) => `Someone asked to swap the key ${conta.replace(/^da conta/, 'of account')}, and ${traduzirLista(quem)} confirmed.`,
+  ],
+  [
+    /^O celular foi perdido\. No celular novo, o kit de emergência abriu o pedido com uma chave nova, e (.+) confirmaram \(duas partes independentes\)\.$/,
+    (_, quem) => `The phone was lost. On the new phone, the emergency kit opened the request with a new key, and ${traduzirLista(quem)} confirmed (two independent parties).`,
+  ],
+  [
     /^Depois: o celular novo abre a mesma conta(?:, com as mesmas ([\d.,]+) cotas|, com as mesmas cotas)\. O celular antigo perdeu até a sessão que estava aberta e agora pede para entrar\.$/,
     (_, n) => `After: the new phone opens the same account${n ? `, with the same ${n} shares` : ', with the same shares'}. The old phone even lost the session it had open and now asks to sign in.`,
   ],
@@ -126,6 +135,8 @@ function traduzirLista(s: string) {
     .replace(/a Verificação Glina/g, 'Glina Verification')
     .replace(/a pessoa de confiança/g, 'the trusted person')
     .replace(/a chave de emergência/g, 'the emergency key')
+    .replace(/o kit de emergência/g, 'the emergency kit')
+    .replace(/o kit e a Glina/g, 'the kit and Glina')
     .replace(/os guardiões/g, 'the guardians')
     .replace(/2 de 3 guardiões/g, '2 of 3 guardians')
     .replace(/ e /g, ' and ');
