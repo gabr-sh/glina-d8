@@ -94,6 +94,7 @@ stateDiagram-v2
   AGUARDANDO_APROVACOES --> EM_ESPERA: 2 de 3 guardiões aprovaram (cotas bloqueadas)
   EM_ESPERA --> EXECUTANDO: espera venceu (uma execução por vez)
   EXECUTANDO --> CONCLUIDA: chave nova entra, antiga sai
+  EXECUTANDO --> EM_ESPERA: rede falhou ao executar (nova tentativa na próxima consulta)
   AGUARDANDO_APROVACOES --> CANCELADA: qualquer chave da conta
   EM_ESPERA --> CANCELADA: qualquer chave da conta
   CONCLUIDA --> [*]
@@ -259,12 +260,16 @@ Quem chama é o servidor, com `EMISSOR_ROLE`. Mas ele **não consegue inventar u
 
 ```mermaid
 stateDiagram-v2
+  [*] --> AGUARDANDO_PAGAMENTO: consentimento assinado
   AGUARDANDO_PAGAMENTO --> PAGO: webhook autêntico, valor certo
   PAGO --> EMITINDO: reivindicação atômica
   EMITINDO --> CONCLUIDO: rede confirmou
   EMITINDO --> EMISSAO_PENDENTE: rede fora / resposta perdida
   EMISSAO_PENDENTE --> EMITINDO: nova tentativa (reconcilia antes)
+  EMITINDO --> EMITINDO: retomada, se ficou parado mais de 45 s
   EMITINDO --> FALHA_EMISSAO: rejeição definitiva → devolução
+  CONCLUIDO --> [*]
+  FALHA_EMISSAO --> [*]
 ```
 
 A máquina completa, com consentimento, expiração e valor divergente, está em [ARQUITETURA.md](ARQUITETURA.md#máquina-de-estados-do-pedido).
@@ -278,6 +283,8 @@ stateDiagram-v2
   AGUARDANDO_FINALIZACAO --> LIBERADO_AO_EMISSOR: bloco da emissão finalizado
   SEGREGADO --> EM_DEVOLUCAO: pedido FALHA_EMISSAO
   EM_DEVOLUCAO --> DEVOLVIDO: PSP confirmou a devolução
+  LIBERADO_AO_EMISSOR --> [*]
+  DEVOLVIDO --> [*]
 ```
 
 **Eventos que aparecem no raio-x:** `liquidacao_atestada`, `termos_adulterados`, `emissao_enviada`, `atestacao_recusada`, `devolucao_solicitada`, `devolucao_enviada_ao_psp`, `devolucao_concluida` e `repasse_liberado`.

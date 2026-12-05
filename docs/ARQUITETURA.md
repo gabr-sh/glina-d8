@@ -39,6 +39,7 @@ stateDiagram-v2
   EMITINDO --> CONCLUIDO: rede confirmou
   EMITINDO --> EMISSAO_PENDENTE: rede indisponível / resposta perdida
   EMISSAO_PENDENTE --> EMITINDO: nova tentativa (reconcilia antes)
+  EMITINDO --> EMITINDO: retomada, se ficou parado mais de 45 s
   EMITINDO --> FALHA_EMISSAO: rejeitada → devolução simulada
   CONCLUIDO --> [*]
 ```
