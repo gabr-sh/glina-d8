@@ -1,5 +1,5 @@
-// Glina Recovery: cada teste corresponde a uma linha da tabela "Testes que exigiria antes de
-// considerar as soluções entregues" (docs/glina-recovery-settlement.md).
+﻿// Glina Recovery: cada teste corresponde a uma linha da tabela "Testes que exigiria antes de
+// considerar as soluÃ§Ãµes entregues" (docs/glina-recovery-settlement.md).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { network } from "hardhat";
@@ -31,12 +31,12 @@ async function montar() {
   await cota.write.grantRole([await cota.read.COMPLIANCE_ROLE(), emissor.account.address]);
   await cota.write.grantRole([await cota.read.RECUPERACAO_ROLE(), controller.address]);
 
-  // Conta do investidor: o "celular" (chave principal) é o dono no índice 0.
+  // Conta do investidor: o "celular" (chave principal) Ã© o dono no Ã­ndice 0.
   const conta = await viem.deployContract("ContaCoinbaseDeTeste", [[donoEndereco(celular.account.address)]]);
   const contaComo = (w: typeof admin) => viem.getContractAt("ContaCoinbaseDeTeste", conta.address, { client: { wallet: w } });
   const ctrlComo = (w: typeof admin) => viem.getContractAt("GlinaRecoveryController", controller.address, { client: { wallet: w } });
 
-  // Uma chamada feita PELA conta (como a operação assinada pela passkey).
+  // Uma chamada feita PELA conta (como a operaÃ§Ã£o assinada pela passkey).
   const pelaConta = async (dono: typeof admin, alvo: Address, data: Hex) => (await contaComo(dono)).write.execute([alvo, 0n, data]);
 
   // O investidor compra cotas.
@@ -44,7 +44,7 @@ async function montar() {
   await emis.write.aprovarConta([conta.address]);
   await emis.write.emitir([id("PIX-1"), conta.address, 10n * UMA_COTA]);
 
-  // Ativa a recuperação: instala o controller como dono e escolhe 3 guardiões, quórum 2.
+  // Ativa a recuperaÃ§Ã£o: instala o controller como dono e escolhe 3 guardiÃµes, quÃ³rum 2.
   const ativarRecuperacao = async () => {
     await pelaConta(celular, conta.address, encodeFunctionData({ abi: conta.abi, functionName: "addOwnerAddress", args: [controller.address] }));
     await pelaConta(
@@ -77,7 +77,7 @@ async function montar() {
       donoAntigo,
       g.account.address,
       assinatura ?? (await assinarRecuperacao(g, novoDono, indice, donoAntigo)),
-    ]); // retransmitido por qualquer um (aqui, até pelo "intruso"): a autoridade está na assinatura
+    ]); // retransmitido por qualquer um (aqui, atÃ© pelo "intruso"): a autoridade estÃ¡ na assinatura
 
   return {
     viem,
@@ -108,7 +108,7 @@ async function montarAbi() {
 }
 
 describe("Glina Recovery", () => {
-  it("perder o celular principal: a chave reserva (2º dono) continua funcionando", async () => {
+  it("perder o celular principal: a chave reserva (2Âº dono) continua funcionando", async () => {
     const { viem, cota, conta, pelaConta, celular, reserva, intruso } = await montar();
     await pelaConta(celular, conta.address, encodeFunctionData({ abi: conta.abi, functionName: "addOwnerAddress", args: [reserva.account.address] }));
     // Sem o celular, a reserva remove a chave perdida e segue operando a mesma conta.
@@ -126,7 +126,7 @@ describe("Glina Recovery", () => {
     assert.equal(await cota.read.balanceOf([conta.address]), 10n * UMA_COTA);
   });
 
-  it("perder TODAS as chaves: 2 de 3 guardiões + 72 h devolvem a MESMA conta, com as mesmas cotas", async () => {
+  it("perder TODAS as chaves: 2 de 3 guardiÃµes + 72 h devolvem a MESMA conta, com as mesmas cotas", async () => {
     const { viem, networkHelpers, cota, controller, conta, ativarRecuperacao, aprovar, guardiaoA, glina, celular, intruso } = await montar();
     await ativarRecuperacao();
     await aprovar(guardiaoA);
@@ -141,7 +141,7 @@ describe("Glina Recovery", () => {
     assert.equal(await cota.read.emRecuperacao([conta.address]), false);
   });
 
-  it("apenas um guardião aprovou: nada acontece", async () => {
+  it("apenas um guardiÃ£o aprovou: nada acontece", async () => {
     const { viem, networkHelpers, cota, controller, conta, ativarRecuperacao, aprovar, guardiaoA } = await montar();
     await ativarRecuperacao();
     await aprovar(guardiaoA);
@@ -150,7 +150,7 @@ describe("Glina Recovery", () => {
     assert.equal(await cota.read.emRecuperacao([conta.address]), false);
   });
 
-  it("guardiões não movimentam cotas (não são donos, e o controller não tem função para isso)", async () => {
+  it("guardiÃµes nÃ£o movimentam cotas (nÃ£o sÃ£o donos, e o controller nÃ£o tem funÃ§Ã£o para isso)", async () => {
     const { viem, cota, conta, pelaConta, ativarRecuperacao, guardiaoA, glina, intruso } = await montar();
     await ativarRecuperacao();
     for (const g of [guardiaoA, glina]) {
@@ -184,7 +184,7 @@ describe("Glina Recovery", () => {
     await viem.assertions.revertWithCustomError(controller.write.executar([conta.address]), controller, "AindaEmEspera");
   });
 
-  it("o investidor (com algum acesso) cancela durante a espera; as cotas são desbloqueadas", async () => {
+  it("o investidor (com algum acesso) cancela durante a espera; as cotas sÃ£o desbloqueadas", async () => {
     const { viem, cota, controller, conta, pelaConta, ativarRecuperacao, aprovar, guardiaoA, glina, celular } = await montar();
     await ativarRecuperacao();
     await aprovar(guardiaoA);
@@ -198,7 +198,7 @@ describe("Glina Recovery", () => {
     assert.equal(await conta.read.isOwnerAddress([celular.account.address]), true);
   });
 
-  it("o quórum de guardiões também cancela um pedido fraudulento", async () => {
+  it("o quÃ³rum de guardiÃµes tambÃ©m cancela um pedido fraudulento", async () => {
     const { viem, cota, controller, conta, ativarRecuperacao, aprovar, guardiaoA, guardiaoB, glina } = await montar();
     await ativarRecuperacao();
     await aprovar(guardiaoA);
@@ -229,32 +229,32 @@ describe("Glina Recovery", () => {
     await viem.assertions.revertWithCustomError(aprovar(guardiaoA, NOVA_PASSKEY, 0n, DONO_ANTIGO, antiga), controller, "AssinaturaInvalida");
   });
 
-  it("um guardião não altera os dados da operação depois de assinada", async () => {
-    const { viem, controller, ativarRecuperacao, aprovar, assinarRecuperacao, guardiaoA, glina, intruso, DONO_ANTIGO } = await montar();
+  it("um guardiÃ£o nÃ£o altera os dados da operaÃ§Ã£o depois de assinada", async () => {
+    const { viem, controller, conta, ativarRecuperacao, aprovar, assinarRecuperacao, guardiaoA, glina, intruso, DONO_ANTIGO } = await montar();
     await ativarRecuperacao();
     const doIntruso = donoEndereco(intruso.account.address);
-    // Assinou a passkey nova, mas alguém tenta usar a assinatura para colocar outra chave: inválida.
+    // Assinou a passkey nova, mas alguÃ©m tenta usar a assinatura para colocar outra chave: invÃ¡lida.
     const assinada = await assinarRecuperacao(guardiaoA, NOVA_PASSKEY, 0n, DONO_ANTIGO);
     await viem.assertions.revertWithCustomError(aprovar(guardiaoA, doIntruso, 0n, DONO_ANTIGO, assinada), controller, "AssinaturaInvalida");
-    // Uma troca diferente vira OUTRO pedido, com as aprovações dele: não aproveita a do primeiro.
+    // Uma troca diferente vira OUTRO pedido, com as aprovaÃ§Ãµes dele: nÃ£o aproveita a do primeiro.
     await aprovar(guardiaoA);
     await aprovar(glina, doIntruso);
-    assert.equal((await controller.read.pedido([conta.address])).digest, `0x${"0".repeat(64)}`, "nenhum dos dois chegou ao quórum");
+    assert.equal((await controller.read.pedido([conta.address])).digest, `0x${"0".repeat(64)}`, "nenhum dos dois chegou ao quÃ³rum");
     await viem.assertions.revertWithCustomError(aprovar(guardiaoA), controller, "JaAprovou");
   });
 
-  it("guardião sozinho abre pedido falso: os outros dois aprovam o legítimo e ele executa", async () => {
+  it("guardiÃ£o sozinho abre pedido falso: os outros dois aprovam o legÃ­timo e ele executa", async () => {
     const { viem, networkHelpers, cota, controller, conta, ativarRecuperacao, aprovar, guardiaoA, guardiaoB, glina, intruso, celular } = await montar();
     await ativarRecuperacao();
-    // Um guardião mal-intencionado aprova um pedido que coloca a chave do intruso. Sozinho, não chega a 2.
+    // Um guardiÃ£o mal-intencionado aprova um pedido que coloca a chave do intruso. Sozinho, nÃ£o chega a 2.
     const doIntruso = donoEndereco(intruso.account.address);
     await aprovar(glina, doIntruso);
     assert.equal((await controller.read.pedido([conta.address])).digest, `0x${"0".repeat(64)}`);
-    // Os outros dois aprovam o pedido legítimo: ele chega ao quórum e vira o ativo, mesmo com o falso aberto.
+    // Os outros dois aprovam o pedido legÃ­timo: ele chega ao quÃ³rum e vira o ativo, mesmo com o falso aberto.
     await aprovar(guardiaoA);
     await viem.assertions.emit(aprovar(guardiaoB), controller, "RecuperacaoEmEspera");
     assert.equal(await cota.read.emRecuperacao([conta.address]), true);
-    // Na espera, o pedido falso não avança mais (nem com outro guardião).
+    // Na espera, o pedido falso nÃ£o avanÃ§a mais (nem com outro guardiÃ£o).
     await viem.assertions.revertWithCustomError(aprovar(guardiaoA, doIntruso), controller, "RecuperacaoEmAndamento");
     await networkHelpers.time.increase(Number(ESPERA));
     await controller.write.executar([conta.address]);
@@ -263,7 +263,7 @@ describe("Glina Recovery", () => {
     assert.equal(await conta.read.isOwnerAddress([celular.account.address]), false);
   });
 
-  it("chegar ao quórum invalida os outros pedidos (o nonce sobe), e as aprovações ficam contadas por pedido", async () => {
+  it("chegar ao quÃ³rum invalida os outros pedidos (o nonce sobe), e as aprovaÃ§Ãµes ficam contadas por pedido", async () => {
     const { controller, conta, ativarRecuperacao, aprovar, assinarRecuperacao, guardiaoA, glina, intruso, DONO_ANTIGO } = await montar();
     await ativarRecuperacao();
     const nonceAntes = await controller.read.nonce([conta.address]);
@@ -271,13 +271,13 @@ describe("Glina Recovery", () => {
     const falsa = await assinarRecuperacao(glina, doIntruso, 0n, DONO_ANTIGO);
     await aprovar(glina, doIntruso, 0n, DONO_ANTIGO, falsa);
     const digestFalso = await controller.read.hashRecuperacao([conta.address, doIntruso, 0n, DONO_ANTIGO]);
-    assert.equal(await controller.read.aprovacoesDoPedido([conta.address, digestFalso]), 4, "só o bit da Glina (3º guardião)");
+    assert.equal(await controller.read.aprovacoesDoPedido([conta.address, digestFalso]), 4, "sÃ³ o bit da Glina (3Âº guardiÃ£o)");
     await aprovar(guardiaoA);
     await aprovar(glina);
     assert.equal(await controller.read.nonce([conta.address]), nonceAntes + 1n);
   });
 
-  it("o dono cancela antes do quórum: as aprovações pendentes deixam de valer", async () => {
+  it("o dono cancela antes do quÃ³rum: as aprovaÃ§Ãµes pendentes deixam de valer", async () => {
     const { viem, cota, controller, conta, pelaConta, ativarRecuperacao, aprovar, guardiaoA, glina, celular } = await montar();
     await ativarRecuperacao();
     await aprovar(guardiaoA);
@@ -286,16 +286,16 @@ describe("Glina Recovery", () => {
       controller,
       "RecuperacaoCancelada",
     );
-    // A aprovação do guardião A foi para o nonce antigo: a da Glina, agora, é de outro pedido e não soma.
+    // A aprovaÃ§Ã£o do guardiÃ£o A foi para o nonce antigo: a da Glina, agora, Ã© de outro pedido e nÃ£o soma.
     await aprovar(glina);
     assert.equal((await controller.read.pedido([conta.address])).digest, `0x${"0".repeat(64)}`);
     assert.equal(await cota.read.emRecuperacao([conta.address]), false);
   });
 
-  it("adicionar a chave nova e remover a antiga é uma operação atômica (índice errado: nada muda)", async () => {
+  it("adicionar a chave nova e remover a antiga Ã© uma operaÃ§Ã£o atÃ´mica (Ã­ndice errado: nada muda)", async () => {
     const { viem, networkHelpers, controller, conta, ativarRecuperacao, aprovar, guardiaoA, glina, celular } = await montar();
     await ativarRecuperacao();
-    // Pedido apontando um dono que não está no índice 0 (dados errados).
+    // Pedido apontando um dono que nÃ£o estÃ¡ no Ã­ndice 0 (dados errados).
     const errado = donoEndereco(glina.account.address);
     await aprovar(guardiaoA, NOVA_PASSKEY, 0n, errado);
     await aprovar(glina, NOVA_PASSKEY, 0n, errado);
@@ -306,7 +306,7 @@ describe("Glina Recovery", () => {
     assert.equal(await conta.read.isOwnerAddress([celular.account.address]), true);
   });
 
-  it("só a própria conta configura os guardiões, e só com o controller instalado e quórum ≥ 2", async () => {
+  it("sÃ³ a prÃ³pria conta configura os guardiÃµes, e sÃ³ com o controller instalado e quÃ³rum â‰¥ 2", async () => {
     const { viem, controller, conta, pelaConta, ctrlComo, celular, guardiaoA, glina, intruso } = await montar();
     const configurar = (q: number) =>
       pelaConta(celular, controller.address, encodeFunctionData({ abi: controller.abi, functionName: "configurar", args: [[guardiaoA.account.address, glina.account.address], q] }));
@@ -314,7 +314,7 @@ describe("Glina Recovery", () => {
     await pelaConta(celular, conta.address, encodeFunctionData({ abi: conta.abi, functionName: "addOwnerAddress", args: [controller.address] }));
     await viem.assertions.revertWithCustomError(configurar(1), controller, "ConfiguracaoInvalida");
     await configurar(2);
-    // Um estranho chamando direto configura só a "conta" dele (que não tem o controller): recusado.
+    // Um estranho chamando direto configura sÃ³ a "conta" dele (que nÃ£o tem o controller): recusado.
     await viem.assertions.revertWithCustomError(
       (await ctrlComo(intruso)).write.configurar([[intruso.account.address, glina.account.address], 2]),
       controller,
@@ -326,3 +326,4 @@ describe("Glina Recovery", () => {
     );
   });
 });
+
