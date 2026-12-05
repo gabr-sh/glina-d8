@@ -13,7 +13,6 @@ import { Lina } from '@/components/Lina';
 import { Qr } from '@/components/Qr';
 import { MapaDePontos } from './MapaDePontos';
 import type { AoVivo } from './useAoVivo';
-import { useIdioma } from '@/lib/cliente/idioma';
 import { SeletorIdiomaDestaque } from '@/components/SeletorIdioma';
 
 // Primeira dobra enxuta (~95 palavras): cada passo diz só o que fazer. O único complemento que
@@ -25,11 +24,9 @@ const PASSOS: { titulo: string; sub?: string }[] = [
 ];
 
 export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
-  // O celular de quem escaneia não tem o idioma escolhido aqui: ele vai no próprio link.
-  const idioma = useIdioma();
-  // O idioma vai sempre no link (pt ou en): sem isso, um celular que já abriu em inglês continuava em inglês
-  // ao escanear o QR com a página em português.
-  const linkQr = vivo.linkApp ? `${vivo.linkApp}&lang=${idioma}` : vivo.linkApp;
+  // O QR leva só o link da sessão: trocar o idioma desta página não muda o QR. O idioma do celular é
+  // escolhido no próprio app (seletor na tela de abertura), sem um "?lang" que sobrescreva a escolha dele.
+  const linkQr = vivo.linkApp;
   return (
     // 100dvh menos a altura medida da navegação (--altura-nav, da PaginaAuditoria): a dobra inteira na
     // primeira tela, sem sobra, inclusive no Safari do iPhone, onde dvh acompanha a barra de endereço.

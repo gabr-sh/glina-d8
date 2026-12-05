@@ -4,8 +4,8 @@
 //
 // Fica no localStorage com uma chave só (sem o sufixo do aparelho do ensaio): a página de auditoria
 // e os celulares emulados (iframes da mesma origem) leem o mesmo valor, e o evento "storage" faz o
-// iframe trocar junto quando a pessoa troca na página. "?lang=en" na URL também escolhe (o QR leva
-// o idioma para o celular de quem escaneia).
+// iframe trocar junto quando a pessoa troca na página. "?lang=en" na URL também escolhe (útil para
+// abrir um link direto em inglês; o QR da página não leva o idioma).
 
 import { useSyncExternalStore } from 'react';
 
