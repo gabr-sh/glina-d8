@@ -19,6 +19,7 @@ import { PainelFalhas, type EstadoPiloto } from './PainelFalhas';
 import { EnsaioRecuperacao } from './EnsaioRecuperacao';
 import { TourPorDentro } from './TourPorDentro';
 import { DesafioNivelDificil } from './DesafioNivelDificil';
+import { EnsaioAnimado } from './EnsaioAnimado';
 
 /** Ritmo da animação de roteiro: um passo a cada 3,4 s (dá tempo de ler a legenda). */
 const RITMO_ANIMACAO_MS = 3400;
@@ -48,11 +49,13 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   /** Animação do roteiro de uma falha (quando não dá para provocar ao vivo nesta publicação). */
   const [animacao, setAnimacao] = useState<{ falha: Falha; passo: number } | null>(null);
   const [ensaio, setEnsaio] = useState(false);
+  const [ensaioAnimado, setEnsaioAnimado] = useState(false);
   /** Tour da Lina pela seção (abre sozinho a cada carregamento; "Ver tutorial" abre de novo). */
   const [tour, setTour] = useState(false);
   const secao = useRef<HTMLElement>(null);
   const abrirTour = useCallback(() => setTour(true), []);
   const fecharTour = useCallback(() => setTour(false), []);
+  const fecharEnsaioAnimado = useCallback(() => setEnsaioAnimado(false), []);
 
   const passosVivos = useMemo(() => passosAoVivo(vivo.painel, vivo.telas), [vivo.painel, vivo.telas]);
   // Tocando uma animação, o diagrama mostra o roteiro (e a legenda diz que é animação, não o servidor).
@@ -299,6 +302,11 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
                 setAnimacao(null);
                 setEnsaio(true);
               }}
+              aoAbrirEnsaioAnimado={() => {
+                pararPiloto();
+                setAnimacao(null);
+                setEnsaioAnimado(true);
+              }}
             />
           </div>
           <span className="flex gap-2">
@@ -333,7 +341,8 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
           }}
         />
         {ensaio && <EnsaioRecuperacao vivo={vivo} aoFechar={() => setEnsaio(false)} />}
-        <TourPorDentro secao={secao} aberto={tour && !ensaio} aoAbrir={abrirTour} aoFechar={fecharTour} />
+        {ensaioAnimado && <EnsaioAnimado aoFechar={fecharEnsaioAnimado} />}
+        <TourPorDentro secao={secao} aberto={tour && !ensaio && !ensaioAnimado} aoAbrir={abrirTour} aoFechar={fecharTour} />
 
         {/* Celular */}
         <div className="area-celular flex justify-center" data-tour="celular">
