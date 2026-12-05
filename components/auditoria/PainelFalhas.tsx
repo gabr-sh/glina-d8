@@ -8,8 +8,8 @@
 // e "Simular falha ao vivo" faz o celular emulado comprar sozinho: o que o diagrama mostra é o que o
 // servidor registrou. Cada falha abre embaixo dela mesma, com o botão e uma chave para ligar a falha
 // e fazer a compra à mão. "Perdi o celular" tem um ensaio próprio, com dois celulares (o perdido e o
-// novo). O que não dá para provocar nesta publicação (por exemplo, sem o contrato v2 na rede) vira
-// uma animação do roteiro no diagrama, sempre dita como animação, com o teste que prova embaixo.
+// novo). Só o que não dá para provocar nesta publicação (por exemplo, sem o contrato v2 na rede) ganha
+// a animação do roteiro no diagrama, sempre dita como animação, com o teste que prova embaixo.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { destacar, EVENTO_MOSTRAR, rolarAte, type MostrarNoPalco } from '@/components/estilos/destaque';
@@ -165,21 +165,19 @@ export function PainelFalhas({
     const id = (t: string) => (aberta ? t : undefined);
     const deste = pilotoDe(f);
     const rodandoAqui = deste && rodando;
-    const botaoAnimacao = (f: Falha, principal: boolean) => {
+    // Animação do roteiro: só nos itens que esta publicação não consegue provocar ao vivo
+    // (Perdi o celular e Liquidação atômica sem os contratos v2 na rede). As outras falhas têm só a simulação.
+    const botaoAnimacao = (f: Falha) => {
       const tocando = animando?.id === f.id;
       return (
         <button
           type="button"
           onClick={() => aoAnimar(tocando ? null : f)}
           onMouseDown={semFocoNoClique}
-          className={
-            principal
-              ? `min-h-[44px] px-4 font-display text-[14px] font-semibold ${tocando ? 'text-creme-50 ring-1 ring-white/30 hover:bg-white/5' : 'bg-[#D9B07A] text-tinta hover:bg-[#E3BE8C]'}`
-              : 'self-start text-left text-[12.5px] text-cacau-300 underline underline-offset-4 hover:text-creme-100'
-          }
+          className={`min-h-[44px] px-4 font-display text-[14px] font-semibold ${tocando ? 'text-creme-50 ring-1 ring-white/30 hover:bg-white/5' : 'bg-[#D9B07A] text-tinta hover:bg-[#E3BE8C]'}`}
           data-testid={id('ver-animacao')}
         >
-          {tocando ? '■ Parar a animação' : principal ? '▶ Ver a animação no diagrama' : 'ou veja a animação do roteiro'}
+          {tocando ? '■ Parar a animação' : '▶ Ver a animação no diagrama'}
         </button>
       );
     };
@@ -243,7 +241,7 @@ export function PainelFalhas({
             ▶ Simular ao vivo em dois aparelhos
           </button>
           {!pode && <p className="text-[#D9B07A]">Nesta publicação, só a animação. O ensaio ao vivo roda localmente.</p>}
-          {botaoAnimacao(f, !pode)}
+          {!pode && botaoAnimacao(f)}
           <details className="border-t border-white/10 pt-2">
             <summary className="cursor-pointer select-none text-cacau-500 hover:text-creme-100" data-testid={id('ensaio-conferir')}>
               Para conferir: como funciona, código e testes
@@ -290,7 +288,7 @@ export function PainelFalhas({
               ? 'Esta publicação ainda não tem o contrato v2 na rede, então aqui o roteiro é uma animação. Rodando local (rede simulada), dá para provocar ao vivo.'
               : 'Não dá para provocar pelo navegador: o diagrama mostra a animação do roteiro, e a prova é o teste automatizado.'}
           </p>
-          {botaoAnimacao(f, true)}
+          {botaoAnimacao(f)}
           {prova(f)}
         </div>
       );
@@ -325,7 +323,6 @@ export function PainelFalhas({
             {ligadaAqui ? 'Falha ligada: faça a compra no celular' : 'Ligar a falha e fazer eu mesmo'}
           </button>
         )}
-        {f && !rodandoAqui && botaoAnimacao(f, false)}
         {deste && piloto && (
           <p className="text-[12.5px] leading-snug text-[#D9B07A]" aria-live="polite" data-testid={id('piloto-estado')}>
             {piloto.mensagem ?? TEXTO_ETAPA[piloto.etapa]}

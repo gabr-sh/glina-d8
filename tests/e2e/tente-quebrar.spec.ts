@@ -42,17 +42,6 @@ test('liquidação atômica ao vivo: termos adulterados depois das atestações 
   expect(dados.eventos.some((e) => e.para_estado === 'CONCLUIDO')).toBe(false);
 });
 
-test('animação de apoio: toca o roteiro no diagrama, dita como animação', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/');
-  const painel = page.getByTestId('painel-caos');
-  await painel.getByRole('button', { name: /Assinatura adulterada/ }).click();
-  await painel.getByTestId('ver-animacao').click();
-  await expect(page.getByTestId('legenda-animacao')).toContainText('Animação do roteiro');
-  await page.getByTestId('sair-animacao').click();
-  await expect(page.getByTestId('legenda-animacao')).toHaveCount(0);
-});
-
 test('perdi o celular: ensaio com dois aparelhos — compra, guardiões, cotas bloqueadas, chave trocada e o antigo perde a sessão', async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1600, height: 1000 });
