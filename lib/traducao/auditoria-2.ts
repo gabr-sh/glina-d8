@@ -228,8 +228,8 @@ export const AUDITORIA_2: Record<string, string> = {
   "Código:": "Code:",
   "Testes:": "Tests:",
   "▶ Simular ao vivo em dois aparelhos": "▶ Simulate live on two devices",
-  "O contrato de recuperação ainda não está publicado nesta rede. Enquanto isso, veja a animação; rodando local, o ensaio funciona.":
-    "The recovery contract isn’t published on this network yet. Meanwhile, see the animation; running locally, the rehearsal works.",
+  "Nesta publicação, só a animação. O ensaio ao vivo roda localmente.": "On this deployment, animation only. The live rehearsal runs locally.",
+  "Para conferir: como funciona, código e testes": "To verify: how it works, code and tests",
   "Esta publicação ainda não tem o contrato v2 na rede, então aqui o roteiro é uma animação. Rodando local (rede simulada), dá para provocar ao vivo.":
     "This deployment doesn’t have the v2 contract on the network yet, so here the script is an animation. Running locally (simulated network), you can trigger it live.",
   "Não dá para provocar pelo navegador: o diagrama mostra a animação do roteiro, e a prova é o teste automatizado.":

@@ -26,6 +26,7 @@ export type EstadoPiloto = {
 };
 
 const GRUPOS = ['Pix e webhook', 'Rede', 'Assinatura e acesso', 'Nível difícil'] as const;
+const REPO = 'https://github.com/gabr-sh/glina-d8';
 
 type Capacidades = { liquidacaoAtomica: boolean; recuperacao: boolean } | undefined;
 
@@ -197,12 +198,40 @@ export function PainelFalhas({
         </p>
       </>
     );
-    // Perdi o celular: ensaio com dois celulares, o perdido e o novo.
+    // Perdi o celular: ensaio com dois celulares, o perdido e o novo. Primeiro o resumo em 3 passos
+    // (o que a banca precisa entender antes de clicar); o detalhe técnico fica recolhido em "Para conferir".
     if (f?.ensaio) {
       const pode = !!caps?.recuperacao;
       return (
-        <div className="flex flex-col gap-2 text-[12.5px] leading-snug text-cacau-300">
+        <div className="flex flex-col gap-3 text-[12.5px] leading-snug text-cacau-300">
           <p className="text-[13px] font-semibold leading-snug text-creme-50">{f.pergunta}</p>
+          {f.passos && (
+            <ol className="flex flex-col gap-1.5" data-testid={id('ensaio-passos')}>
+              {f.passos.map((p, i) => (
+                <li key={p} className="flex items-start gap-2">
+                  <span
+                    aria-hidden
+                    className="mt-px flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-pessego-400/60 font-numero text-[11px] text-pessego-300"
+                  >
+                    {i + 1}
+                  </span>
+                  <span className="text-creme-100">{p}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {f.resultado && (
+            <p className="flex gap-2 pl-[26px] font-semibold text-[#A9C6A1]">
+              <span aria-hidden>→</span>
+              <span>{f.resultado}</span>
+            </p>
+          )}
+          {f.garantia && (
+            <p className="flex gap-2 border-l-2 border-pessego-500 pl-2 text-creme-100">
+              <span aria-hidden>🔒</span>
+              <span>{f.garantia}</span>
+            </p>
+          )}
           <button
             type="button"
             disabled={!pode}
@@ -213,9 +242,42 @@ export function PainelFalhas({
           >
             ▶ Simular ao vivo em dois aparelhos
           </button>
-          {!pode && <p className="text-[#D9B07A]">O contrato de recuperação ainda não está publicado nesta rede. Enquanto isso, veja a animação; rodando local, o ensaio funciona.</p>}
+          {!pode && <p className="text-[#D9B07A]">Nesta publicação, só a animação. O ensaio ao vivo roda localmente.</p>}
           {botaoAnimacao(f, !pode)}
-          {prova(f)}
+          <details className="border-t border-white/10 pt-2">
+            <summary className="cursor-pointer select-none text-cacau-500 hover:text-creme-100" data-testid={id('ensaio-conferir')}>
+              Para conferir: como funciona, código e testes
+            </summary>
+            <div className="mt-2 flex flex-col gap-2">
+              <ul className="list-disc space-y-1 pl-4">
+                {f.resolucao.map((r) => (
+                  <li key={r}>{r}</li>
+                ))}
+              </ul>
+              <p className="text-cacau-500">Código:</p>
+              <ul className="flex flex-col gap-0.5">
+                {f.onde.split(' · ').map((arq) => (
+                  <li key={arq}>
+                    <a
+                      href={`${REPO}/blob/main/${arq}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      translate="no"
+                      className="break-all font-mono text-[11.5px] text-pessego-300 underline-offset-2 hover:underline"
+                    >
+                      ↗ {arq}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-cacau-500">Testes:</p>
+              <ul className="list-disc space-y-1 pl-4">
+                {f.testes.map((t) => (
+                  <li key={t}>{t}</li>
+                ))}
+              </ul>
+            </div>
+          </details>
         </div>
       );
     }

@@ -45,6 +45,12 @@ export type Falha = {
   exige?: 'liquidacaoAtomica' | 'recuperacao';
   /** Tem um ensaio próprio, com dois celulares (o perdido e o novo). */
   ensaio?: 'dois-aparelhos';
+  /** Resumo didático, visível sem abrir nada: a solução em poucos passos curtos. */
+  passos?: string[];
+  /** O que a pessoa ganha no fim dos passos, numa frase. */
+  resultado?: string;
+  /** A garantia principal, numa frase (o resto fica em "Para conferir"). */
+  garantia?: string;
 };
 
 export const FASE: Record<Fase, { rotulo: string; icone: string; cor: string }> = {
@@ -702,6 +708,9 @@ export const FALHAS: Falha[] = [
     ],
     exige: 'recuperacao',
     ensaio: 'dois-aparelhos',
+    passos: ['Cria uma chave nova no celular novo', '2 de 3 guardiões aprovam a troca', 'Espera de segurança, com as cotas paradas'],
+    resultado: 'Mesma conta, mesmas cotas.',
+    garantia: 'Ninguém, nem a Glina, consegue mover as cotas.',
   },
   {
     id: 'atomica',

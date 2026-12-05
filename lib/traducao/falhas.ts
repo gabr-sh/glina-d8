@@ -270,6 +270,11 @@ export const FALHAS: Record<string, string> = {
     "With the passkey it’s the same: a P-256 signature over the exact text. One made on another site (phishing) is also refused, because the passkey is bound to the domain. That part can’t be triggered from here; the proof is the test.",
 
   // Perdi o celular
+  "Cria uma chave nova no celular novo": "Creates a new key on the new phone",
+  "2 de 3 guardiões aprovam a troca": "2 of 3 guardians approve the swap",
+  "Espera de segurança, com as cotas paradas": "Safety wait, with the shares frozen",
+  "Mesma conta, mesmas cotas.": "Same account, same shares.",
+  "Ninguém, nem a Glina, consegue mover as cotas.": "No one, not even Glina, can move the shares.",
   "E se o investidor perder o aparelho (e até a conta Apple ou Google)?": "What if the investor loses the device (and even the Apple or Google account)?",
   "Perdeu todas as chaves": "Lost every key",
   "Problema: o investidor perde o celular e também a conta Apple ou Google, onde a passkey estava sincronizada.":
