@@ -41,6 +41,7 @@ export function DesafioNivelDificil({
   aoParar,
   aoAnimar,
   aoAbrirEnsaio,
+  aoAbrirEnsaioAnimado,
 }: {
   vivo: AoVivo;
   piloto: EstadoPiloto | null;
@@ -49,6 +50,8 @@ export function DesafioNivelDificil({
   aoParar: () => void;
   aoAnimar: (f: Falha | null) => void;
   aoAbrirEnsaio: () => void;
+  /** Perdi o celular onde o ensaio ao vivo não roda: a mesma janela, com as telas animadas. */
+  aoAbrirEnsaioAnimado: () => void;
 }) {
   const caps = vivo.placar?.capacidades;
   const [testados, setTestados] = useState<string[]>([]);
@@ -86,6 +89,7 @@ export function DesafioNivelDificil({
             aoParar={aoParar}
             aoAnimar={aoAnimar}
             aoAbrirEnsaio={aoAbrirEnsaio}
+            aoAbrirEnsaioAnimado={aoAbrirEnsaioAnimado}
           />
         ))}
         <span className="flex flex-col items-start gap-0.5 px-1">
@@ -162,6 +166,7 @@ function BotaoDesafio({
   aoParar,
   aoAnimar,
   aoAbrirEnsaio,
+  aoAbrirEnsaioAnimado,
 }: {
   f: Falha;
   caps: Caps;
@@ -173,6 +178,7 @@ function BotaoDesafio({
   aoParar: () => void;
   aoAnimar: (f: Falha | null) => void;
   aoAbrirEnsaio: () => void;
+  aoAbrirEnsaioAnimado: () => void;
 }) {
   const ensaio = !!f.ensaio;
   const podeAoVivo = ensaio ? !!caps?.recuperacao : aoVivo(f, caps);
@@ -183,6 +189,13 @@ function BotaoDesafio({
 
   function agir() {
     if (rodandoAqui) return aoParar();
+    // Perdi o celular abre sempre a janela dos dois celulares: ao vivo onde dá; senão, animada.
+    // "?nivel=animacao" força a animada (para conferir localmente como fica em produção).
+    if (ensaio) {
+      aoUsar();
+      const forcar = new URLSearchParams(window.location.search).get('nivel') === 'animacao';
+      return podeAoVivo && !forcar ? aoAbrirEnsaio() : aoAbrirEnsaioAnimado();
+    }
     if (!podeAoVivo) {
       aoAnimar(tocando ? null : f);
       if (!tocando) {
