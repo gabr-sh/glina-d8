@@ -78,6 +78,7 @@ export const PADROES: [RegExp, Troca][] = [
   [/^presa ao Pix original (\S+) · uma só$/, 'tied to the original Pix $1 · only one'],
   [/^(.+) · assinatura presa à chave nova, à antiga e ao nonce$/, '$1 · signature bound to the new key, the old one and the nonce'],
   [/^(\d+) de (\d+) itens entregues por completo$/, '$1 of $2 items fully delivered'],
+  [/^Todos os (\d+) itens entregues$/, 'All $1 items delivered'],
   [/^(\d+) de (\d+)$/, '$1 of $2'],
   [/^(\d+) de (\d+) com tempo legível no vídeo$/, '$1 of $2 with a readable time in the video'],
   [/^(\d{1,2}) de (jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\.? de (\d{4})(.*)$/, (_, d, m, a, resto) => `${MES[m]} ${d}, ${a}${resto.replace(/ às /, ' at ')}`],

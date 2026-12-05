@@ -191,3 +191,77 @@ export function BotaoControle({ children, onClick, href, ativo, titulo }: { chil
     </button>
   );
 }
+
+/**
+ * Registro ampliado: o mesmo registro, numa janela larga por cima da página. Cada passo ocupa uma
+ * linha com hora, onde aconteceu, título e detalhe lado a lado, sem a coluna apertada do painel.
+ * Continua ao vivo enquanto está aberto. Esc ou o botão fecham.
+ */
+export function RegistroAmpliado({ passos, aberto, aoFechar }: { passos: Passo[]; aberto: boolean; aoFechar: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [antigosPrimeiro, setAntigosPrimeiro] = useState(false);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (aberto && !d.open) d.showModal();
+    if (!aberto && d.open) d.close();
+  }, [aberto]);
+  const lista = antigosPrimeiro ? passos : [...passos].reverse();
+  return (
+    <dialog
+      ref={ref}
+      onClose={aoFechar}
+      onClick={(e) => e.target === e.currentTarget && aoFechar()}
+      aria-label="Registro passo a passo"
+      className="m-auto w-[min(1200px,94vw)] bg-transparent p-0 text-creme-100 backdrop:bg-black/70 backdrop:backdrop-blur-[2px]"
+      data-testid="registro-ampliado"
+    >
+      <div className="flex h-[86vh] flex-col p-5 ring-1 ring-white/15" style={{ background: '#24211d' }}>
+        <div className="flex flex-wrap items-center gap-3 border-b border-white/10 pb-3">
+          <span className="text-[13px] font-semibold uppercase tracking-[0.14em] text-cacau-300">Registro passo a passo</span>
+          <span className="font-numero text-[12.5px] text-cacau-500">{passos.length} passos</span>
+          <button
+            type="button"
+            onClick={() => setAntigosPrimeiro((v) => !v)}
+            className="ml-auto px-3 py-1.5 text-[13px] text-cacau-300 ring-1 ring-white/15 hover:text-creme-50"
+          >
+            {antigosPrimeiro ? '↑ Mais recentes primeiro' : '↓ Em ordem, do primeiro ao último'}
+          </button>
+          <button type="button" onClick={aoFechar} className="px-3 py-1.5 text-[13px] text-creme-100 ring-1 ring-white/25 hover:bg-white/10" data-testid="fechar-registro-ampliado">
+            ✕ Fechar
+          </button>
+        </div>
+        <ol className="rolagem-creme mt-3 flex-1 space-y-1 overflow-y-auto pr-2" aria-live="polite">
+          {passos.length === 0 && <li className="text-[14px] text-cacau-500">Nada ainda. Comece a jornada no celular.</li>}
+          {lista.map((p, i) => (
+            <li
+              key={p.id}
+              className={`grid grid-cols-[76px_170px_minmax(0,1fr)] items-baseline gap-x-4 border-l-2 bg-black/20 px-4 py-2.5 md:grid-cols-[76px_170px_minmax(220px,320px)_minmax(0,1fr)] ${
+                i === 0 && !antigosPrimeiro ? 'bg-white/[0.06]' : ''
+              }`}
+              style={{ borderColor: COR[p.tom] }}
+            >
+              <span className="font-mono text-[12px] text-cacau-500">{p.em ? new Date(p.em).toLocaleTimeString('pt-BR') : '—'}</span>
+              <span className="text-[12.5px] leading-snug text-cacau-300">
+                {p.de ? `${NO[p.de].titulo} → ` : ''}
+                {NO[p.no].titulo}
+              </span>
+              <span className="text-[14px] font-semibold leading-snug" style={{ color: COR[p.tom] }}>
+                {p.tom === 'cadeia' ? '⛓ ' : p.tom === 'erro' ? '✗ ' : p.tom === 'alerta' ? '! ' : p.tom === 'ok' ? '✓ ' : '· '}
+                {p.titulo}
+              </span>
+              <span className="col-span-3 mt-1 break-words font-mono text-[12.5px] leading-relaxed text-cacau-300 md:col-span-1 md:mt-0">
+                {p.detalhe}
+                {p.link && (
+                  <a href={p.link} target="_blank" rel="noreferrer" className="ml-2 inline-block font-sans text-[#8FB8D9] underline">
+                    conferir no explorador público ↗
+                  </a>
+                )}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </dialog>
+  );
+}

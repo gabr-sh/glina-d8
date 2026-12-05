@@ -11,7 +11,7 @@ import { Diagrama } from './Diagrama';
 import { acessoDaSessao, passosAoVivo, type TipoAcesso } from './arquitetura';
 import { Sequencia } from './Sequencia';
 import { VeuFinal } from './VeuFinal';
-import { BotaoControle, CabecalhoSecao, Cronometro, IphoneEscalado, Registro, useEspacoDisponivel } from './pecas';
+import { BotaoControle, CabecalhoSecao, Cronometro, IphoneEscalado, Registro, RegistroAmpliado, useEspacoDisponivel } from './pecas';
 import type { AoVivo } from './useAoVivo';
 import { FASE, type Falha } from './falhas';
 import { PainelFalhas, type EstadoPiloto } from './PainelFalhas';
@@ -23,6 +23,7 @@ const RITMO_ANIMACAO_MS = 3400;
 
 export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const [expandido, setExpandido] = useState(false);
+  const [registroAmpliado, setRegistroAmpliado] = useState(false);
   const [foco, setFoco] = useState(false);
   const [vista, setVista] = useState<'mapa' | 'sequencia'>('mapa');
   const [grade, espaco] = useEspacoDisponivel<HTMLDivElement>();
@@ -67,7 +68,8 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
 
   useEffect(() => {
     if (!expandido) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setExpandido(false);
+    // Com o registro ampliado aberto, o Esc fecha só ele, sem sair da tela cheia.
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('dialog[open]') && setExpandido(false);
     document.addEventListener('keydown', esc);
     document.documentElement.style.overflow = 'hidden';
     return () => {
@@ -384,10 +386,20 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
         <div className="area-registro cartao-palco p-4" data-tour="registro">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Registro passo a passo</span>
-            <span className="text-[11px] text-cacau-500">{passosVivos.length} passos</span>
+            <span className="ml-auto mr-2 text-[11px] text-cacau-500">{passosVivos.length} passos</span>
+            <button
+              type="button"
+              onClick={() => setRegistroAmpliado(true)}
+              title="Ver o registro numa janela larga"
+              className="px-2 py-1 text-[12px] text-cacau-300 ring-1 ring-white/15 hover:bg-white/10 hover:text-creme-50"
+              data-testid="ampliar-registro"
+            >
+              ⤢ Ampliar
+            </button>
           </div>
           <RegistrosNaRede contrato={vivo.placar?.contratoLink ?? null} ultimaGravacao={ultimaGravacao} rede={vivo.placar?.rede} />
           <Registro passos={passosVivos} alto={expandido ? 9999 : alturaRegistro} />
+          <RegistroAmpliado passos={passosVivos} aberto={registroAmpliado} aoFechar={() => setRegistroAmpliado(false)} />
         </div>
       </div>
     </section>

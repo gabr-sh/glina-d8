@@ -51,6 +51,10 @@ export const ESTUDO: Record<string, string> = {
   "o tempo não aparece na filmagem": "the time doesn’t show in the footage",
   "Momento anterior": "Previous moment",
   "Próximo momento": "Next moment",
+  "Abrir o vídeo de P1": "Open P1’s video",
+  "Abrir o vídeo de P2": "Open P2’s video",
+  "Abrir o vídeo de P3": "Open P3’s video",
+  "Abrir o vídeo de P4": "Open P4’s video",
   "Ângulo do vídeo": "Video angle",
 
   // Pedido × entregue
