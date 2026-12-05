@@ -356,7 +356,8 @@ function Detalhe({ item, numero, total }: { item: Item; numero?: number; total?:
                   interno ? 'text-pessego-300 ring-pessego-400/40 hover:bg-pessego-500 hover:text-creme-50' : 'font-mono text-[12px] text-cacau-300 ring-white/15 hover:bg-white/5 hover:text-creme-50'
                 }`}
               >
-                {interno ? '↓' : '↗'} {p.texto}
+                {/* Links internos daqui sempre sobem: o Pedido × entregue é a última seção da página. */}
+                {interno ? '↑' : '↗'} {p.texto}
               </a>
             );
           })}

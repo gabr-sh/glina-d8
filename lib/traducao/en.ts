@@ -31,7 +31,20 @@ export function duracaoEmIngles(s: string) {
   return s.replace(/(\d+)\s+(segundos?|minutos?|horas?|dias?)/g, (_, n, u) => `${n} ${DURACAO[u]}`);
 }
 
+const ESTADOS: Record<string, string> = {
+  CRIADO: 'CREATED', AGUARDANDO_PAGAMENTO: 'AWAITING_PAYMENT', PAGO: 'PAID', EMITINDO: 'ISSUING', CONCLUIDO: 'COMPLETED', 'CONCLUÍDO': 'COMPLETED',
+  EMISSAO_PENDENTE: 'ISSUANCE_PENDING', FALHA_EMISSAO: 'ISSUANCE_FAILED', EXPIRADO: 'EXPIRED', VALOR_DIVERGENTE: 'AMOUNT_MISMATCH',
+  RECUSADO: 'REJECTED', SOLICITADO: 'REQUESTED', AUTORIZADO: 'AUTHORIZED', CANCELADO: 'CANCELED', 'CANCELADA': 'CANCELED',
+  CONCLUIDA: 'COMPLETED', EM_ESPERA: 'WAITING', EXECUTANDO: 'EXECUTING', AGUARDANDO_APROVACOES: 'AWAITING_APPROVALS',
+};
+const estadoEn = (s: string) => ESTADOS[s] ?? s;
+
 export const PADROES: [RegExp, Troca][] = [
+  // Transição de estado no registro ("EMITINDO → CONCLUIDO"), qualquer par de estados
+  [/^([A-ZÀ-Ú_∅]+) → ([A-ZÀ-Ú_]+)$/, (_, a, b) => `${estadoEn(a)} → ${estadoEn(b)}`],
+  // Cartão de fim da operação no raio-x
+  [/^([\d.,]+) cotas compradas$/, '$1 shares bought'],
+  [/^do Pix às cotas em ([\d,]+) s$/, 'from Pix to shares in $1 s'],
   // Textos assinados (aparecem como tradução de apoio, embaixo do original em português)
   [
     /^Eu autorizo a compra de (.+?) cotas do Fundo Global Glina \(demonstração\) por (R\$ [\d.,]+), pagos via Pix\. As cotas ficarão registradas em meu nome e só eu poderei pedir o resgate, a partir de 30 dias depois da compra \(nesta demonstração, (.+?)\)\. Pedido (\S+)\.$/,
@@ -43,6 +56,9 @@ export const PADROES: [RegExp, Troca][] = [
     (_, c, v, p) =>
       `I authorize the redemption of ${c} shares of the Glina Global Fund (demo). These shares will no longer be mine and the estimated amount of ${v} will be sent by Pix to the account the payment came from. Only I can give this order: Glina cannot redeem on my behalf. Order ${p}.`,
   ],
+
+  // Esteira da rede no raio-x
+  [/^\+(\d+) por cima$/, '+$1 on top'],
 
   // Números e unidades
   [/^(\d+) passos$/, '$1 steps'],

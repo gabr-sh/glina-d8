@@ -8,7 +8,7 @@
 // Hierarquia de propósito: um único botão cheio ("Fazer a jornada real"). Celular emulado e
 // "abrir neste computador" ficam como alternativas de contorno, para quem está sem celular.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Lina } from '@/components/Lina';
 import { Qr } from '@/components/Qr';
 import { MapaDePontos } from './MapaDePontos';
@@ -27,7 +27,9 @@ const PASSOS: { titulo: string; sub?: string }[] = [
 export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
   // O celular de quem escaneia não tem o idioma escolhido aqui: ele vai no próprio link.
   const idioma = useIdioma();
-  const linkQr = vivo.linkApp && idioma === 'en' ? `${vivo.linkApp}&lang=en` : vivo.linkApp;
+  // O idioma vai sempre no link (pt ou en): sem isso, um celular que já abriu em inglês continuava em inglês
+  // ao escanear o QR com a página em português.
+  const linkQr = vivo.linkApp ? `${vivo.linkApp}&lang=${idioma}` : vivo.linkApp;
   return (
     // 100dvh menos a altura medida da navegação (--altura-nav, da PaginaAuditoria): a dobra inteira na
     // primeira tela, sem sobra, inclusive no Safari do iPhone, onde dvh acompanha a barra de endereço.
@@ -39,7 +41,7 @@ export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
         <MapaDePontos alfa={0.4} />
       </div>
       {/* pb-20: espaço do convite fixo no pé da tela, para ele não cobrir os botões. */}
-      <div className="relative grid flex-1 items-center gap-10 pb-20 pt-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
+      <div className="relative grid flex-1 items-center gap-10 pb-20 pt-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14" data-conteudo-teste>
         <div className="flex flex-col gap-4">
           <SeletorIdiomaDestaque className="mb-1" />
           <p className="l-editorial text-pessego-400">Desafio 08 · Do Pix à cota em 60 segundos</p>
@@ -70,8 +72,9 @@ export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
                 <path d="M5 12h14M13 6l6 6-6 6" />
               </svg>
             </a>
-            <a href="#emulador" className="inline-flex min-h-[44px] items-center px-5 text-creme-100 ring-1 ring-white/25 hover:bg-white/5">
-              Ver por dentro
+            {/* Leva ao guia rápido (slides logo abaixo); o "Tente quebrar" já leva direto ao Por dentro. */}
+            <a href="#como-usar" className="inline-flex min-h-[44px] items-center px-5 text-creme-100 ring-1 ring-white/25 hover:bg-white/5">
+              Como usar em 1 minuto
             </a>
             <a href="#falhas" className="inline-flex min-h-[44px] items-center px-5 text-creme-100 ring-1 ring-white/25 hover:bg-white/5">
               Tente quebrar
@@ -158,8 +161,26 @@ export function SecaoTeste({ vivo }: { vivo: AoVivo }) {
  * página rola: em ~240 px já desapareceu. A opacidade é escrita direto no elemento, dentro de um
  * requestAnimationFrame, para não renderizar o React a cada evento de rolagem.
  */
+type ModoConvite = 'cheio' | 'compacto' | 'canto';
+
+/** Folga, em px, entre o fim do conteúdo da seção 01 e o pé da janela, com a página no topo. */
+function folgaAbaixoDoConteudo() {
+  const grade = document.querySelector('[data-conteudo-teste]');
+  if (!grade) return Infinity;
+  let fim = 0;
+  for (const filho of Array.from(grade.children)) fim = Math.max(fim, filho.getBoundingClientRect().bottom + window.scrollY);
+  return window.innerHeight - fim;
+}
+
 function ConviteRolar() {
   const ref = useRef<HTMLAnchorElement>(null);
+  // O convite fica fixo no pé da tela (desce com a página, troca de cor na faixa clara e some ao rolar),
+  // mas o tamanho se adapta à folga que sobra embaixo do conteúdo em cada tela:
+  // folga grande → frase + seta como antes; folga curta → frase curta e menor;
+  // sem folga → só a seta, no canto direito, para nunca cobrir os botões nem o cartão do QR.
+  const [modo, setModo] = useState<ModoConvite>('cheio');
+  const modoRef = useRef<ModoConvite>('cheio');
+
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -168,7 +189,7 @@ function ConviteRolar() {
       quadro = 0;
       const o = Math.max(0, 1 - window.scrollY / 240);
       el.style.opacity = String(o);
-      el.style.transform = `translate(-50%, ${(1 - o) * 12}px)`;
+      el.style.transform = modoRef.current === 'canto' ? `translate(0px, ${(1 - o) * 12}px)` : `translate(-50%, ${(1 - o) * 12}px)`;
       // Invisível não pode continuar clicável por cima do conteúdo.
       el.style.pointerEvents = o < 0.1 ? 'none' : 'auto';
       el.tabIndex = o < 0.1 ? -1 : 0;
@@ -181,13 +202,38 @@ function ConviteRolar() {
     const aoRolar = () => {
       if (!quadro) quadro = requestAnimationFrame(atualizar);
     };
-    atualizar();
+    // A medida usa a posição na página (não na janela), então o modo não muda enquanto a pessoa rola.
+    const medir = () => {
+      const folga = folgaAbaixoDoConteudo();
+      const novo: ModoConvite = folga >= 120 ? 'cheio' : folga >= 72 ? 'compacto' : 'canto';
+      if (novo !== modoRef.current) {
+        modoRef.current = novo;
+        setModo(novo);
+      }
+      atualizar();
+    };
+    const primeiro = requestAnimationFrame(medir);
+    const grade = document.querySelector('[data-conteudo-teste]');
+    const obs = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => requestAnimationFrame(medir)) : null;
+    if (grade && obs) obs.observe(grade);
     window.addEventListener('scroll', aoRolar, { passive: true });
+    window.addEventListener('resize', medir);
     return () => {
+      cancelAnimationFrame(primeiro);
+      obs?.disconnect();
       window.removeEventListener('scroll', aoRolar);
+      window.removeEventListener('resize', medir);
       if (quadro) cancelAnimationFrame(quadro);
     };
   }, []);
+
+  const canto = modo === 'canto';
+  const posicao = canto
+    ? 'bottom-4 right-3 p-2'
+    : modo === 'compacto'
+      ? 'bottom-3 left-1/2 gap-1 px-4 py-2 text-[15px]'
+      : 'bottom-6 left-1/2 gap-1.5 px-6 py-3 text-[19px]';
+  const tamanhoSeta = canto ? 34 : modo === 'compacto' ? 22 : 30;
 
   return (
     <a
@@ -196,15 +242,18 @@ function ConviteRolar() {
       // Sem classe de translate aqui: no Tailwind 4 ela vira a propriedade CSS `translate`, que somava
       // com o `transform` escrito pelo efeito e empurrava o convite meia largura para a esquerda.
       // A centralização fica só no transform (definido já na primeira renderização, em style).
-      style={{ transform: 'translate(-50%, 0px)' }}
-      className="group fixed bottom-6 left-1/2 z-30 flex flex-col items-center gap-1.5 px-6 py-3 text-[19px] font-medium tracking-[0.01em] text-creme-100 transition-colors hover:text-creme-50 data-[claro=sim]:text-pessego-700 data-[claro=sim]:hover:text-tinta"
+      style={{ transform: canto ? 'translate(0px, 0px)' : 'translate(-50%, 0px)' }}
+      aria-label={canto ? 'Role para conhecer a arquitetura' : undefined}
+      className={`group fixed z-30 flex flex-col items-center font-medium tracking-[0.01em] text-creme-100 transition-colors hover:text-creme-50 data-[claro=sim]:text-pessego-700 data-[claro=sim]:hover:text-tinta ${posicao}`}
       data-testid="convite-rolar"
+      data-modo={modo}
     >
-      Role para conhecer a arquitetura
+      {modo === 'cheio' && 'Role para conhecer a arquitetura'}
+      {modo === 'compacto' && 'Role para ver a arquitetura'}
       <svg
         className="text-pessego-300 transition-colors group-data-[claro=sim]:text-pessego-700 motion-safe:animate-bounce"
-        width="30"
-        height="30"
+        width={tamanhoSeta}
+        height={tamanhoSeta}
         viewBox="0 0 24 24"
         fill="none"
         stroke="currentColor"

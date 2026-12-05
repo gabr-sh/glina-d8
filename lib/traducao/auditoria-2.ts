@@ -205,6 +205,12 @@ export const AUDITORIA_2: Record<string, string> = {
 
   // Painel "Tente quebrar"
   "Tente quebrar": "Try to break it",
+  "Toque numa falha da lista.": "Tap a failure in the list.",
+  "Toque em ▶ Simular falha ao vivo.": "Tap ▶ Simulate failure live.",
+  "Veja o diagrama e o registro reagirem.": "Watch the diagram and the log react.",
+  "▶ Simular uma falha agora": "▶ Simulate a failure now",
+  "■ Parar a simulação": "■ Stop the simulation",
+  "Começa pelo webhook repetido. Depois, escolha outra na lista.": "Starts with the repeated webhook. Then pick another one from the list.",
   "Toque numa falha para abrir. Ela acontece de verdade no servidor, só nesta sessão.":
     "Tap a failure to open it. It really happens on the server, only in this session.",
   "Abrindo uma sessão nova…": "Opening a new session…",
@@ -225,7 +231,7 @@ export const AUDITORIA_2: Record<string, string> = {
     "This deployment doesn’t have the v2 contract on the network yet, so here the script is an animation. Running locally (simulated network), you can trigger it live.",
   "Não dá para provocar pelo navegador: o diagrama mostra a animação do roteiro, e a prova é o teste automatizado.":
     "It can’t be triggered from the browser: the diagram shows the scripted animation, and the proof is the automated test.",
-  "A compra completa, do Pix ao recibo, sem defeito nenhum.": "The full purchase, from Pix to receipt, with no defect at all.",
+  "A compra completa, do Pix ao recibo, sem nenhuma falha.": "The full purchase, from Pix to receipt, with no failure at all.",
   "Falha ligada: faça a compra no celular": "Failure on: make the purchase on the phone",
   "animação e teste": "animation and test",
   "▶ Simular falha ao vivo": "▶ Simulate failure live",

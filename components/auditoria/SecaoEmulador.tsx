@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Diagrama } from './Diagrama';
 import { acessoDaSessao, passosAoVivo, type TipoAcesso } from './arquitetura';
 import { Sequencia } from './Sequencia';
+import { VeuFinal } from './VeuFinal';
 import { BotaoControle, CabecalhoSecao, Cronometro, IphoneEscalado, Registro, useEspacoDisponivel } from './pecas';
 import type { AoVivo } from './useAoVivo';
 import { FASE, type Falha } from './falhas';
@@ -329,7 +330,8 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
                 ))}
               </span>
             </span>
-            <span className="flex gap-3 text-[11px] text-cacau-500">
+            {/* Legenda das cores do diagrama: grande e clara o bastante para ler de relance. */}
+            <span className="flex flex-wrap gap-x-4 gap-y-1 text-[13.5px] font-medium text-creme-100" data-testid="legenda-cores">
               <Legenda cor="#A9C6A1" texto="ok" />
               <Legenda cor="#D9B07A" texto="defesa" />
               <Legenda cor="#E39A80" texto="erro" />
@@ -359,11 +361,13 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
           {/* Desenho à esquerda; no espaço da direita, o cronômetro "do Pix à cota" e como a pessoa entrou. */}
           <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
             <div className="min-w-0 lg:flex-1">
-              {vista === 'mapa' ? (
-                <Diagrama passos={passos} rotulo="Raio-x da arquitetura ao vivo" alturaMax={alturaDiagrama} acesso={acesso} ajustarAltura={largo} />
-              ) : (
-                <Sequencia passos={passos} alturaMax={alturaDiagrama} />
-              )}
+              <VeuFinal vivo={vivo}>
+                {vista === 'mapa' ? (
+                  <Diagrama passos={passos} rotulo="Raio-x da arquitetura ao vivo" alturaMax={alturaDiagrama} acesso={acesso} ajustarAltura={largo} />
+                ) : (
+                  <Sequencia passos={passos} alturaMax={alturaDiagrama} />
+                )}
+              </VeuFinal>
             </div>
             <div className="area-passos flex flex-col gap-3 lg:shrink-0" style={largo ? { width: colunaCronometro } : undefined} data-tour="passos">
               <Cronometro segundos={vivo.segundos} concluido={!!vivo.atual?.concluidoEm} parada={vivo.parada?.motivo} />
@@ -421,8 +425,8 @@ function RegistrosNaRede({ contrato, ultimaGravacao, rede }: { contrato: string 
 
 function Legenda({ cor, texto }: { cor: string; texto: string }) {
   return (
-    <span className="flex items-center gap-1">
-      <span className="inline-block h-2 w-2" style={{ background: cor }} />
+    <span className="flex items-center gap-1.5">
+      <span className="inline-block h-3 w-3 shrink-0" style={{ background: cor }} />
       {texto}
     </span>
   );
