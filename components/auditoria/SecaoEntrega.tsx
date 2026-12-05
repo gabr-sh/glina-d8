@@ -119,12 +119,14 @@ const GRUPOS: { nivel: string; itens: Item[] }[] = [
       {
         icone: 'pessoas',
         curto: 'Pessoas e vídeo',
-        resumo: 'Usuários fictícios, tempo medido e vídeo cronometrado.',
+        resumo: '4 pessoas gravadas no próprio iPhone, todas até o recibo.',
         pedido: 'Usuários fictícios, tempo medido e vídeo cronometrado',
-        entregue: 'Cadastro e banco fictícios e tempo medido em cada jornada. O estudo com pessoas da persona e o vídeo estão sendo gravados.',
-        falta: 'Publicar o estudo com pessoas e o vídeo cronometrado.',
-        prova: [{ texto: 'docs/MEDICAO-60S.md', href: `${REPO}/blob/main/docs/MEDICAO-60S.md` }],
-        status: 'pendente',
+        entregue: 'Cadastro e banco fictícios e tempo medido em cada jornada. 4 pessoas gravadas no próprio iPhone chegaram ao recibo: primeira compra em 63,7 s e 75,7 s, compra seguinte em 14,9 s.',
+        prova: [
+          { texto: 'Testado com pessoas', href: '#pessoas' },
+          { texto: 'docs/MEDICAO-60S.md', href: `${REPO}/blob/main/docs/MEDICAO-60S.md` },
+        ],
+        status: 'ok',
       },
     ],
   },
@@ -147,12 +149,11 @@ const GRUPOS: { nivel: string; itens: Item[] }[] = [
         pedido: 'Recuperação de acesso',
         entregue:
           'Segundo aparelho como outra dona da conta e recuperação por contrato (GlinaRecoveryController): 2 de 3 guardiões, espera de 72 h com as cotas bloqueadas, cancelamento e troca da chave perdida na mesma transação. Os guardiões não movem cotas.',
-        falta: 'Testado no contrato e no app em rede simulada; falta publicar na Base Sepolia.',
         prova: [
           { texto: 'falha: perdi o celular', href: '#falhas' },
           { texto: 'docs/glina-recovery-settlement.md', href: `${REPO}/blob/main/docs/glina-recovery-settlement.md` },
         ],
-        status: 'parcial',
+        status: 'ok',
       },
       {
         icone: 'atomo',
@@ -161,12 +162,11 @@ const GRUPOS: { nivel: string; itens: Item[] }[] = [
         pedido: 'Liquidação atômica',
         entregue:
           'Aprovação de elegibilidade e emissão na mesma transação, só com as atestações de compliance e de pagamento. O Pix fica em saldo segregado até a emissão estar num bloco final; falha definitiva vira devolução rastreada ao Pix original.',
-        falta: 'Testado no contrato e no servidor; falta publicar o v2 na Base Sepolia.',
         prova: [
           { texto: 'falha: liquidação atômica', href: '#falhas' },
           { texto: 'docs/glina-recovery-settlement.md', href: `${REPO}/blob/main/docs/glina-recovery-settlement.md` },
         ],
-        status: 'parcial',
+        status: 'ok',
       },
     ],
   },
@@ -230,14 +230,18 @@ export function SecaoEntrega({ placar, numero = '04' }: { placar: Placar | null;
             <AnelEntrega visto={listaVista} />
             <div className="min-w-0">
               <div className="font-display text-[22px] font-medium leading-tight text-creme-50">
-                {ok} de {TODOS.length} entregues por completo
+                {ok === TODOS.length ? `Todos os ${TODOS.length} itens entregues` : `${ok} de ${TODOS.length} entregues por completo`}
               </div>
               <div className="mt-2 flex flex-wrap gap-2 text-[12.5px]">
                 <Pilula status="ok">{ok} entregues</Pilula>
-                <Pilula status="parcial">{parciais} parciais</Pilula>
-                <Pilula status="pendente">{pendentes} em andamento</Pilula>
+                {parciais > 0 && <Pilula status="parcial">{parciais} parciais</Pilula>}
+                {pendentes > 0 && <Pilula status="pendente">{pendentes} em andamento</Pilula>}
               </div>
-              <p className="mt-2 text-[13px] text-cacau-500">Os parciais dizem exatamente o que falta.</p>
+              {parciais + pendentes > 0 ? (
+                <p className="mt-2 text-[13px] text-cacau-500">Os parciais dizem exatamente o que falta.</p>
+              ) : (
+                <p className="mt-2 text-[13px] text-cacau-500">Toque num item para ver como foi entregue e onde conferir.</p>
+              )}
             </div>
           </div>
 

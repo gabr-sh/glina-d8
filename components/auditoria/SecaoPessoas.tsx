@@ -1,55 +1,52 @@
 'use client';
 
-// Seção 4 · gente de verdade. Em cima, os aprendizados do estudo (o que observamos e o que
-// mudamos por causa disso). Embaixo, um vídeo por participante com o perfil, o tempo, onde travou
-// e as respostas, ligado ao recibo daquela compra.
+// Seção "Testado com pessoas": as gravações do estudo como evidência, mostradas aos poucos.
 //
-// Dados em data/estudo.json (mesmo formato de data/estudo.exemplo.json), com "insights" opcional.
-// Enquanto faltar conteúdo, a seção mostra espaços marcados "a preencher": nada inventado.
+// 1. Placar: o tempo de cada compra contra a meta de 60 s, em barras. Tocar numa barra abre o vídeo.
+// 2. Sala de vídeo: as pessoas à esquerda, o vídeo numa moldura de iPhone no meio e, à direita, a
+//    legenda do momento atual (fala ou ação) com uma régua de capítulos. A lista completa dos
+//    momentos e os detalhes da compra só abrem quando a pessoa pede.
+// 3. O que os vídeos mostram: títulos fechados; abrir um mostra o texto e leva ao trecho que o prova.
+//
+// Dados em data/estudo.json. Nada aqui é inventado: o tempo é o do recibo que aparece no vídeo, as
+// falas foram transcritas do áudio original (os vídeos publicados estão sem som) e o que não dá para
+// ler no vídeo fica null. Sem participantes, a seção some.
 
-import { useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useRef, useState } from 'react';
 import estudo from '@/data/estudo.json';
 import { CabecalhoSecao } from './pecas';
 import { virgula } from './useAoVivo';
 
+type Evento = { t: number; texto?: string; fala?: string; prova?: string };
+type Video = { tipo: 'tela' | 'maos'; rotulo: string; src: string; poster?: string; eventos?: Evento[] };
+type Compra = { tipo: 'primeira' | 'seguinte' | 'retomada'; valor: number; cotas: number; tempoSegundos: number | null; codigoPedido?: string; nota?: string };
 type Participante = {
   codigo: string;
-  nome?: string;
-  idade: number;
-  celular: string;
-  perfil: string;
-  intimidadeComBanco?: number;
-  rodada?: number;
-  tempoSegundos: number | null;
-  semAjuda: boolean;
-  travou?: string;
-  mudanca?: string;
-  respostas?: { oQueTemAgora?: string; quemPodeMexer?: string; palavraQueNaoEntendeu?: string };
-  video?: string;
-  pedido?: string;
-  codigoPedido?: string;
+  celular?: string;
+  data?: string;
+  resumo?: string;
+  perfil?: string;
+  idade?: number;
+  semAjuda?: boolean | null;
+  compras: Compra[];
+  videos: Video[];
 };
-type Insight = { titulo: string; texto: string; mudanca?: string; quem?: string[] };
+type Momento = { codigo: string; video?: number; t: number };
+type Insight = { titulo: string; texto: string; mudanca?: string; quem?: string[]; momentos?: Momento[] };
 
-const DADOS = estudo as { participantes: Participante[]; insights?: Insight[] };
-const PARTICIPANTES = DADOS.participantes;
+const DADOS = estudo as unknown as { sobre?: string; participantes: Participante[]; insights?: Insight[] };
+const PARTICIPANTES = (DADOS.participantes ?? []).filter((p) => Array.isArray(p.compras) && Array.isArray(p.videos));
 const INSIGHTS = DADOS.insights ?? [];
+const META_SEGUNDOS = 60;
 
-/**
- * A seção só aparece quando há gente de verdade no estudo. Antes ela mostrava "0/8" e caixas
- * "a preencher", o que para quem avalia parece projeto inacabado. Sem participantes, a seção e o
- * item "Pessoas" da navegação somem; com eles, os números contam só quem está no JSON.
- */
+/** Sem participantes, a seção e o item "Pessoas" da navegação somem. */
 export const TEM_ESTUDO = PARTICIPANTES.length > 0;
 
-/** YouTube (watch, youtu.be, shorts) vira endereço de incorporação; .mp4/.webm toca direto. */
-function fonteDoVideo(url?: string): { tipo: 'youtube' | 'arquivo'; src: string } | null {
-  if (!url) return null;
-  if (/\.(mp4|webm|mov)(\?|$)/i.test(url)) return { tipo: 'arquivo', src: url };
-  const id = url.match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/)?.[1];
-  return id && !/X{6,}/.test(id) ? { tipo: 'youtube', src: `https://www.youtube-nocookie.com/embed/${id}?rel=0` } : null;
-}
+const NOME_COMPRA: Record<Compra['tipo'], string> = {
+  primeira: 'Primeira compra',
+  seguinte: 'Compra seguinte',
+  retomada: 'Pix pendente, pago depois',
+};
 
 function mediana(xs: number[]) {
   if (!xs.length) return null;
@@ -57,155 +54,499 @@ function mediana(xs: number[]) {
   return s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2;
 }
 
+const reais = (v: number) => `R$ ${v.toLocaleString('pt-BR')}`;
+const cotas = (c: number) => c.toFixed(2).replace('.', ',');
+const relogio = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+
+/** Os números do topo, calculados só a partir do JSON. Exportado para o painel "Pedido × entregue". */
+export function numerosDoEstudo() {
+  const compras = PARTICIPANTES.flatMap((p) => p.compras);
+  const primeiras = compras.filter((c) => c.tipo === 'primeira');
+  const temposPrimeira = primeiras.map((c) => c.tempoSegundos).filter((t): t is number => t != null);
+  const temposSeguinte = compras.filter((c) => c.tipo === 'seguinte').map((c) => c.tempoSegundos).filter((t): t is number => t != null);
+  return {
+    pessoas: PARTICIPANTES.length,
+    chegaramAoRecibo: PARTICIPANTES.filter((p) => p.compras.length > 0).length,
+    medianaPrimeira: mediana(temposPrimeira),
+    medidasPrimeira: temposPrimeira.length,
+    primeiras: primeiras.length,
+    medianaSeguinte: mediana(temposSeguinte),
+  };
+}
+
+/** true quando o elemento entra na tela (uma vez). */
+function useApareceu<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [visto, setVisto] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      (es) => {
+        if (es.some((e) => e.isIntersecting)) {
+          setVisto(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.3 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return [ref, visto] as const;
+}
+
 export function SecaoPessoas() {
+  return TEM_ESTUDO ? <Estudo /> : null;
+}
+
+function Estudo() {
   const [i, setI] = useState(0);
-  if (!TEM_ESTUDO) return null;
-  const tempos = PARTICIPANTES.map((p) => p.tempoSegundos).filter((t): t is number => t != null);
-  const med = mediana(tempos);
-  const semAjuda = PARTICIPANTES.filter((p) => p.semAjuda).length;
-  const ate60 = tempos.filter((t) => t <= 60).length;
-  const p = PARTICIPANTES[i] as Participante | undefined;
-  const video = fonteDoVideo(p?.video);
+  const [v, setV] = useState(0);
+  const [agora, setAgora] = useState(0);
+  const [tocando, setTocando] = useState(false);
+  const [verCompra, setVerCompra] = useState(false);
+  const [comoGravamos, setComoGravamos] = useState(false);
+  const [aberto, setAberto] = useState<number | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const salaRef = useRef<HTMLDivElement>(null);
+  const roteiroRef = useRef<HTMLOListElement>(null);
+  const saltoPendente = useRef<number | null>(null);
+
+  const n = numerosDoEstudo();
+  const p = PARTICIPANTES[i];
+  const video = p.videos[v] ?? p.videos[0];
+  const eventos = video.eventos ?? [];
+  // O momento "atual" é o último que já passou no vídeo.
+  const atual = eventos.reduce((acc, e, k) => (e.t <= agora + 0.25 ? k : acc), -1);
+
+  // O roteiro acompanha o vídeo: o momento atual fica à vista, sem rolar a página.
+  useEffect(() => {
+    const ol = roteiroRef.current;
+    const li = ol?.querySelector<HTMLElement>('[data-atual="1"]');
+    if (ol && li) ol.scrollTo({ top: Math.max(0, li.offsetTop - ol.clientHeight / 3), behavior: 'smooth' });
+  }, [atual, video.src]);
+
+  function irPara(t: number) {
+    const el = videoRef.current;
+    if (!el) return;
+    el.currentTime = t;
+    setAgora(t);
+    void el.play().catch(() => {});
+  }
+
+  /** Abre uma pessoa (e um ângulo). Com `t`, o vídeo vai até aquele momento e toca. */
+  function abrir(k: number, vid = 0, t?: number, rolar = false) {
+    const mesmoVideo = k === i && vid === v;
+    if (!mesmoVideo) {
+      setI(k);
+      setV(vid);
+      setAgora(0);
+      setTocando(false);
+      if (k !== i) setVerCompra(false);
+    }
+    if (t != null) {
+      if (mesmoVideo) irPara(t);
+      else {
+        saltoPendente.current = t;
+        setAgora(t);
+      }
+    }
+    if (rolar) salaRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 
   return (
     <section id="pessoas" className="pt-16" data-testid="estudo">
-      <CabecalhoSecao numero="03" rotulo="Testado com pessoas" titulo={<>Gente da persona, fazendo sozinha.</>}>
-        Cada pessoa recebeu só a frase “Você tem R$ 1.000 para investir no exterior por este app. Pode começar.”, sem ajuda. Os vídeos mostram a tela do
-        celular e as mãos; o cronômetro é o do próprio app.
+      <CabecalhoSecao numero="03" rotulo="Testado com pessoas" titulo={<>Gente de verdade, no próprio iPhone, até o recibo.</>}>
+        <p>Assista a cada compra do começo ao recibo. Toque numa pessoa, num momento do vídeo ou num aprendizado para ir direto ao trecho.</p>
+        <button
+          type="button"
+          onClick={() => setComoGravamos((x) => !x)}
+          aria-expanded={comoGravamos}
+          className="mt-2 inline-flex items-center gap-1.5 text-[13.5px] text-pessego-300 hover:text-creme-50"
+        >
+          <Seta aberta={comoGravamos} />
+          Como gravamos
+        </button>
+        {comoGravamos && <p className="surgir mt-2 max-w-[720px] border-l-2 border-white/15 pl-3 text-[14px]">{DADOS.sobre}</p>}
       </CabecalhoSecao>
 
-      {/* Números do estudo */}
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Numero rotulo="participantes" valor={`${PARTICIPANTES.length}`} />
-        <Numero rotulo="concluíram sem ajuda" valor={`${semAjuda}/${PARTICIPANTES.length}`} />
-        <Numero rotulo="tempo mediano" valor={med != null ? `${virgula(med)} s` : '—'} />
-        <Numero rotulo="dentro de 60 s" valor={tempos.length ? `${ate60}/${tempos.length}` : '—'} />
+      {/* 1. Placar */}
+      <div className="grid gap-3 lg:grid-cols-[1fr_260px]" data-testid="estudo-numeros">
+        <Placar selecionado={p.codigo} aoEscolher={(k) => abrir(k, 0, undefined, true)} />
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-1">
+          <Numero valor={`${n.chegaramAoRecibo}/${n.pessoas}`} rotulo="chegaram ao recibo com as cotas" destaque />
+          <Numero valor={n.medianaSeguinte != null ? `${virgula(n.medianaSeguinte)} s` : '—'} rotulo="na compra seguinte, com o acesso já criado" />
+        </div>
       </div>
 
-      {/* Insights: só os que estão no JSON. Sem nenhum, o bloco não aparece. */}
-      {INSIGHTS.length > 0 && (
-        <>
-          <h3 className="mt-10 text-[13px] font-semibold uppercase tracking-[0.14em] text-cacau-300">O que aprendemos, e o que mudou</h3>
-          <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {INSIGHTS.map((ins, k) => (
-              <article key={k} className="cartao-palco flex flex-col p-5">
-                <div className="font-numero text-[13px] text-pessego-400">0{k + 1}</div>
-                <h4 className="mt-1 text-[17px] font-semibold leading-snug text-creme-50">{ins.titulo}</h4>
-                <p className="mt-2 text-[14px] leading-snug text-cacau-300">{ins.texto}</p>
-                {ins.mudanca && (
-                  <p className="mt-3 border-l-2 border-[#7FA37A] pl-3 text-[13.5px] text-[#A9C6A1]">
-                    <b>Mudamos:</b> {ins.mudanca}
-                  </p>
-                )}
-                {ins.quem && ins.quem.length > 0 && <p className="mt-auto pt-3 text-[12px] text-cacau-500">observado em {ins.quem.join(', ')}</p>}
-              </article>
-            ))}
-          </div>
-        </>
-      )}
-
-      {/* Vídeos */}
-      <h3 className="mt-10 text-[13px] font-semibold uppercase tracking-[0.14em] text-cacau-300">Cada pessoa, do começo ao recibo</h3>
-      <div className="mt-3 grid gap-4 lg:grid-cols-[1fr_1.1fr]">
-        <div className="cartao-palco overflow-hidden">
-          <div className="relative grid aspect-[9/12] place-items-center bg-black/40 sm:aspect-video lg:aspect-[9/12]">
-            {video?.tipo === 'youtube' && (
-              <iframe key={video.src} src={video.src} title={`Vídeo de ${p?.codigo}`} className="absolute inset-0 h-full w-full" allow="encrypted-media; picture-in-picture" allowFullScreen />
-            )}
-            {video?.tipo === 'arquivo' && <video key={video.src} src={video.src} controls playsInline className="absolute inset-0 h-full w-full object-contain" />}
-            {!video && (
-              <div className="text-center text-cacau-500">
-                <div className="text-[44px]">▶</div>
-                <div className="text-[14px]">{p ? `Vídeo de ${p.codigo} a publicar` : 'Vídeo do participante'}</div>
-                <div className="mt-1 text-[12px]">tela do celular + mãos · cronômetro do app</div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-4">
-          {/* Ficha */}
-          {p ? (
-            <div className="cartao-palco p-5">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h4 className="text-[20px] font-semibold text-creme-50">
-                  {p.codigo}
-                  {p.nome ? ` · ${p.nome}` : ''}, {p.idade} anos
-                </h4>
-                {p.rodada != null && <span className="text-[13px] text-cacau-300">rodada {p.rodada}</span>}
-              </div>
-              <p className="mt-1 text-[14px] text-cacau-300">
-                {p.perfil} · {p.celular}
-                {p.intimidadeComBanco != null && ` · intimidade com app de banco ${p.intimidadeComBanco}/5`}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2 text-[13px]">
-                <span className={`px-2 py-0.5 ${p.tempoSegundos != null && p.tempoSegundos <= 60 ? 'bg-[#7FA37A]/15 text-[#A9C6A1]' : 'bg-[#C9A06A]/15 text-[#D9B07A]'}`}>
-                  {p.tempoSegundos != null ? `${virgula(p.tempoSegundos)} s` : 'não concluiu'}
-                </span>
-                <span className={`px-2 py-0.5 ${p.semAjuda ? 'bg-[#7FA37A]/15 text-[#A9C6A1]' : 'bg-[#C9A06A]/15 text-[#D9B07A]'}`}>{p.semAjuda ? 'sem ajuda' : 'precisou de ajuda'}</span>
-              </div>
-              {p.travou && (
-                <p className="mt-3 text-[14px] text-creme-200">
-                  <b className="text-[#D9B07A]">Travou:</b> {p.travou}
-                  {p.mudanca && (
-                    <>
-                      <br />
-                      <b className="text-[#A9C6A1]">Mudamos:</b> {p.mudanca}
-                    </>
-                  )}
-                </p>
-              )}
-              {p.respostas && (
-                <dl className="mt-3 space-y-2 text-[14px]">
-                  <Resposta pergunta="O que você tem agora?" resposta={p.respostas.oQueTemAgora} />
-                  <Resposta pergunta="Quem pode mexer nisso?" resposta={p.respostas.quemPodeMexer} />
-                  <Resposta pergunta="Alguma palavra que não entendeu?" resposta={p.respostas.palavraQueNaoEntendeu} />
-                </dl>
-              )}
-              {p.pedido && (
-                <Link href={`/recibo/${p.pedido}`} target="_blank" className="mt-4 inline-block text-[14px] text-pessego-300 underline">
-                  Ver o recibo desta compra{p.codigoPedido ? ` (${p.codigoPedido})` : ''} ↗
-                </Link>
-              )}
-            </div>
-          ) : null}
-
-          {/* Seletor de participantes */}
-          <div className="grid grid-cols-4 gap-2">
-            {PARTICIPANTES.map((q, k) => (
+      {/* 2. Sala de vídeo */}
+      <div ref={salaRef} className="cartao-palco mt-6 scroll-mt-24 p-4 sm:p-6">
+        {/* Pessoas, em abas */}
+        <div className="grid grid-cols-2 gap-2 md:grid-cols-4" role="tablist" aria-label="Participantes">
+          {PARTICIPANTES.map((q, k) => {
+            // O tempo que representa a pessoa é o da compra medida no vídeo (a retomada conta desde antes da gravação).
+            const compra = q.compras.find((c) => c.tipo !== 'retomada');
+            const tempo = compra?.tempoSegundos ?? null;
+            const sel = k === i;
+            return (
               <button
                 key={q.codigo}
                 type="button"
-                onClick={() => setI(k)}
-                aria-pressed={k === i}
-                className={`p-2 text-left ring-1 transition-colors ${k === i ? 'bg-pessego-500/20 ring-pessego-400' : 'ring-white/15 hover:bg-white/5'}`}
+                role="tab"
+                aria-selected={sel}
+                onClick={() => abrir(k)}
+                data-testid={`participante-${q.codigo}`}
+                className={`flex items-center gap-3 p-2 text-left ring-1 transition-all ${
+                  sel ? 'bg-pessego-500/15 ring-pessego-400' : 'ring-white/10 hover:bg-white/[0.03] hover:ring-white/25'
+                }`}
               >
-                <div className="text-[13px] font-semibold text-creme-50">{q.codigo}</div>
-                <div className="text-[11.5px] text-cacau-300">{q.tempoSegundos != null ? `${virgula(q.tempoSegundos)} s` : 'não concluiu'}</div>
+                {q.videos[0]?.poster ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={q.videos[0].poster} alt="" className={`h-[46px] w-[26px] shrink-0 rounded-[5px] object-cover ring-1 ring-white/15 ${sel ? '' : 'opacity-70'}`} />
+                ) : (
+                  <span className="h-[46px] w-[26px] shrink-0 rounded-[5px] bg-white/5" />
+                )}
+                <span className="min-w-0">
+                  <span className="flex items-baseline gap-2">
+                    <span className={`text-[15px] font-semibold ${sel ? 'text-creme-50' : 'text-creme-200'}`}>{q.codigo}</span>
+                    <span className={`font-numero text-[13px] ${tempo == null ? 'text-cacau-500' : tempo <= META_SEGUNDOS ? 'text-[#A9C6A1]' : 'text-[#D9B07A]'}`}>
+                      {tempo != null ? `${virgula(tempo)} s` : '—'}
+                    </span>
+                  </span>
+                  <span className="block truncate text-[12px] text-cacau-500">{compra ? NOME_COMPRA[compra.tipo] : ''}</span>
+                </span>
               </button>
-            ))}
+            );
+          })}
+        </div>
+
+        <div className="mt-6 grid gap-6 lg:grid-cols-[auto_1fr] lg:gap-10">
+          {/* Vídeo */}
+          <div className="flex flex-col items-center gap-3">
+            {p.videos.length > 1 && (
+              <div className="flex flex-wrap justify-center gap-1" role="tablist" aria-label="Ângulo do vídeo">
+                {p.videos.map((w, k) => (
+                  <button
+                    key={w.src}
+                    type="button"
+                    role="tab"
+                    aria-selected={k === v}
+                    onClick={() => abrir(i, k)}
+                    className={`rounded-full px-3 py-1 text-[12.5px] ring-1 transition-colors ${
+                      k === v ? 'bg-creme-50 text-cacau-900 ring-creme-50' : 'text-cacau-300 ring-white/15 hover:text-creme-50'
+                    }`}
+                  >
+                    {w.rotulo}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="relative w-[min(270px,72vw)] rounded-[42px] bg-[#0d0c0a] p-[9px] shadow-[0_30px_80px_-20px_rgba(0,0,0,0.7),0_0_0_1px_rgba(244,242,237,0.12)]">
+              <div className="relative overflow-hidden rounded-[33px] bg-black" style={{ aspectRatio: '9 / 19.2' }}>
+                <video
+                  key={video.src}
+                  ref={videoRef}
+                  src={video.src}
+                  poster={video.poster}
+                  controls
+                  muted
+                  playsInline
+                  preload="metadata"
+                  onLoadedMetadata={(e) => {
+                    const el = e.currentTarget;
+                    if (saltoPendente.current != null) {
+                      el.currentTime = saltoPendente.current;
+                      saltoPendente.current = null;
+                      void el.play().catch(() => {});
+                    }
+                  }}
+                  onTimeUpdate={(e) => setAgora(e.currentTarget.currentTime)}
+                  onPlay={() => setTocando(true)}
+                  onPause={() => setTocando(false)}
+                  className="absolute inset-0 h-full w-full object-contain"
+                  data-testid="estudo-video"
+                />
+              </div>
+            </div>
+            <p className="text-center text-[12px] text-cacau-500">
+              {video.tipo === 'tela' ? 'Gravação da tela do iPhone, sem som.' : 'Filmado por cima do ombro, sem som.'}
+            </p>
+          </div>
+
+          {/* Ficha e roteiro do vídeo */}
+          <div className="flex min-w-0 flex-col">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="font-display text-[26px] font-medium leading-none text-creme-50">{p.codigo}</h3>
+              <span className="text-[12.5px] text-cacau-500">{[p.data, p.celular].filter(Boolean).join(' · ')}</span>
+            </div>
+            {p.resumo && <p className="mt-2 text-[15px] leading-snug text-creme-200">{p.resumo}</p>}
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {p.compras.map((c, k) => (
+                <span key={k} className="flex items-center gap-2 bg-white/5 px-2.5 py-1.5 text-[13px]">
+                  <span className="text-creme-100">{NOME_COMPRA[c.tipo]}</span>
+                  <span className="text-cacau-500">·</span>
+                  <span className="text-cacau-300">{reais(c.valor)}</span>
+                  {c.tempoSegundos != null && (
+                    <span className={`px-1.5 font-numero text-[12.5px] ${c.tempoSegundos <= META_SEGUNDOS ? 'bg-[#7FA37A]/20 text-[#A9C6A1]' : 'bg-[#C9A06A]/20 text-[#D9B07A]'}`}>
+                      {virgula(c.tempoSegundos)} s
+                    </span>
+                  )}
+                </span>
+              ))}
+              <button
+                type="button"
+                onClick={() => setVerCompra((x) => !x)}
+                aria-expanded={verCompra}
+                className="inline-flex items-center gap-1.5 px-1 text-[13px] text-cacau-300 hover:text-creme-50"
+              >
+                <Seta aberta={verCompra} />
+                Detalhes
+              </button>
+            </div>
+            {verCompra && (
+              <dl className="surgir mt-2 space-y-1.5 border-l-2 border-white/15 pl-3 text-[13.5px]">
+                {p.compras.map((c, k) => (
+                  <div key={k}>
+                    <dt className="text-creme-100">{NOME_COMPRA[c.tipo]}</dt>
+                    <dd className="text-cacau-300">
+                      {reais(c.valor)} → {cotas(c.cotas)} cotas{c.codigoPedido ? ` · ${c.codigoPedido}` : ''}
+                      {c.tempoSegundos == null && c.tipo !== 'retomada' ? ' · o tempo não aparece na filmagem' : ''}
+                      {c.nota && <span className="block text-cacau-500">{c.nota}</span>}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+
+            {/* Roteiro: os momentos do vídeo, o atual aberto */}
+            <div className="mt-6 flex items-center gap-2 border-b border-white/10 pb-2">
+              <span className={`h-2 w-2 rounded-full ${tocando ? 'pulso bg-pessego-400' : 'bg-cacau-500'}`} />
+              <span className="text-[12px] font-semibold uppercase tracking-[0.14em] text-cacau-300">Momentos do vídeo</span>
+              {eventos.length > 0 && (
+                <>
+                  <span className="ml-auto font-numero text-[12px] text-cacau-500">
+                    {Math.max(0, atual + 1)}/{eventos.length}
+                  </span>
+                  <BotaoPasso rotulo="Momento anterior" desativado={atual <= 0} onClick={() => irPara(eventos[Math.max(0, atual - 1)].t)}>
+                    ‹
+                  </BotaoPasso>
+                  <BotaoPasso rotulo="Próximo momento" desativado={atual >= eventos.length - 1} onClick={() => irPara(eventos[Math.min(eventos.length - 1, atual + 1)].t)}>
+                    ›
+                  </BotaoPasso>
+                </>
+              )}
+            </div>
+
+            {eventos.length === 0 ? (
+              <p className="mt-3 text-[15px] text-cacau-300">Este ângulo mostra as mãos durante a mesma compra. Os momentos estão no vídeo da tela.</p>
+            ) : (
+              <>
+                {atual < 0 && <p className="mt-3 text-[13.5px] text-cacau-300">Toque num momento e o vídeo vai direto até ele.</p>}
+                <ol ref={roteiroRef} className="relative mt-2 max-h-[440px] overflow-y-auto pr-1" data-testid="estudo-eventos">
+                  {eventos.map((e, k) => {
+                    const ehAtual = k === atual;
+                    const passou = k < atual;
+                    return (
+                      <li key={k} data-atual={ehAtual ? '1' : undefined} className="relative pl-6">
+                        {/* trilho e marcador */}
+                        <span className={`absolute bottom-0 left-[6px] top-0 w-px ${passou || ehAtual ? 'bg-pessego-400/60' : 'bg-white/10'} ${k === 0 ? 'top-4' : ''} ${k === eventos.length - 1 ? 'bottom-auto h-4' : ''}`} />
+                        <span
+                          className={`absolute left-[2px] top-[13px] h-[9px] w-[9px] rounded-full ring-2 ring-[#2c2924] ${
+                            ehAtual ? 'scale-125 bg-pessego-300' : passou ? 'bg-pessego-400' : e.prova ? 'bg-[#A9C6A1]' : 'bg-cacau-500'
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => irPara(e.t)}
+                          aria-current={ehAtual ? 'step' : undefined}
+                          className={`grid w-full grid-cols-[40px_1fr] gap-2 px-2 py-2 text-left transition-colors ${ehAtual ? 'bg-white/[0.07]' : 'hover:bg-white/[0.04]'}`}
+                        >
+                          <span className={`pt-[1px] font-numero text-[12.5px] ${ehAtual ? 'text-pessego-300' : 'text-cacau-500'}`}>{relogio(e.t)}</span>
+                          {ehAtual ? (
+                            <span key={`${video.src}-${k}`} className="surgir" aria-live="polite" data-testid="estudo-legenda">
+                              {e.fala ? (
+                                <span className="block font-display text-[20px] leading-snug text-creme-50">“{e.fala}”</span>
+                              ) : (
+                                <span className="block text-[16px] leading-snug text-creme-50">{e.texto}</span>
+                              )}
+                              {e.prova && <span className="mt-2 inline-flex bg-[#7FA37A]/15 px-2 py-1 text-[13px] text-[#A9C6A1]">✓ {e.prova}</span>}
+                            </span>
+                          ) : (
+                            <span className={`truncate text-[14px] ${passou ? 'text-cacau-300' : 'text-creme-200'}`}>
+                              {e.fala ? <>“{e.fala}”</> : e.texto}
+                              {e.prova && <span className="ml-1.5 text-[#A9C6A1]">✓</span>}
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] text-cacau-500">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="text-[#A9C6A1]">✓</span> evidência para o desafio
+                  </span>
+                  {eventos.some((e) => e.fala) && <span>Falas transcritas do áudio original da gravação.</span>}
+                </p>
+              </>
+            )}
           </div>
         </div>
       </div>
+
+      {/* 3. O que os vídeos mostram */}
+      {INSIGHTS.length > 0 && (
+        <>
+          <h3 className="mt-10 text-[13px] font-semibold uppercase tracking-[0.14em] text-cacau-300">O que os vídeos mostram</h3>
+          <p className="mt-1 text-[14px] text-cacau-500">Abra um aprendizado para ver a prova no vídeo.</p>
+          <div className="mt-3 grid items-start gap-2 md:grid-cols-2 xl:grid-cols-3" data-testid="estudo-aprendizados">
+            {INSIGHTS.map((ins, k) => {
+              const ab = aberto === k;
+              return (
+                <article key={k} className={`cartao-palco transition-colors ${ab ? 'ring-1 ring-pessego-400/60' : ''}`}>
+                  <button
+                    type="button"
+                    onClick={() => setAberto(ab ? null : k)}
+                    aria-expanded={ab}
+                    className="flex w-full items-start gap-3 p-4 text-left hover:bg-white/[0.03]"
+                  >
+                    <span className="font-numero text-[13px] text-pessego-400">0{k + 1}</span>
+                    <span className="flex-1 text-[16px] font-semibold leading-snug text-creme-50">{ins.titulo}</span>
+                    <span className="mt-0.5 text-cacau-300">
+                      <Seta aberta={ab} />
+                    </span>
+                  </button>
+                  {ab && (
+                    <div className="surgir px-4 pb-4">
+                      <p className="text-[14px] leading-snug text-cacau-300">{ins.texto}</p>
+                      {ins.mudanca && (
+                        <p className="mt-3 border-l-2 border-[#7FA37A] pl-3 text-[13.5px] text-[#A9C6A1]">
+                          <b>Mudamos:</b> {ins.mudanca}
+                        </p>
+                      )}
+                      {(ins.momentos?.length ?? 0) > 0 && (
+                        <div className="mt-3 flex flex-wrap gap-1.5">
+                          {ins.momentos!.map((m, j) => {
+                            const kp = PARTICIPANTES.findIndex((q) => q.codigo === m.codigo);
+                            if (kp < 0) return null;
+                            return (
+                              <button
+                                key={j}
+                                type="button"
+                                onClick={() => abrir(kp, m.video ?? 0, m.t, true)}
+                                className="inline-flex items-center gap-1.5 bg-pessego-500/15 px-2.5 py-1 text-[13px] text-creme-100 ring-1 ring-pessego-400/40 hover:bg-pessego-500/25"
+                              >
+                                ▶ <span className="font-semibold">{m.codigo}</span>
+                                <span className="font-numero text-pessego-300/80">{relogio(m.t)}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </>
+      )}
     </section>
   );
 }
 
-function Numero({ rotulo, valor }: { rotulo: string; valor: string }) {
+/** Tempo de cada compra medida, em barras, contra a meta de 60 s. Tocar numa barra abre a pessoa. */
+function Placar({ selecionado, aoEscolher }: { selecionado: string; aoEscolher: (k: number) => void }) {
+  const [ref, visto] = useApareceu<HTMLDivElement>();
+  const linhas = PARTICIPANTES.flatMap((p, k) => p.compras.filter((c) => c.tipo !== 'retomada').map((c) => ({ p, k, c })));
+  const maximo = Math.max(90, ...linhas.map((l) => l.c.tempoSegundos ?? 0)) * 1.08;
+  const pos = (t: number) => `${(t / maximo) * 100}%`;
+
   return (
-    <div className="cartao-palco p-4">
-      <div className="l-numero text-[32px] text-creme-50">{valor}</div>
-      <div className="text-[13px] text-cacau-300">{rotulo}</div>
+    <div ref={ref} className="cartao-palco p-5" data-testid="estudo-placar">
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h3 className="text-[13px] font-semibold uppercase tracking-[0.14em] text-cacau-300">Tempo até o recibo</h3>
+        <span className="text-[12px] text-cacau-500">medido pelo próprio app</span>
+      </div>
+      <div className="relative mt-5 space-y-2">
+        {/* Linha da meta, sobre a coluna das barras */}
+        <span className="pointer-events-none absolute -bottom-1 -top-4 left-[132px] right-0" aria-hidden>
+          <span className="absolute inset-y-0 border-l border-dashed border-creme-50/50" style={{ left: pos(META_SEGUNDOS) }} />
+          <span className="absolute -top-1.5 -translate-x-1/2 bg-cacau-900 px-1 text-[11px] text-creme-200" style={{ left: pos(META_SEGUNDOS) }}>
+            meta 60 s
+          </span>
+        </span>
+        {linhas.map(({ p, k, c }, j) => {
+          const t = c.tempoSegundos;
+          const sel = p.codigo === selecionado;
+          const cor = t == null ? '' : t <= META_SEGUNDOS ? 'bg-[#7FA37A]' : 'bg-[#C9A06A]';
+          const atraso = { transitionDelay: `${j * 120}ms` };
+          return (
+            <button
+              key={`${p.codigo}-${j}`}
+              type="button"
+              onClick={() => aoEscolher(k)}
+              aria-label={`Abrir o vídeo de ${p.codigo}`}
+              data-testid={`placar-${p.codigo}`}
+              className="group grid w-full grid-cols-[120px_1fr] items-center gap-3 text-left"
+            >
+              <span className={`text-[13px] leading-tight ${sel ? 'text-creme-50' : 'text-cacau-300 group-hover:text-creme-50'}`}>
+                <b className="font-semibold">{p.codigo}</b>
+                <span className="block text-[11.5px] text-cacau-500">{NOME_COMPRA[c.tipo]}</span>
+              </span>
+              <span className="relative block h-7 bg-white/[0.03]">
+                {t != null ? (
+                  <span
+                    className={`absolute inset-y-1 left-0 ${cor} ${sel ? 'opacity-100' : 'opacity-70 group-hover:opacity-100'} transition-[width,opacity] duration-[900ms] ease-out`}
+                    style={{ width: visto ? pos(t) : '0%', ...atraso }}
+                  />
+                ) : null}
+                <span
+                  className="absolute top-1/2 -translate-y-1/2 whitespace-nowrap pl-2 font-numero text-[13px] text-creme-50 transition-[left] duration-[900ms] ease-out"
+                  style={{ left: t != null ? (visto ? pos(t) : '0%') : '0%', ...atraso }}
+                >
+                  {t != null ? `${virgula(t)} s` : <span className="font-sans text-[12.5px] text-cacau-500">o tempo não aparece na filmagem</span>}
+                </span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <p className="mt-4 text-[12.5px] leading-snug text-cacau-500">Na primeira compra, o tempo a mais foi lendo custos e o texto da autorização, sem travar.</p>
     </div>
   );
 }
 
-function Resposta({ pergunta, resposta }: { pergunta: string; resposta?: string }) {
-  if (!resposta) return null;
+function Numero({ rotulo, valor, destaque }: { rotulo: string; valor: string; destaque?: boolean }) {
   return (
-    <div>
-      <dt className="text-[12px] text-cacau-500">{pergunta}</dt>
-      <dd className="text-creme-100">“{resposta}”</dd>
+    <div className={`cartao-palco flex flex-col justify-center p-5 ${destaque ? 'ring-1 ring-[#7FA37A]/40' : ''}`}>
+      <div className={`l-numero text-[40px] leading-none ${destaque ? 'text-[#A9C6A1]' : 'text-creme-50'}`}>{valor}</div>
+      <div className="mt-2 text-[13px] leading-snug text-cacau-300">{rotulo}</div>
     </div>
+  );
+}
+
+function BotaoPasso({ rotulo, desativado, onClick, children }: { rotulo: string; desativado: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={desativado}
+      aria-label={rotulo}
+      title={rotulo}
+      className="grid h-8 w-8 shrink-0 place-items-center text-[20px] leading-none text-creme-100 ring-1 ring-white/15 transition-colors hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
+    >
+      {children}
+    </button>
+  );
+}
+
+function Seta({ aberta }: { aberta: boolean }) {
+  return (
+    <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden className={`transition-transform duration-200 ${aberta ? 'rotate-90' : ''}`}>
+      <path d="M3 1.5 6.5 5 3 8.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
