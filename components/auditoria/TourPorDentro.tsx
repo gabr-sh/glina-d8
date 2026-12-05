@@ -21,6 +21,7 @@ type Passo = {
   texto: React.ReactNode;
 };
 
+// Um balão, uma ideia, até ~30 palavras (cerca de 3 linhas): o tour inteiro lê em menos de um minuto.
 const PASSOS: Passo[] = [
   {
     alvos: [],
@@ -28,8 +29,7 @@ const PASSOS: Passo[] = [
     titulo: 'Oi, eu sou a Lina!',
     texto: (
       <>
-        Esta é a área de <b>testes ao vivo</b>: aqui você usa o app de verdade, tenta quebrar e vê por dentro como a Glina reage. Te mostro cada parte em
-        menos de um minuto.
+        Aqui você <b>testa o app de verdade</b>, tenta quebrar e vê por dentro como a Glina reage. Leva menos de um minuto.
       </>
     ),
   },
@@ -39,20 +39,18 @@ const PASSOS: Passo[] = [
     titulo: 'O celular',
     texto: (
       <>
-        Este é o <b>app de verdade</b>, rodando num celular. Toque nele como no seu: crie o acesso (dá para usar um e-mail de teste), invista com Pix e
-        receba as cotas. Nada aqui é vídeo.
+        Este é o <b>app real</b>, não um vídeo. Toque como no seu: entre com um e-mail de teste, invista com Pix e receba suas cotas.
       </>
     ),
   },
   {
     alvos: ['diagrama'],
     pose: 'explicando',
-    titulo: 'O raio-x, em tempo real',
+    titulo: 'O raio-x, ao vivo',
     texto: (
       <>
-        Cada toque no celular e cada decisão do servidor acendem aqui, <b>na hora</b>. As peças em <b className="text-[#5E8DB3]">azul</b> são a
-        blockchain, o registro público onde as cotas ficam. Verde é ok, laranja é uma defesa agindo, vermelho é erro. No canto, o <b>cronômetro</b> mede do Pix às cotas (a meta é 60
-        segundos).
+        Tudo o que acontece no celular <b>acende aqui na hora</b>. Verde é ok, laranja é uma defesa agindo, vermelho é erro. O cronômetro mede do Pix às
+        cotas: <b>meta de 60 s</b>.
       </>
     ),
   },
@@ -62,8 +60,8 @@ const PASSOS: Passo[] = [
     titulo: 'Simule uma falha',
     texto: (
       <>
-        Toque numa falha para abrir e depois em <b>▶ Simular falha ao vivo</b>: o celular compra sozinho e a falha acontece de verdade no servidor, só
-        nesta sessão. Prefere fazer você? Ligue a chave e compre pelo celular.
+        Toque em <b>▶ Simular uma falha aleatória</b> e eu sorteio uma. Ou abra uma da lista e simule. Ela acontece <b>de verdade no servidor</b>, só nesta
+        sessão.
       </>
     ),
   },
@@ -73,8 +71,7 @@ const PASSOS: Passo[] = [
     titulo: 'Nível difícil',
     texto: (
       <>
-        <b>Perdi o celular</b> abre um ensaio com <b>dois aparelhos</b>, o perdido e o novo, para ver a conta voltar sem perder as cotas. O que não dá
-        para provocar daqui vira uma animação, sempre avisada como animação.
+        <b>Perdi o celular</b> usa <b>dois aparelhos</b>, o perdido e o novo, e mostra a conta voltando sem perder cotas.
       </>
     ),
   },
@@ -84,8 +81,7 @@ const PASSOS: Passo[] = [
     titulo: 'O que o servidor gravou',
     texto: (
       <>
-        Embaixo do raio-x, o <b>registro passo a passo</b>: tudo o que o servidor gravou nesta sessão, o mais novo em cima, com links para conferir
-        na rede pública. Em cima do raio-x, troque entre <b>Mapa</b> e <b>Sequência</b>.
+        Aqui fica <b>cada passo que o servidor gravou</b>, o mais novo em cima. Toque em <b>Ver mais linhas</b> para ler mais.
       </>
     ),
   },
@@ -95,8 +91,7 @@ const PASSOS: Passo[] = [
     titulo: 'Os controles',
     texto: (
       <>
-        <b>Reiniciar simulação</b> começa tudo do zero. <b>Ver dados crus</b> abre o registro direto do servidor. <b>Tela cheia</b> dá mais espaço ao
-        celular e ao raio-x.
+        <b>Reiniciar</b> começa do zero. <b>Ver dados crus</b> mostra o que o servidor guardou. <b>Tela cheia</b> dá mais espaço.
       </>
     ),
   },
@@ -106,7 +101,7 @@ const PASSOS: Passo[] = [
     titulo: 'Agora é com você!',
     texto: (
       <>
-        Comece pela <b>Jornada normal</b> ou escolha uma falha. Para rever este tour, toque em <b>Ver tutorial</b>, na barra da seção.
+        Comece pela <b>Jornada normal</b> ou sorteie uma falha. Para me ver de novo, toque em <b>Ver tutorial</b>.
       </>
     ),
   },

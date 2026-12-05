@@ -73,6 +73,11 @@ type Dono = {
 
 type Config = { endereco_conta: string; usuario_id: string; guardioes: { papel: Papel; endereco: Address }[]; quorum: number; espera_segundos: number; nonce: number; tx_hash: string | null };
 
+const MSG_JA_EXECUTANDO = 'A recuperação já está sendo concluída. Não dá mais para cancelar.';
+/** Segundos até a próxima tentativa, por número de falhas seguidas; a última repete. */
+const INTERVALOS_TENTATIVA = [10, 30, 120, 600, 1800];
+const TENTATIVAS_ATE_TRAVAR = 4;
+
 export type Recuperacao = {
   id: string;
   espera_teste_segundos: number | null;
@@ -90,6 +95,8 @@ export type Recuperacao = {
   aprovacoes: { papel: Papel; guardiao: Address; assinatura: Hex; txHash?: string; em: string }[];
   executavel_em: Date | null;
   identidade_verificada_em: Date | null;
+  tentativas?: number;
+  proxima_tentativa_em?: Date | null;
   tx_hashes: string[];
   criado_em: Date;
 };
@@ -180,6 +187,8 @@ function resumo(r: Recuperacao) {
     esperaDeTeste: r.espera_teste_segundos != null,
     segundosRestantes: restante,
     cotasBloqueadas: r.estado === 'EM_ESPERA' || r.estado === 'EXECUTANDO',
+    /** A troca falhou na rede várias vezes: a tela avisa que a Glina está concluindo. */
+    travada: (r.tentativas ?? 0) >= TENTATIVAS_ATE_TRAVAR,
     txHashes: r.tx_hashes,
   };
 }
@@ -261,7 +270,11 @@ async function conferirAntes(ctx: Ctx, u: Usuario, m: Mudanca) {
   if (m.tipo === 'ativar' && (await emAndamento(ctx.db, u.endereco))) {
     throw new ErroNegocio('Há um pedido de recuperação em andamento. Resolva-o antes de mudar os guardiões.', 409);
   }
-  if (m.tipo === 'cancelar' && !(await emAndamento(ctx.db, u.endereco))) throw new ErroNegocio('Não há pedido de recuperação para cancelar.', 409);
+  if (m.tipo === 'cancelar') {
+    const aberto = await emAndamento(ctx.db, u.endereco);
+    if (!aberto) throw new ErroNegocio('Não há pedido de recuperação para cancelar.', 409);
+    if (aberto.estado === 'EXECUTANDO') throw new ErroNegocio(MSG_JA_EXECUTANDO, 409, 'executando');
+  }
 }
 
 /** Passo 2: com a prova de que a conta autorizou, registra a mudança. */
@@ -352,10 +365,15 @@ async function ativar(q: Consulta, u: Usuario, chaveEmergencia: Address, txHash:
 async function cancelar(q: Consulta, u: Usuario, por: 'conta' | 'guardioes', txHash: string | null) {
   const r = await emAndamento(q, u.endereco);
   if (!r) return { ok: true, cancelada: null };
-  await q.query(`UPDATE recuperacoes SET estado = 'CANCELADA', atualizado_em = now(), tx_hashes = tx_hashes || $2::jsonb WHERE id = $1`, [
-    r.id,
-    JSON.stringify(txHash ? [txHash] : []),
-  ]);
+  // Durante a execução a troca já está saindo (na rede, ela é atômica e não volta atrás): cancelar ali
+  // deixaria a tela dizendo "cancelado" com a chave trocada. Só antes de executar.
+  if (r.estado === 'EXECUTANDO') throw new ErroNegocio(MSG_JA_EXECUTANDO, 409, 'executando');
+  const feito = await q.query(
+    `UPDATE recuperacoes SET estado = 'CANCELADA', atualizado_em = now(), tx_hashes = tx_hashes || $2::jsonb
+     WHERE id = $1 AND estado IN ('AGUARDANDO_APROVACOES', 'EM_ESPERA') RETURNING id`,
+    [r.id, JSON.stringify(txHash ? [txHash] : [])],
+  );
+  if (!feito.length) throw new ErroNegocio(MSG_JA_EXECUTANDO, 409, 'executando');
   await q.query('UPDATE recuperacao_config SET nonce = nonce + 1 WHERE endereco_conta = $1', [u.endereco]);
   await registrarEvento(q, { sessao: r.sessao_demo, tipo: 'recuperacao_cancelada', de: r.estado, para: 'CANCELADA', detalhe: { recuperacao: r.id, por, txHash } });
   return { ok: true, cancelada: r.id };
@@ -486,7 +504,8 @@ async function aprovar(ctx: Ctx, id: string, papel: 'glina' | 'confianca') {
 export async function avancarRecuperacao(ctx: Ctx, id: string) {
   const tomada = await ctx.db.query<Recuperacao>(
     `UPDATE recuperacoes SET estado = 'EXECUTANDO', atualizado_em = now()
-     WHERE id = $1 AND estado = 'EM_ESPERA' AND executavel_em <= now() RETURNING *`,
+     WHERE id = $1 AND estado = 'EM_ESPERA' AND executavel_em <= now()
+       AND (proxima_tentativa_em IS NULL OR proxima_tentativa_em <= now()) RETURNING *`,
     [id],
   );
   const r = tomada[0];
@@ -495,12 +514,33 @@ export async function avancarRecuperacao(ctx: Ctx, id: string) {
   try {
     if (recuperacaoNaRedeReal()) txHash = await executarNaRede(getAddress(r.endereco_conta));
   } catch (e) {
-    await ctx.db.query(`UPDATE recuperacoes SET estado = 'EM_ESPERA', atualizado_em = now() WHERE id = $1 AND estado = 'EXECUTANDO'`, [id]);
-    console.error('[recuperação] execução falhou; nova tentativa na próxima consulta', e);
+    // Volta para a espera, mas com intervalo crescente: sem isso, cada consulta de status (a cada poucos
+    // segundos com a tela aberta) virava uma nova tentativa na rede, com gás a cada vez.
+    const tentativas = (r.tentativas ?? 0) + 1;
+    const intervalo = INTERVALOS_TENTATIVA[Math.min(tentativas, INTERVALOS_TENTATIVA.length) - 1];
+    await ctx.db.query(
+      `UPDATE recuperacoes SET estado = 'EM_ESPERA', tentativas = $2, proxima_tentativa_em = now() + ($3 || ' seconds')::interval, atualizado_em = now()
+       WHERE id = $1 AND estado = 'EXECUTANDO'`,
+      [id, tentativas, String(intervalo)],
+    );
+    await registrarEvento(ctx.db, {
+      sessao: r.sessao_demo,
+      tipo: tentativas === TENTATIVAS_ATE_TRAVAR ? 'recuperacao_travada' : 'recuperacao_tentativa_falhou',
+      de: 'EXECUTANDO',
+      para: 'EM_ESPERA',
+      detalhe: { recuperacao: id, tentativas, proximaEmSegundos: intervalo, erro: e instanceof Error ? e.message.slice(0, 200) : String(e).slice(0, 200) },
+    });
+    console.error(`[recuperação] execução falhou (tentativa ${tentativas}); próxima em ${intervalo} s`, e);
     return;
   }
   await ctx.db.tx(async (q) => {
     await q.query('SELECT pg_advisory_xact_lock(hashtext($1))', ['conta:' + r.endereco_conta]);
+    // Só conclui quem ainda está executando: se o estado mudou no meio, nada é trocado.
+    const ainda = await q.query(`UPDATE recuperacoes SET estado = 'CONCLUIDA', atualizado_em = now(), tx_hashes = tx_hashes || $2::jsonb WHERE id = $1 AND estado = 'EXECUTANDO' RETURNING id`, [
+      id,
+      JSON.stringify(txHash ? [txHash] : []),
+    ]);
+    if (!ainda.length) return;
     // Troca atômica (no contrato, na mesma transação): a chave nova entra, a perdida sai.
     await q.query(`UPDATE donos_conta SET ativo = false, removido_em = now() WHERE endereco_conta = $1 AND indice = $2`, [r.endereco_conta, r.indice_antigo]);
     const indice = await indiceNovo(q, r.endereco_conta, r.novo_dono);
@@ -515,14 +555,10 @@ export async function avancarRecuperacao(ctx: Ctx, id: string) {
       [r.usuario_id, r.nova_credencial_id, r.nova_chave_publica, r.novo_tipo],
     );
     await q.query('UPDATE recuperacao_config SET nonce = nonce + 1 WHERE endereco_conta = $1', [r.endereco_conta]);
-    await q.query(`UPDATE recuperacoes SET estado = 'CONCLUIDA', atualizado_em = now(), tx_hashes = tx_hashes || $2::jsonb WHERE id = $1`, [
-      id,
-      JSON.stringify(txHash ? [txHash] : []),
-    ]);
     await registrarEvento(q, {
       sessao: r.sessao_demo,
       tipo: 'recuperacao_concluida',
-      de: 'EM_ESPERA',
+      de: 'EXECUTANDO',
       para: 'CONCLUIDA',
       detalhe: { recuperacao: id, conta: r.endereco_conta, indiceRemovido: r.indice_antigo, indiceNovo: indice, txHash },
     });

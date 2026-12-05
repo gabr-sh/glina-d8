@@ -179,4 +179,52 @@ describe('Glina Recovery · emergência (2 de 3, espera, troca atômica)', () =>
       /pedido de recuperação em andamento/,
     );
   });
+
+  it('cancelar durante a execução é recusado e não deixa a tela dizer "cancelado" com a chave trocada', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const { r, nova } = await pedirRecuperacao(ctx, inv.usuario);
+    await aprovarPelaPessoaDeConfianca(ctx, r.id);
+    await verificarIdentidade(ctx, r.id);
+    // Simula o instante em que a troca está saindo (na rede, a execução leva alguns segundos).
+    await ctx.db.query(`UPDATE recuperacoes SET estado = 'EXECUTANDO' WHERE id = $1`, [r.id]);
+    await expect(autorizar(ctx, inv, { tipo: 'cancelar' })).rejects.toThrow(/já está sendo concluída/);
+    expect((await situacaoRecuperacao(ctx, r.id)).estado).toBe('EXECUTANDO');
+
+    // Volta para a espera vencida e conclui normalmente: o evento final sai de EXECUTANDO.
+    await ctx.db.query(`UPDATE recuperacoes SET estado = 'EM_ESPERA', executavel_em = now() - interval '1 second' WHERE id = $1`, [r.id]);
+    await avancarRecuperacao(ctx, r.id);
+    expect((await situacaoRecuperacao(ctx, r.id)).estado).toBe('CONCLUIDA');
+    expect((await buscarUsuario(ctx.db, inv.usuario.id))!.credencial_id).toBe(nova.credencialId);
+    const fim = await ctx.db.query<{ de_estado: string; para_estado: string }>(`SELECT de_estado, para_estado FROM eventos WHERE tipo = 'recuperacao_concluida'`);
+    expect(fim).toEqual([{ de_estado: 'EXECUTANDO', para_estado: 'CONCLUIDA' }]);
+  });
+
+  it('pedido cancelado com a espera vencida nunca é executado', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const { r } = await pedirRecuperacao(ctx, inv.usuario);
+    await aprovarPelaPessoaDeConfianca(ctx, r.id);
+    await verificarIdentidade(ctx, r.id);
+    await vencerEspera(ctx, r.id);
+    await ctx.db.query(`UPDATE recuperacoes SET estado = 'CANCELADA' WHERE id = $1`, [r.id]);
+    await avancarRecuperacao(ctx, r.id);
+    expect((await situacaoRecuperacao(ctx, r.id)).estado).toBe('CANCELADA');
+    expect((await buscarUsuario(ctx.db, inv.usuario.id))!.credencial_id).toBe(inv.usuario.credencial_id);
+  });
+
+  it('próxima tentativa marcada no futuro: a consulta de status não executa antes da hora', async () => {
+    const ctx = await novoCtx();
+    const inv = await comRecuperacaoAtiva(ctx);
+    const { r } = await pedirRecuperacao(ctx, inv.usuario);
+    await aprovarPelaPessoaDeConfianca(ctx, r.id);
+    await verificarIdentidade(ctx, r.id);
+    await vencerEspera(ctx, r.id);
+    await ctx.db.query(`UPDATE recuperacoes SET tentativas = 4, proxima_tentativa_em = now() + interval '10 minutes' WHERE id = $1`, [r.id]);
+    await avancarRecuperacao(ctx, r.id);
+    expect(await situacaoRecuperacao(ctx, r.id)).toMatchObject({ estado: 'EM_ESPERA', travada: true });
+    await ctx.db.query(`UPDATE recuperacoes SET proxima_tentativa_em = now() - interval '1 second' WHERE id = $1`, [r.id]);
+    await avancarRecuperacao(ctx, r.id);
+    expect((await situacaoRecuperacao(ctx, r.id)).estado).toBe('CONCLUIDA');
+  });
 });

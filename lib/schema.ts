@@ -235,6 +235,9 @@ ALTER TABLE recuperacao_config ADD COLUMN IF NOT EXISTS nonce INTEGER NOT NULL D
 ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS identidade_verificada_em TIMESTAMPTZ;
 -- Ensaio do palco (só na rede simulada): espera curta de teste, marcada como teste na tela.
 ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS espera_teste_segundos INTEGER;
+-- Execução que falha na rede: novas tentativas com intervalo crescente (nunca a cada consulta).
+ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS tentativas INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS proxima_tentativa_em TIMESTAMPTZ;
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS sessoes_validas_desde TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS donos_conta_credencial_idx ON donos_conta (credencial_id) WHERE ativo;
 `;

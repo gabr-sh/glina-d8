@@ -11,6 +11,7 @@ import { Diagrama } from './Diagrama';
 import { acessoDaSessao, passosAoVivo, type TipoAcesso } from './arquitetura';
 import { Sequencia } from './Sequencia';
 import { VeuFinal } from './VeuFinal';
+import { destacar, EVENTO_MOSTRAR, rolarAte, type MostrarNoPalco } from '@/components/estilos/destaque';
 import { BotaoControle, CabecalhoSecao, Cronometro, IphoneEscalado, Registro, useEspacoDisponivel } from './pecas';
 import type { AoVivo } from './useAoVivo';
 import { FASE, type Falha } from './falhas';
@@ -23,6 +24,11 @@ const RITMO_ANIMACAO_MS = 3400;
 
 export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   const [expandido, setExpandido] = useState(false);
+  // Registro com mais linhas, sob pedido: a altura normal é a que cabe na tela junto com o celular.
+  const [registroGrande, setRegistroGrande] = useState(false);
+  const caixaRegistro = useRef<HTMLDivElement>(null);
+  /** Aviso curto no registro quando o "Ver acontecer" pede uma linha que ainda não apareceu. */
+  const [avisoRegistro, setAvisoRegistro] = useState<string | null>(null);
   const [foco, setFoco] = useState(false);
   const [vista, setVista] = useState<'mapa' | 'sequencia'>('mapa');
   const [grade, espaco] = useEspacoDisponivel<HTMLDivElement>();
@@ -105,6 +111,42 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
   // 3. quando o app no iframe avisa a primeira tela, manda o comando "piloto";
   // 4. o app avança sozinho, um passo por segundo, com as mesmas funções dos botões, e avisa no fim.
   // Nada é encenado: o app, o banco de teste e o servidor são os de sempre; só os toques são automáticos.
+  // "Ver acontecer" (cartões "Além do que foi pedido"): raio-x → rola até o desenho e liga o piloto
+  // automático da jornada normal; registro → rola até a linha pedida e marca, ou avisa que ela aparece
+  // depois de uma compra. A falha é tratada no próprio PainelFalhas.
+  const mostrar = useRef<(d: MostrarNoPalco) => void>(() => {});
+  useEffect(() => {
+    mostrar.current = (d) => {
+      if (d.alvo === 'raio-x') {
+        const area = document.querySelector('.area-diagrama');
+        rolarAte(area, 'center');
+        destacar(area);
+        void reproduzir(null);
+      } else if (d.alvo === 'registro') {
+        const caixa = caixaRegistro.current;
+        rolarAte(caixa, 'center');
+        const linha = caixa?.querySelector<HTMLElement>(`[data-linha="${d.linha}"]`);
+        if (linha?.parentElement) {
+          const lista = linha.parentElement;
+          lista.scrollTop += linha.getBoundingClientRect().top - lista.getBoundingClientRect().top;
+          destacar(linha);
+        } else {
+          destacar(caixa);
+          setAvisoRegistro(d.aviso);
+          window.setTimeout(() => setAvisoRegistro(null), 7000);
+        }
+      }
+    };
+  });
+  useEffect(() => {
+    const ao = (e: Event) => {
+      const d = (e as CustomEvent<MostrarNoPalco>).detail;
+      if (d && d.alvo !== 'falha') mostrar.current(d);
+    };
+    window.addEventListener(EVENTO_MOSTRAR, ao);
+    return () => window.removeEventListener(EVENTO_MOSTRAR, ao);
+  }, []);
+
   async function reproduzir(f: Falha | null) {
     if (piloto && piloto.etapa !== 'fim') return;
     setAnimacao(null);
@@ -381,13 +423,41 @@ export function SecaoEmulador({ vivo }: { vivo: AoVivo }) {
         </div>
 
         {/* Registro */}
-        <div className="area-registro cartao-palco p-4" data-tour="registro">
-          <div className="mb-2 flex items-center justify-between">
+        <div ref={caixaRegistro} className="area-registro cartao-palco scroll-mt-20 p-4" data-tour="registro">
+          <div className="mb-2 flex items-center justify-between gap-3">
             <span className="text-[12px] uppercase tracking-[0.14em] text-cacau-500">Registro passo a passo</span>
-            <span className="text-[11px] text-cacau-500">{passosVivos.length} passos</span>
+            <span className="flex items-center gap-3">
+              <span className="text-[11px] text-cacau-500">{passosVivos.length} passos</span>
+              {/* Na tela cheia o registro já mostra tudo. */}
+              {!expandido && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const abrir = !registroGrande;
+                    setRegistroGrande(abrir);
+                    // Aberto, a caixa cresce para baixo: a página acompanha para ela ficar inteira à vista.
+                    if (abrir)
+                      requestAnimationFrame(() =>
+                        caixaRegistro.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }),
+                      );
+                  }}
+                  aria-expanded={registroGrande}
+                  className="px-2.5 py-1 text-[12.5px] text-creme-100 ring-1 ring-white/15 transition-colors hover:bg-white/5"
+                  data-testid="registro-mais-linhas"
+                >
+                  {registroGrande ? '⤡ Recolher' : '⤢ Ver mais linhas'}
+                </button>
+              )}
+            </span>
           </div>
           <RegistrosNaRede contrato={vivo.placar?.contratoLink ?? null} ultimaGravacao={ultimaGravacao} rede={vivo.placar?.rede} />
-          <Registro passos={passosVivos} alto={expandido ? 9999 : alturaRegistro} />
+          {avisoRegistro && (
+            <p className="mb-2 border-l-2 border-pessego-400 bg-pessego-500/10 px-3 py-2 text-[13px] leading-snug text-creme-100" role="status" data-testid="aviso-registro">
+              {avisoRegistro}
+            </p>
+          )}
+          {/* Grande: até 70% da janela, no máximo 640 px (num monitor alto não vira uma parede de texto). */}
+          <Registro passos={passosVivos} alto={expandido ? 9999 : registroGrande ? Math.max(alturaRegistro, Math.min(640, Math.round(espaco.alturaJanela * 0.7))) : alturaRegistro} />
         </div>
       </div>
     </section>

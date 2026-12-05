@@ -131,6 +131,7 @@ export const AUDITORIA_3: Record<string, string> = {
   "falha: assinatura adulterada": "failure: tampered signature",
   "placar abaixo": "scoreboard below",
   "celular emulado → Minhas cotas": "emulated phone → My shares",
+  "Minhas cotas, no celular emulado": "My shares, on the emulated phone",
   "falha: perdi o celular": "failure: I lost my phone",
   "falha: liquidação atômica": "failure: atomic settlement",
   "E mais": "And more",
@@ -158,5 +159,6 @@ export const AUDITORIA_3: Record<string, string> = {
   "Emissões reconciliadas": "Reconciled issuances",
   "Emissões duplicadas": "Duplicate issuances",
   "nenhuma, nunca": "none, ever",
+  "nenhuma em todas as sessões": "none in any session",
   "Banco em memória neste ambiente: o placar zera quando o servidor reinicia.": "In-memory database in this environment: the scoreboard resets when the server restarts.",
 };

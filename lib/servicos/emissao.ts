@@ -109,8 +109,16 @@ export async function processarEmissao(ctx: Ctx, pedidoId: string): Promise<stri
       return 'falhou';
     }
     if (e instanceof AtestacaoRecusada) {
-      // Sem atestação não há emissão; o dinheiro fica segregado e o caso vai para revisão (nunca sucesso).
-      await registrarEvento(ctx.db, { pedidoId, sessao, tipo: 'atestacao_recusada', detalhe: { motivo: msg } });
+      // Recusa de atestação não muda sozinha (cadastro reprovado ou Pix que não confere): é definitiva,
+      // como a rejeição da rede. Antes ia para EMISSAO_PENDENTE e era tentada de novo a cada consulta,
+      // com o cliente preso em "registrando" e o Pix parado sem prazo. Agora: falha + devolução rastreada.
+      await ctx.db.tx(async (q) => {
+        if (await transicionarPedido(q, pedidoId, 'EMITINDO', 'FALHA_EMISSAO', { erro: msg }, { erro: msg, motivo: 'atestacao_recusada' })) {
+          await registrarEvento(q, { pedidoId, sessao, tipo: 'atestacao_recusada', detalhe: { motivo: msg } });
+          await solicitarDevolucao(q, { pedidoId, sessao, endToEndOriginal: reivindicado.end_to_end_id!, motivo: 'atestacao_recusada' });
+        }
+      });
+      return 'falhou';
     }
     // 5. Indisponível ou resultado desconhecido: fica pendente; a próxima consulta reconcilia.
     const motivo = e instanceof ErroResultadoDesconhecido ? 'resultado_desconhecido' : e instanceof ErroRedeIndisponivel ? 'rede_indisponivel' : 'erro_inesperado';

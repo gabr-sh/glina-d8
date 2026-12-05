@@ -11,7 +11,7 @@ import type { AoVivo } from './useAoVivo';
 import { virgula } from './useAoVivo';
 
 type Tipo = 'ok' | 'barrada' | 'devolvido';
-type Resultado = { chave: string; tipo: Tipo; titulo: string; linhas: string[]; em: number };
+type Resultado = { chave: string; tipo: Tipo; titulo: string; linhas: string[]; em: number; assinatura: string; final: boolean };
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: c % 100 ? 2 : 0 });
 const cotas = (micro: number) => (micro / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -33,25 +33,29 @@ function resultadoDe(vivo: AoVivo): Resultado | null {
   const p = vivo.atual;
   if (!p) return null;
   const eventos = (vivo.painel?.eventos ?? []).filter((e) => e.pedido_id === p.id).sort((a, b) => Number(b.id) - Number(a.id));
-  const falha = vivo.falhaAtiva?.id ?? '-';
-  // Falha barrada é o último acontecimento: mostra a defesa (mesmo depois de uma compra concluída).
-  const barrada = eventos.find((e) => FINAIS_BARRADA[e.tipo]);
+  // Último acontecimento do pedido: o cartão só aparece depois de alguns segundos sem nada novo.
+  const ultimo = eventos[0];
+  const em = Math.max(ultimo ? new Date(ultimo.criado_em).getTime() : 0, p.concluidoEm ? new Date(p.concluidoEm).getTime() : 0);
+  const assinatura = `${ultimo?.id ?? '-'}-${p.estado}`;
+  const defesas = Array.from(new Set(eventos.filter((e) => FINAIS_BARRADA[e.tipo]).map((e) => FINAIS_BARRADA[e.tipo])));
   const fimDevolvido = eventos.find((e) => FINAIS_DEVOLVIDO[e.tipo] || (e.tipo === 'transicao' && e.para_estado && FINAIS_DEVOLVIDO[e.para_estado]));
-  const concluido = p.concluidoEm ? new Date(p.concluidoEm).getTime() : null;
-  const emBarrada = barrada ? new Date(barrada.criado_em).getTime() : 0;
 
-  if (barrada && (!concluido || emBarrada > concluido)) {
-    return { chave: `b-${p.id}-${barrada.id}-${falha}`, tipo: 'barrada', titulo: 'Falha barrada', linhas: [FINAIS_BARRADA[barrada.tipo], 'nenhuma cota a mais, nenhum centavo a mais'], em: emBarrada };
-  }
-  if (concluido) {
+  // Um cartão por operação (a chave é o pedido), com o desfecho final. As defesas que agiram no
+  // caminho (aviso repetido, aviso falso…) entram como linhas do mesmo cartão, e não como cartões
+  // separados: antes, "Webhook fora de ordem" mostrava três cartões em sequência.
+  if (p.concluidoEm) {
     const linhas = [`${cotas(p.cotasMicro)} cotas compradas`, reais(p.valorCentavos)];
     if (vivo.segundos != null) linhas.push(`do Pix às cotas em ${virgula(vivo.segundos)} s`);
+    linhas.push(...defesas);
     linhas.push('gravado no registro público');
-    return { chave: `ok-${p.id}-${falha}`, tipo: 'ok', titulo: 'Operação concluída', linhas, em: concluido };
+    return { chave: p.id, tipo: 'ok', titulo: 'Operação concluída', linhas, em, assinatura, final: true };
   }
   if (fimDevolvido) {
     const nome = fimDevolvido.tipo === 'transicao' ? fimDevolvido.para_estado! : fimDevolvido.tipo;
-    return { chave: `d-${p.id}-${fimDevolvido.id}-${falha}`, tipo: 'devolvido', titulo: FINAIS_DEVOLVIDO[nome], linhas: [vivo.parada?.motivo ?? 'nenhuma cota foi emitida'], em: new Date(fimDevolvido.criado_em).getTime() };
+    return { chave: p.id, tipo: 'devolvido', titulo: FINAIS_DEVOLVIDO[nome], linhas: [vivo.parada?.motivo ?? 'nenhuma cota foi emitida', ...defesas], em, assinatura, final: true };
+  }
+  if (defesas.length) {
+    return { chave: p.id, tipo: 'barrada', titulo: 'Falha barrada', linhas: [...defesas, 'nenhuma cota a mais, nenhum centavo a mais'], em, assinatura, final: false };
   }
   return null;
 }
@@ -71,23 +75,38 @@ function Icone({ tipo }: { tipo: Tipo }) {
 }
 
 /** Envolve o desenho do raio-x: apaga o desenho e mostra o cartão do resultado por alguns segundos. */
+/** Envolve o desenho do raio-x: apaga o desenho e mostra o cartão do resultado por alguns segundos. */
 export function VeuFinal({ vivo, children }: { vivo: AoVivo; children: React.ReactNode }) {
   const r = resultadoDe(vivo);
   const chave = r?.chave ?? null;
+  const assinatura = r?.assinatura ?? null;
   const em = r?.em ?? 0;
+  const final = r?.final ?? false;
   const [mostrando, setMostrando] = useState<string | null>(null);
+  // Pedido que já ganhou o seu cartão: cada operação mostra um só, uma vez.
+  const [jaMostrado, setJaMostrado] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!chave) return;
+    if (!chave || chave === jaMostrado) return;
     // Só resultados de agora (20 s de folga para relógios diferentes entre servidor e navegador).
     if (Date.now() - em > 20_000) return;
-    const abrir = setTimeout(() => setMostrando(chave), 0);
-    const fechar = setTimeout(() => setMostrando((m) => (m === chave ? null : m)), 5_000);
-    return () => {
-      clearTimeout(abrir);
-      clearTimeout(fechar);
-    };
-  }, [chave, em]);
+    // Espera a operação assentar: cada evento novo do pedido reinicia a espera. Desfecho final, 2,5 s;
+    // defesa com o pedido ainda aberto, 6 s (a compra pode seguir e terminar, e aí vale o final).
+    const abrir = setTimeout(
+      () => {
+        setJaMostrado(chave);
+        setMostrando(chave);
+      },
+      final ? 2_500 : 6_000,
+    );
+    return () => clearTimeout(abrir);
+  }, [chave, assinatura, em, final, jaMostrado]);
+
+  useEffect(() => {
+    if (!mostrando) return;
+    const fechar = setTimeout(() => setMostrando(null), 5_000);
+    return () => clearTimeout(fechar);
+  }, [mostrando]);
 
   const visivel = !!r && mostrando === r.chave;
 

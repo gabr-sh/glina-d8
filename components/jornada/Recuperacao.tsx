@@ -241,6 +241,11 @@ export function Recuperacao() {
                   : ''}
               Enquanto isso, as cotas ficam bloqueadas: ninguém resgata. Se o pedido não for seu, qualquer aparelho da pessoa ainda conectado pode cancelar.
             </p>
+            {s.travada && (
+              <p className="mt-2 text-[15.5px] leading-snug text-creme-100" data-testid="recuperacao-travada">
+                Estamos concluindo a troca. Avisaremos você.
+              </p>
+            )}
           </section>
         )}
 
