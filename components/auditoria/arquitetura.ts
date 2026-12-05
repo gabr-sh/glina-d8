@@ -94,6 +94,8 @@ const curto = (s: string | null | undefined, n = 10) => (s ? (s.length > n + 4 ?
 const reais = (centavos: number) => `R$ ${(centavos / 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}`;
 const cotas = (micro: number) => `${(micro / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} cotas`;
 
+const NOME_DO_GUARDIAO: Record<string, string> = { emergencia: 'kit de emergência', glina: 'Verificação Glina', confianca: 'pessoa de confiança' };
+
 function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null, pedido?: Painel['pedidos'][number]): Passo | null {
   const em = new Date(e.criado_em).getTime();
   const base = { id: `ev-${e.id}`, em };
@@ -179,11 +181,22 @@ function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null, pedi
       return { ...base, no: 'banco', tom: 'ok', titulo: 'Devolução concluída', detalhe: 'o PSP confirmou' };
     // Glina Recovery
     case 'recuperacao_solicitada':
-      return { ...base, no: 'servidor', de: 'celular', tom: 'alerta', carga: '🔑 chave nova', titulo: 'Recuperação pedida', detalhe: 'aguardando 2 de 3 guardiões' };
+      return d.pelo === 'kit'
+        ? { ...base, no: 'servidor', de: 'celular', tom: 'alerta', carga: '🔑 kit + chave nova', titulo: 'Recuperação pedida', detalhe: 'aberta pelo kit de emergência · falta a Verificação Glina' }
+        : { ...base, no: 'servidor', de: 'celular', tom: 'alerta', carga: '🔑 chave nova', titulo: 'Recuperação pedida', detalhe: 'aguardando 2 de 3 guardiões' };
+    case 'aviso_enviado_ao_titular':
+      return { ...base, no: 'servidor', tom: 'alerta', titulo: 'Aviso ao titular', detalhe: d.momento === 'espera' ? 'a espera começou · "Não fui eu" cancela (envio simulado)' : 'pedido aberto · "Não fui eu" cancela (envio simulado)' };
     case 'identidade_verificada':
       return { ...base, no: 'servidor', tom: 'info', titulo: 'Identidade conferida', detalhe: 'Verificação Glina (simulada na demonstração)' };
     case 'guardiao_aprovou':
-      return { ...base, no: 'blockchain', de: 'servidor', tom: 'cadeia', titulo: 'Guardião aprovou', detalhe: `${String(d.papel ?? '')} · assinatura presa à chave nova, à antiga e ao nonce` };
+      return {
+        ...base,
+        no: 'blockchain',
+        de: 'servidor',
+        tom: 'cadeia',
+        titulo: 'Guardião aprovou',
+        detalhe: `${NOME_DO_GUARDIAO[String(d.papel ?? '')] ?? String(d.papel ?? '')} · assinatura presa à chave nova, à antiga e ao nonce`,
+      };
     case 'recuperacao_em_espera':
       return { ...base, no: 'blockchain', tom: 'alerta', titulo: 'Espera de segurança', detalhe: 'cotas bloqueadas · dá para cancelar' };
     case 'recuperacao_cancelada':

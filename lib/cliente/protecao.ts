@@ -7,8 +7,9 @@ import type { Address, Hex } from 'viem';
 import { createWebAuthnCredential } from 'viem/account-abstraction';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
 import { adotarAcesso, assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from './acesso';
-import { EMAIL_DE_TESTE, normalizarEmail } from '../emailDeTeste';
 import { chaveDoAparelho } from './aparelho';
+import { embalarKit, linkDoKit } from './kit';
+import { TIPOS_RECUPERACAO, pedidoDosTermos, type DominioRecuperacao, type TermosRecuperacao } from '../rede/tipos-recuperacao';
 
 export type Mudanca =
   | { tipo: 'dispositivo'; credencialId: string; chavePublica: string; tipoChave: 'passkey' | 'local'; rotulo: string }
@@ -40,6 +41,10 @@ export type SituacaoRecuperacao = {
   esperaSegundos?: number;
   /** Espera curta de teste (ensaio do palco com dois celulares). */
   esperaDeTeste?: boolean;
+  /** Só no ensaio do palco existe o botão que simula a pessoa de confiança. */
+  pessoaDeConfiancaSimulada?: boolean;
+  /** 'kit' = aberto pelo kit de emergência; 'v1' = pedido de antes da recuperação segura. */
+  fluxo?: 'kit' | 'v1';
   /** A troca falhou na rede várias vezes; a Glina conclui e avisa. */
   travada?: boolean;
 };
@@ -68,19 +73,17 @@ export async function cadastrarOutroAparelho(rotulo: string) {
 }
 
 /**
- * Ativa a recuperação de emergência. A chave de emergência nasce aqui e só a pessoa a guarda
- * (o servidor recebe apenas o endereço dela). Devolve o texto do "kit" para salvar ou imprimir.
+ * Cria (ou troca) o kit de emergência. A chave nasce aqui e só a pessoa a guarda (o servidor recebe
+ * apenas o endereço). Devolve o link do kit, que vira um QR para imprimir ou salvar em PDF. Um kit
+ * criado antes deixa de valer. Com PIN, a chave vai cifrada dentro do link.
  */
-export async function ativarRecuperacao() {
+export async function ativarRecuperacao(pin?: string) {
   const chavePrivada = generatePrivateKey();
   const endereco = privateKeyToAccount(chavePrivada).address;
+  // Embala antes de mudar a conta: um PIN inválido não deixa a conta com um kit que ninguém guardou.
+  const kit = await embalarKit(chavePrivada, pin || undefined);
   await mudarConta({ tipo: 'ativar', chaveEmergencia: endereco });
-  const kit =
-    `KIT DE EMERGÊNCIA GLINA (demonstração, rede de teste)\n\n` +
-    `Guarde este arquivo longe do celular (impresso ou num pendrive). Ele é uma das 3 aprovações\n` +
-    `possíveis para recuperar sua conta se você perder todas as suas chaves. Sozinho, não move cotas.\n\n` +
-    `Endereço da chave: ${endereco}\nChave: ${chavePrivada}\n`;
-  return { endereco, kit };
+  return { endereco, link: linkDoKit(kit, window.location.origin), comPin: !!pin };
 }
 
 export const cancelarRecuperacao = () => mudarConta({ tipo: 'cancelar' });
@@ -107,12 +110,24 @@ export function esquecerRecuperacao() {
   }
 }
 
-/** Cria a chave nova neste aparelho e abre o pedido para a conta informada (e-mail ou endereço). */
-export async function pedirRecuperacao(identificador: string, comBiometria: boolean, sessao?: string | null) {
-  const ident = identificador.includes('@') ? normalizarEmail(identificador) : identificador.trim();
-  if (ident.includes('@') ? !EMAIL_DE_TESTE.test(ident) : !/^0x[0-9a-fA-F]{40}$/.test(ident)) {
-    throw new ErroApi('Informe o e-mail de teste da conta ou o endereço dela (0x…).', 400);
+/** A recuperação está disponível nesta publicação? Pergunta antes de criar qualquer chave. */
+export async function recuperacaoDisponivelAqui() {
+  try {
+    const r = await fetch('/api/config', { cache: 'no-store' });
+    const c = (await r.json()) as { recuperacao?: boolean };
+    return c.recuperacao !== false;
+  } catch {
+    return true; // sem resposta: o servidor diz depois, com a mensagem dele
   }
+}
+
+/**
+ * "Perdi meu celular" com o kit aberto: cria a chave nova neste aparelho, o kit assina os termos
+ * exatos (conta, chave nova, chave antiga, nonce) e a chave nova assina o desafio do servidor (prova
+ * de que funciona). A chave do kit só vive na memória desta página durante esse passo.
+ */
+export async function pedirRecuperacao(chaveDoKit: Hex, comBiometria: boolean, sessao?: string | null) {
+  const kit = privateKeyToAccount(chaveDoKit);
   let acesso: AcessoLocal;
   if (comBiometria) {
     const cred = await createWebAuthnCredential({ name: 'Investidor Glina', rp: { id: window.location.hostname, name: 'Glina' } });
@@ -120,16 +135,18 @@ export async function pedirRecuperacao(identificador: string, comBiometria: bool
   } else {
     const chavePrivada = generatePrivateKey();
     const endereco = privateKeyToAccount(chavePrivada).address;
-    const email = ident.includes('@') ? ident : undefined;
-    acesso = { tipo: 'local', credencialId: (email ? 'email-' : 'local-') + endereco, chavePrivada, endereco, email };
+    acesso = { tipo: 'local', credencialId: 'local-' + endereco, chavePrivada, endereco };
   }
-  const r = await postar<SituacaoRecuperacao>('/api/recuperacao', {
-    identificador: ident,
+  const chaveNova = {
+    chaveKit: kit.address,
     credencialId: acesso.credencialId,
     chavePublica: acesso.tipo === 'passkey' ? acesso.chavePublica : acesso.endereco,
     tipo: acesso.tipo,
-    sessao,
-  });
+  };
+  const p = await postar<{ termos: TermosRecuperacao; dominio: DominioRecuperacao; desafio: { id: string; desafio: Hex } }>('/api/recuperacao/preparar', chaveNova);
+  const assinaturaKit = await kit.signTypedData({ domain: p.dominio, types: TIPOS_RECUPERACAO, primaryType: 'Recuperacao', message: pedidoDosTermos(p.termos) });
+  const provaPosse = await assinar(p.desafio.desafio, acesso); // a chave nova, recém-criada neste aparelho
+  const r = await postar<SituacaoRecuperacao>('/api/recuperacao', { ...chaveNova, desafioId: p.desafio.id, provaPosse, assinaturaKit, sessao });
   try {
     localStorage.setItem(CHAVE_PENDENTE, JSON.stringify({ id: r.id, acesso } satisfies Pendente));
   } catch {

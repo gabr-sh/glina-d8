@@ -26,15 +26,15 @@ Nenhuma falha de comunicação é tratada automaticamente como sucesso ou como f
 2. **Segundo aparelho.** Uma segunda chave é cadastrada como dona da mesma conta (`addOwnerPublicKey`). A operação é autorizada pela chave atual. Com duas chaves, perder uma não é problema.
 3. **Emergência.** Para quem perdeu todas as chaves. Os guardiões, em quórum de 2 de 3, aprovam a troca da chave perdida por uma nova. Há uma espera obrigatória antes da troca.
 
-### Guardiões (2 de 3)
+### Guardiões
 
 | | Guardião | Quem guarda | Na demonstração |
 | --- | --- | --- | --- |
-| A | Chave de emergência | o investidor (arquivo "kit de emergência", fora do celular) | gerada no navegador; o servidor só vê o endereço |
-| B | Pessoa de confiança | alguém que o investidor escolhe | uma chave de demonstração, acionada por botão "simular" |
-| C | Verificação Glina | a Glina, depois de conferir a identidade de novo | conferência simulada por botão |
+| A | Kit de emergência | o investidor (folha com QR, impressa ou em PDF, PIN opcional) | gerado no navegador; o servidor só vê o endereço. **É o kit que abre o pedido** |
+| B | Pessoa de confiança | alguém que o investidor escolhe | só na rede simulada, simulada por botão e só no ensaio do palco |
+| C | Verificação Glina | a Glina, depois de conferir a identidade de novo | conferência simulada por botão; só vale num pedido aberto pelo kit |
 
-A Glina sozinha nunca chega ao quórum.
+Toda recuperação precisa de duas partes independentes, e uma delas é sempre o investidor. A Glina sozinha nunca abre nem aprova um pedido. Na rede real, sem pessoa de confiança convidada, os guardiões são A + C (2 de 2).
 
 ### O contrato: `GlinaRecoveryController`
 
@@ -59,8 +59,8 @@ O arquivo é [contracts/contracts/GlinaRecoveryController.sol](../contracts/cont
   - A conta passa a entrar com a chave nova. O endereço continua o mesmo, e as cotas também.
   - As sessões antigas deixam de valer (`sessoes_validas_desde`). O aparelho perdido perde até a sessão aberta.
 - Telas:
-  - "Proteger meu acesso" (`/app/acesso`): mostra as chaves, permite cadastrar outro aparelho, ativar a recuperação de emergência e baixar o kit, e traz o alerta com "Não fui eu · Cancelar".
-  - "Perdi meu celular" (`/app/recuperar`): mostra a chave nova, os guardiões, a contagem da espera e o acesso restaurado.
+  - "E se eu perder o celular?" (`/app/acesso`): três cartões curtos, as chaves da conta, outro aparelho, o kit de emergência (QR para imprimir ou salvar em PDF, PIN opcional, "Gerar o kit novo") e o alerta com "Não fui eu · Cancelar".
+  - "Perdi meu celular" (`/app/recuperar`): pergunta antes se a recuperação está disponível; abre o kit (pelo link do QR, pelo PIN ou pelo arquivo antigo), cria a chave nova com prova de posse, mostra a Verificação Glina, a contagem da espera e o acesso restaurado.
   - A tela inicial (`/app/cotas`) mostra um alerta enquanto há um pedido de recuperação aberto.
 - Rotas: `GET /api/protecao`, `POST /api/protecao/preparar`, `POST /api/protecao/confirmar`, `POST /api/recuperacao`, `GET /api/recuperacao/[id]`, `POST /api/recuperacao/[id]/verificar-identidade` e `POST /api/recuperacao/[id]/pessoa-de-confianca`.
 

@@ -130,7 +130,8 @@ Serviços externos, usados sem copiar código: Vercel (hospedagem), Neon (banco)
 ## Limites honestos
 
 - **Pix e rede não compartilham uma transação.** O que é atômico está delimitado em [`docs/CUSTODIA-E-ACESSO.md`](docs/CUSTODIA-E-ACESSO.md); o resto é reconciliado.
-- **Recuperação sem a conta Apple** (guardiões), limite diário e liquidação atômica ficaram fora do escopo por prazo. Explicamos isso na própria tela "E se eu perder o celular?".
+- **Recuperação sem a conta Apple** (kit de emergência + Verificação Glina) e **liquidação atômica** estão implementadas e testadas na rede simulada, mas os contratos v2 ainda não estão publicados na Base Sepolia. Nessa publicação, "Perdi meu celular" avisa que ainda não está disponível, e o painel mostra a animação. Detalhes em [`docs/CONTEXTO-RECOVERY-E-SETTLEMENT.md`](docs/CONTEXTO-RECOVERY-E-SETTLEMENT.md).
+- **Verificação de identidade simulada** na recuperação: na demonstração, um botão; no produto, prova de vida com documento. O limite diário ficou fora do escopo.
 - KYC, banco, PSP e custódia são **simulados**. O QR Pix é propositalmente inválido.
 - **Acesso por e-mail é só para teste.** Nada é enviado ao endereço e a chave que assina fica no navegador. Por isso o mesmo e-mail em outro aparelho vira outra conta: o servidor nunca guarda a chave privada. No produto, o padrão continua sendo o rosto ou a digital.
 - **Pagamento simulado.** Os 60 s medidos usam o Pix por biometria (Jornada Sem Redirecionamento do Open Finance), simulado pelo nosso banco de teste. O caminho para produção (PSP + iniciador de pagamento autorizado) está em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md#caminho-para-produção).

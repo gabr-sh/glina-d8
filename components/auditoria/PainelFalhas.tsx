@@ -244,7 +244,7 @@ export function PainelFalhas({
           {!pode && botaoAnimacao(f)}
           <details className="border-t border-white/10 pt-2">
             <summary className="cursor-pointer select-none text-cacau-500 hover:text-creme-100" data-testid={id('ensaio-conferir')}>
-              Para conferir: como funciona, código e testes
+              Detalhes técnicos
             </summary>
             <div className="mt-2 flex flex-col gap-2">
               <ul className="list-disc space-y-1 pl-4">

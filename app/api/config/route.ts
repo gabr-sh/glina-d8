@@ -3,6 +3,7 @@ import { db } from '@/lib/db';
 import { ok } from '@/lib/http';
 import { lerCaos } from '@/lib/caos';
 import { CENARIOS, minimoDe } from '@/lib/dinheiro';
+import { recuperacaoDisponivel } from '@/lib/rede/recuperacao';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +18,8 @@ export async function GET(req: Request) {
     carenciaSegundos: config.carenciaSegundos,
     contrato: config.cotaGlinaAddress ?? null,
     bancoEfemero: banco.efemero,
+    // "Perdi meu celular" só funciona com a recuperação disponível: o app pergunta antes de criar a chave nova.
+    recuperacao: recuperacaoDisponivel(),
     parametros: { ...parametros, minimoCentavos: minimoDe(parametros) },
   });
 }

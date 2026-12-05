@@ -238,6 +238,9 @@ ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS espera_teste_segundos INTEGER;
 -- Execução que falha na rede: novas tentativas com intervalo crescente (nunca a cada consulta).
 ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS tentativas INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS proxima_tentativa_em TIMESTAMPTZ;
+-- Recuperação segura (v13): pedidos novos nascem com a aprovação do kit de emergência ('kit');
+-- os abertos antes dela terminam pelo caminho antigo ('v1').
+ALTER TABLE recuperacoes ADD COLUMN IF NOT EXISTS fluxo TEXT NOT NULL DEFAULT 'v1';
 ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS sessoes_validas_desde TIMESTAMPTZ;
 CREATE INDEX IF NOT EXISTS donos_conta_credencial_idx ON donos_conta (credencial_id) WHERE ativo;
 `;
