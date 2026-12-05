@@ -19,11 +19,13 @@ export const ESTADOS_PEDIDO = [
 export type EstadoPedido = (typeof ESTADOS_PEDIDO)[number];
 
 const TRANSICOES_PEDIDO: Record<EstadoPedido, EstadoPedido[]> = {
-  AGUARDANDO_CONSENTIMENTO: ['AGUARDANDO_PAGAMENTO', 'RECUSADO', 'EXPIRADO'],
+  // Só o que o código faz de fato (a tabela e o diagrama dizem a mesma coisa): a expiração acontece a
+  // partir de AGUARDANDO_PAGAMENTO, e a retomada de uma emissão pendente passa de novo por EMITINDO.
+  AGUARDANDO_CONSENTIMENTO: ['AGUARDANDO_PAGAMENTO', 'RECUSADO'],
   AGUARDANDO_PAGAMENTO: ['PAGO', 'EXPIRADO', 'VALOR_DIVERGENTE'],
   PAGO: ['EMITINDO'],
   EMITINDO: ['CONCLUIDO', 'EMISSAO_PENDENTE', 'FALHA_EMISSAO', 'EMITINDO'],
-  EMISSAO_PENDENTE: ['EMITINDO', 'CONCLUIDO'],
+  EMISSAO_PENDENTE: ['EMITINDO'],
   CONCLUIDO: [],
   EXPIRADO: [],
   VALOR_DIVERGENTE: [],

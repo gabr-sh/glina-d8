@@ -209,8 +209,11 @@ export const AUDITORIA_2: Record<string, string> = {
   "Toque em ▶ Simular falha ao vivo.": "Tap ▶ Simulate failure live.",
   "Veja o diagrama e o registro reagirem.": "Watch the diagram and the log react.",
   "▶ Simular uma falha agora": "▶ Simulate a failure now",
+  "▶ Simular uma falha aleatória": "▶ Simulate a random failure",
+  "Toque numa falha da lista ou simule uma falha aleatória no botão.": "Tap a failure in the list or simulate a random one with the button.",
   "■ Parar a simulação": "■ Stop the simulation",
   "Começa pelo webhook repetido. Depois, escolha outra na lista.": "Starts with the repeated webhook. Then pick another one from the list.",
+  "Cada toque sorteia uma falha diferente.": "Each tap picks a different failure at random.",
   "Toque numa falha para abrir. Ela acontece de verdade no servidor, só nesta sessão.":
     "Tap a failure to open it. It really happens on the server, only in this session.",
   "Abrindo uma sessão nova…": "Opening a new session…",

@@ -169,4 +169,22 @@ describe('Glina Settlement', () => {
     expect(await emissoesNaRede(ctx, pedido.pagamento_id_rede!)).toBe(0);
     expect((await situacaoLiquidacao(ctx.db, pedido.id)).devolucao).toMatchObject({ estado: 'SOLICITADA', valorCentavos: 100_001 });
   });
+
+  it('atestação recusada (cadastro reprovado depois da cobrança): falha definitiva, um evento só e o Pix volta', async () => {
+    const ctx = await novoCtx();
+    const inv = await novoInvestidor(ctx);
+    const { pedido } = await pedidoComCobranca(ctx, inv, 100_000, null);
+    await ctx.db.query('UPDATE usuarios SET kyc_aprovado = false WHERE id = $1', [inv.usuario.id]);
+    await pagarCobranca(ctx, pedido.txid!, entregaDireta(ctx));
+    await ctx.drenar();
+    expect(await estado(ctx, pedido.id)).toBe('FALHA_EMISSAO');
+
+    // Consultas seguintes não tentam de novo nem repetem o evento.
+    await processarEmissao(ctx, pedido.id);
+    await processarEmissao(ctx, pedido.id);
+    const recusas = await ctx.db.query<{ n: number }>(`SELECT COUNT(*)::int n FROM eventos WHERE pedido_id = $1 AND tipo = 'atestacao_recusada'`, [pedido.id]);
+    expect(recusas[0].n).toBe(1);
+    expect(await emissoesNaRede(ctx, pedido.pagamento_id_rede!)).toBe(0);
+    expect((await situacaoLiquidacao(ctx.db, pedido.id)).devolucao).toMatchObject({ estado: 'SOLICITADA', valorCentavos: 100_000 });
+  });
 });

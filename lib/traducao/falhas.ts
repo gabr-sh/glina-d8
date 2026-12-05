@@ -156,6 +156,11 @@ export const FALHAS: Record<string, string> = {
   "cobrança já expirada": "charge already expired",
   "Problema: mesmo assim, a pessoa paga o código vencido.": "Problem: the person pays the expired code anyway.",
   "Pix devolvido": "Pix refunded",
+  "Troca não saiu na rede": "Swap did not go through on the network",
+  "Troca parada para revisão": "Swap paused for review",
+  "várias falhas seguidas · a Glina conclui e avisa o titular": "several failures in a row · Glina finishes it and notifies the holder",
+  "Estamos concluindo a troca. Avisaremos você.": "We are finishing the swap. We will let you know.",
+  "A recuperação já está sendo concluída. Não dá mais para cancelar.": "The recovery is already being completed. It can no longer be canceled.",
   "Defesa: o pagamento atrasado é registrado e devolvido. Nenhuma cota sai de um pedido expirado.": "Defense: the late payment is recorded and refunded. No share comes out of an expired order.",
   "App: nada foi cobrado": "App: nothing was charged",
   "“O Pix expirou”": "“The Pix expired”",
@@ -189,7 +194,7 @@ export const FALHAS: Record<string, string> = {
   "Rede voltou: nova tentativa": "Network back: new attempt",
   "A rede volta. O servidor tenta de novo sozinho, conferindo antes se aquela emissão já não existe.":
     "The network comes back. The server retries on its own, first checking whether that issuance already exists.",
-  "EMISSAO_PENDENTE → CONCLUIDO · uma emissão": "ISSUANCE_PENDING → COMPLETED · one issuance",
+  "EMISSAO_PENDENTE → EMITINDO → CONCLUIDO · uma emissão": "ISSUANCE_PENDING → ISSUING → COMPLETED · one issuance",
   "Resultado: as cotas são registradas uma única vez, sem a pessoa fazer nada. Ela pode até fechar o app.":
     "Result: the shares are recorded exactly once, without the person doing anything. They can even close the app.",
   "A rede voltou e o registro terminou sozinho: uma emissão, sem pagar de novo.": "The network came back and recording finished on its own: one issuance, no paying again.",

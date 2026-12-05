@@ -5,6 +5,7 @@
 // (como entregamos e as provas) aparece no painel ao lado, que passeia sozinho pelos itens até a
 // pessoa escolher um. Os números do placar contam ao entrar na tela.
 
+import { mostrarNoPalco, type MostrarNoPalco } from '@/components/estilos/destaque';
 import { useEffect, useRef, useState } from 'react';
 import { CabecalhoSecao } from './pecas';
 import { virgula, type Placar } from './useAoVivo';
@@ -111,7 +112,7 @@ const GRUPOS: { nivel: string; itens: Item[] }[] = [
         pedido: 'O caminho de volta: resgate assinado em português',
         entregue: 'A Lina interrompe, explica que a decisão é só do investidor, e a custódia confere o registro público em 6 verificações antes de pagar.',
         prova: [
-          { texto: 'celular emulado → Minhas cotas', href: '#emulador' },
+          { texto: 'Minhas cotas, no celular emulado', href: '#emulador' },
           { texto: 'tests/unit/resgate.test.ts', href: `${REPO}/blob/main/tests/unit/resgate.test.ts` },
         ],
         status: 'ok',
@@ -174,13 +175,53 @@ const GRUPOS: { nivel: string; itens: Item[] }[] = [
 
 const TODOS = GRUPOS.flatMap((g) => g.itens);
 
-const ALEM: { icone: NomeIcone; titulo: string; texto: string }[] = [
-  { icone: 'olho', titulo: 'Raio-x ao vivo', texto: 'Cada peça da arquitetura acende enquanto o app é usado.' },
-  { icone: 'raio', titulo: 'Caos sob demanda', texto: 'Falhas que a banca liga e confere no sistema real.' },
-  { icone: 'cofre', titulo: 'Custódia verificada', texto: 'O resgate só é pago depois de conferir o registro público.' },
-  { icone: 'texto', titulo: 'Linter anti-jargão', texto: 'O build falha se uma tela usar termo técnico.' },
-  { icone: 'cadeado', titulo: 'Contra golpe', texto: 'Assinatura feita em site falso é recusada.' },
-  { icone: 'pausa', titulo: 'Intervenção pública', texto: 'A Glina só pode pausar o fundo, com motivo na rede.' },
+// Cada cartão mostra a prova do que afirma (retorno da mentoria: "vocês dizem, mas não mostram").
+// "Ver acontecer" leva ao ponto exato da página e marca onde olhar; "Ver no código" abre a linha ou o
+// teste no GitHub. Onde não há o que ver na página, fica só o código: nada de prova encenada.
+const ALEM: { icone: NomeIcone; titulo: string; texto: string; acontecer?: MostrarNoPalco; codigo: { texto: string; href: string } }[] = [
+  {
+    icone: 'olho',
+    titulo: 'Raio-x ao vivo',
+    texto: 'Cada peça da arquitetura acende enquanto o app é usado.',
+    acontecer: { alvo: 'raio-x' },
+    codigo: { texto: 'Diagrama.tsx', href: `${REPO}/blob/main/components/auditoria/Diagrama.tsx` },
+  },
+  {
+    icone: 'raio',
+    titulo: 'Caos sob demanda',
+    texto: 'Falhas que a banca liga e confere no sistema real.',
+    acontecer: { alvo: 'falha', falha: 'duplicado' },
+    codigo: { texto: 'teste "Tente quebrar"', href: `${REPO}/blob/main/tests/e2e/tente-quebrar.spec.ts` },
+  },
+  {
+    icone: 'cofre',
+    titulo: 'Custódia verificada',
+    texto: 'O resgate só é pago depois de conferir o registro público.',
+    acontecer: {
+      alvo: 'registro',
+      linha: 'Custódia conferindo o registro público',
+      aviso: 'Esta linha aparece quando alguém resgata: no celular ao lado, 2 minutos depois de uma compra, toque em Resgatar.',
+    },
+    codigo: { texto: 'verificarECustodiar', href: `${REPO}/blob/main/lib/servicos/resgates.ts#L186` },
+  },
+  {
+    icone: 'texto',
+    titulo: 'Linter anti-jargão',
+    texto: 'O build falha se uma tela usar termo técnico.',
+    codigo: { texto: 'passo no CI', href: `${REPO}/blob/main/.github/workflows/ci.yml#L41-L42` },
+  },
+  {
+    icone: 'cadeado',
+    titulo: 'Contra golpe',
+    texto: 'Assinatura feita em site falso é recusada.',
+    codigo: { texto: 'teste com site falso', href: `${REPO}/blob/main/tests/unit/dinheiro-pix-assinatura.test.ts#L87` },
+  },
+  {
+    icone: 'pausa',
+    titulo: 'Intervenção pública',
+    texto: 'A Glina só pode pausar o fundo, com motivo na rede.',
+    codigo: { texto: 'pausarPorOrdemRegulatoria', href: `${REPO}/blob/main/contracts/contracts/CotaGlina.sol#L234-L239` },
+  },
 ];
 
 const SELO: Record<Status, { texto: string; cor: string; fundo: string }> = {
@@ -423,6 +464,16 @@ function Alem() {
             </span>
             <div className="mt-3 text-[15px] font-semibold leading-tight text-creme-50">{a.titulo}</div>
             <div className="mt-1 text-[13px] leading-snug text-cacau-300">{a.texto}</div>
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[12.5px]">
+              {a.acontecer && (
+                <button type="button" onClick={() => mostrarNoPalco(a.acontecer!)} className="text-pessego-300 underline decoration-pessego-300/40 underline-offset-2 hover:text-pessego-200" data-testid="ver-acontecer">
+                  ↑ Ver acontecer
+                </button>
+              )}
+              <a href={a.codigo.href} target="_blank" rel="noreferrer" className="text-cacau-300 underline decoration-white/20 underline-offset-2 hover:text-creme-100" title={a.codigo.texto}>
+                ↗ Ver no código
+              </a>
+            </div>
           </div>
           </div>
         ))}
@@ -470,15 +521,17 @@ function PlacarVivo({ placar }: { placar: Placar | null }) {
               </div>
             </div>
           </div>
-          <div className="relative mt-6 h-12">
+          {/* Altura extra: os rótulos dos marcadores (linha de cima) e os da escala (linha de baixo) ficam em
+              faixas separadas e nunca se sobrepõem, mesmo com um marcador em cima de 0, 30 ou 90 s. */}
+          <div className="relative mt-6 h-[62px]">
             <div className="absolute inset-x-0 top-5 h-[6px] bg-white/[0.07]" />
             <div className="absolute left-0 top-5 h-[6px] bg-[#7FA37A]/30" style={{ width: `${(60 / ESCALA) * 100}%` }} />
             <div className="absolute top-2 h-[30px] w-px bg-[#A9C6A1]" style={{ left: `${(60 / ESCALA) * 100}%` }} />
             <span className="absolute -top-2 -translate-x-1/2 text-[11px] font-semibold text-[#A9C6A1]" style={{ left: `${(60 / ESCALA) * 100}%` }}>
               meta 60 s
             </span>
-            {p90 != null && <Marcador pos={visto ? pos(p90) : 0} cor="#cfc7b8" rotulo="p90" />}
-            {mediana != null && <Marcador pos={visto ? pos(mediana) : 0} cor="#c9a48a" rotulo="mediana" forte />}
+            {p90 != null && <Marcador pos={visto ? pos(p90) : 0} cor="#cfc7b8" rotulo="p90" alem={p90 > ESCALA} />}
+            {mediana != null && <Marcador pos={visto ? pos(mediana) : 0} cor="#c9a48a" rotulo="mediana" forte alem={mediana > ESCALA} />}
             <div className="absolute inset-x-0 bottom-0 flex justify-between text-[10.5px] text-cacau-500">
               <span>0 s</span>
               <span>30 s</span>
@@ -513,12 +566,15 @@ function PlacarVivo({ placar }: { placar: Placar | null }) {
   );
 }
 
-function Marcador({ pos, cor, rotulo, forte }: { pos: number; cor: string; rotulo: string; forte?: boolean }) {
+function Marcador({ pos, cor, rotulo, forte, alem }: { pos: number; cor: string; rotulo: string; forte?: boolean; alem?: boolean }) {
+  // Perto das pontas, o rótulo encosta para dentro da régua (centralizado, ele saía do cartão).
+  // Acima de 90 s o marcador fica no fim da régua e o rótulo diz que o valor passa dela.
+  const lado = pos >= 88 ? 'right-0' : pos <= 12 ? 'left-0' : 'left-1/2 -translate-x-1/2';
   return (
     <div className="marcador-placar absolute top-[14px] -translate-x-1/2" style={{ left: `${pos}%` }}>
       <span className={`block rounded-full ${forte ? 'h-[18px] w-[18px]' : 'h-[12px] w-[12px] translate-y-[3px]'}`} style={{ background: cor, boxShadow: `0 0 0 4px ${cor}22` }} />
-      <span className={`absolute left-1/2 top-[22px] -translate-x-1/2 whitespace-nowrap text-[10.5px] ${forte ? 'font-semibold' : ''}`} style={{ color: cor }}>
-        {rotulo}
+      <span className={`absolute top-[22px] ${lado} whitespace-nowrap text-[10.5px] ${forte ? 'font-semibold' : ''}`} style={{ color: cor }}>
+        {alem ? `${rotulo} · acima de 90 s ›` : rotulo}
       </span>
     </div>
   );
@@ -558,7 +614,7 @@ function Defesa({ icone, rotulo, valor, visto, destaque }: { icone: NomeIcone; r
       <div className="min-w-0">
         <div className={`l-numero text-[32px] ${destaque ? 'text-[#A9C6A1]' : 'text-creme-50'}`}>{valor == null ? '—' : n}</div>
         <div className="text-[12.5px] leading-snug text-cacau-300">{rotulo}</div>
-        {destaque && valor === 0 && <div className="mt-0.5 text-[11.5px] font-semibold text-[#A9C6A1]">nenhuma, nunca</div>}
+        {destaque && valor === 0 && <div className="mt-0.5 text-[11.5px] font-semibold text-[#A9C6A1]">nenhuma em todas as sessões</div>}
       </div>
     </div>
   );

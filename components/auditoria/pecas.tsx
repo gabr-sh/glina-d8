@@ -105,7 +105,7 @@ export function Registro({ passos, vazio = 'Nada ainda. Comece a jornada no celu
     <ol className="rolagem-creme space-y-1.5 overflow-auto pr-1 font-mono text-[12px]" style={{ maxHeight: alto }} aria-live="polite" data-testid="registro-passos">
       {passos.length === 0 && <li className="font-sans text-[14px] text-cacau-500">{vazio}</li>}
       {recentes.map((p, i) => (
-        <li key={p.id} className={`entrada-registro border-l-2 bg-black/20 px-3 py-1.5 ${i === 0 ? 'bg-white/[0.06]' : ''}`} style={{ borderColor: COR[p.tom] }}>
+        <li key={p.id} data-linha={p.titulo} className={`entrada-registro border-l-2 bg-black/20 px-3 py-1.5 ${i === 0 ? 'bg-white/[0.06]' : ''}`} style={{ borderColor: COR[p.tom] }}>
           <div className="flex items-baseline justify-between gap-2">
             <span className="font-sans text-[13px] font-semibold" style={{ color: COR[p.tom] }}>
               {p.tom === 'cadeia' ? '⛓ ' : p.tom === 'erro' ? '✗ ' : p.tom === 'alerta' ? '! ' : p.tom === 'ok' ? '✓ ' : '· '}

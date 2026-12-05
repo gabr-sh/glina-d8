@@ -470,7 +470,7 @@ export const FALHAS: Falha[] = [
         fase: 'desfecho',
         carga: '18,41 cotas',
         titulo: 'Recibo pronto',
-        detalhe: 'EMISSAO_PENDENTE → CONCLUIDO · uma emissão',
+        detalhe: 'EMISSAO_PENDENTE → EMITINDO → CONCLUIDO · uma emissão',
         narra: 'Resultado: as cotas são registradas uma única vez, sem a pessoa fazer nada. Ela pode até fechar o app.',
       },
     ],

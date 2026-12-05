@@ -40,6 +40,8 @@ export type SituacaoRecuperacao = {
   esperaSegundos?: number;
   /** Espera curta de teste (ensaio do palco com dois celulares). */
   esperaDeTeste?: boolean;
+  /** A troca falhou na rede várias vezes; a Glina conclui e avisa. */
+  travada?: boolean;
 };
 
 /** Prepara, autoriza com a chave deste aparelho e confirma uma mudança na conta. */

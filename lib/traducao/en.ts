@@ -42,6 +42,7 @@ const estadoEn = (s: string) => ESTADOS[s] ?? s;
 export const PADROES: [RegExp, Troca][] = [
   // Transição de estado no registro ("EMITINDO → CONCLUIDO"), qualquer par de estados
   [/^([A-ZÀ-Ú_∅]+) → ([A-ZÀ-Ú_]+)$/, (_, a, b) => `${estadoEn(a)} → ${estadoEn(b)}`],
+  [/^nova tentativa em (\d+) s · cotas seguem bloqueadas$/, 'next attempt in $1 s · shares stay locked'],
   // Cartão de fim da operação no raio-x
   [/^([\d.,]+) cotas compradas$/, '$1 shares bought'],
   [/^do Pix às cotas em ([\d,]+) s$/, 'from Pix to shares in $1 s'],

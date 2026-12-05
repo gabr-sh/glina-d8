@@ -15,7 +15,7 @@ Cada linha corresponde a um item do enunciado ou do guia oficial ("Como testar s
 | Pagamento não confirmado | Banco recusa; nenhum webhook; app nunca mostra sucesso | `AGUARDANDO_PAGAMENTO` → `EXPIRADO` | › pagamento não confirmado; e2e › pagamento recusado | Pagamento recusado |
 | Segundo Pix para cobrança já paga | Registrado como extra e devolvido | `CONCLUIDO`, 1 emissão | › segundo Pix… | — |
 | Cobrança desconhecida | Registrada, sem efeito | — | › cobrança desconhecida | — |
-| Rede indisponível | Nada é enviado; fica pendente; retoma sozinho | `EMISSAO_PENDENTE` → `CONCLUIDO` | › rede indisponível; e2e › rede indisponível | Rede indisponível |
+| Rede indisponível | Nada é enviado; fica pendente; retoma sozinho | `EMISSAO_PENDENTE` → `EMITINDO` → `CONCLUIDO` | › rede indisponível; e2e › rede indisponível | Rede indisponível |
 | Emissão enviada e a rede caiu antes da resposta | Hash já salvo; próxima tentativa **reconcilia** em vez de reemitir | `CONCLUIDO` via `reconciliacao` | › emissão enviada e a rede caiu… | Queda após o envio |
 | Transação rejeitada | Falha explícita + devolução simulada | `FALHA_EMISSAO` | › transação rejeitada | Transação rejeitada |
 | Assinatura de outra pessoa (compra ou resgate) | Recusada no servidor | — | › assinatura de outra pessoa…; `resgate` › assinatura de outra pessoa | — |

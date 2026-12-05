@@ -168,7 +168,7 @@ function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null, pedi
     case 'termos_adulterados':
       return { ...base, no: 'patrocinio', de: 'servidor', tom: 'erro', carga: 'cotas ×2', titulo: 'Termos adulterados (teste)', detalhe: 'a quantidade dobrou depois das duas atestações' };
     case 'atestacao_recusada':
-      return { ...base, no: 'servidor', tom: 'erro', titulo: 'Atestação recusada', detalhe: 'Pix ou cadastro não conferem: nenhuma emissão' };
+      return { ...base, no: 'servidor', tom: 'erro', titulo: 'Atestação recusada', detalhe: 'Pix ou cadastro não conferem: nenhuma emissão · o Pix volta' };
     case 'repasse_liberado':
       return { ...base, no: 'banco', de: 'servidor', tom: 'ok', carga: 'repasse', titulo: 'Repasse liberado', detalhe: 'só depois de o bloco da emissão ficar final' };
     case 'devolucao_solicitada':
@@ -188,6 +188,10 @@ function passoDoEvento(e: Painel['eventos'][number], linkTx: string | null, pedi
       return { ...base, no: 'blockchain', tom: 'alerta', titulo: 'Espera de segurança', detalhe: 'cotas bloqueadas · dá para cancelar' };
     case 'recuperacao_cancelada':
       return { ...base, no: 'blockchain', tom: 'ok', titulo: 'Recuperação cancelada', detalhe: 'nada mudou na conta · cotas liberadas' };
+    case 'recuperacao_tentativa_falhou':
+      return { ...base, no: 'blockchain', de: 'servidor', tom: 'alerta', titulo: 'Troca não saiu na rede', detalhe: `nova tentativa em ${String(d.proximaEmSegundos ?? '')} s · cotas seguem bloqueadas` };
+    case 'recuperacao_travada':
+      return { ...base, no: 'servidor', tom: 'erro', titulo: 'Troca parada para revisão', detalhe: 'várias falhas seguidas · a Glina conclui e avisa o titular' };
     case 'recuperacao_concluida':
       return { ...base, no: 'blockchain', tom: 'ok', titulo: 'Chave trocada', detalhe: 'a nova entrou e a perdida saiu, na mesma transação' };
     default:
