@@ -14,7 +14,7 @@ import { passosAoVivo } from './arquitetura';
 import { CABECALHO_APARELHO, nomeDaJanela, type AparelhoDoEnsaio } from '@/lib/cliente/aparelho';
 import { novoCodigo, type AoVivo } from './useAoVivo';
 
-export const ETAPAS = [
+const ETAPAS = [
   { id: 'preparar', titulo: 'O investidor compra cotas', explica: 'No celular antigo, a jornada de sempre: e-mail de teste, Pix e cotas na carteira.' },
   {
     id: 'ativar',
@@ -407,7 +407,7 @@ export function EnsaioRecuperacao({ vivo, aoFechar }: { vivo: AoVivo; aoFechar: 
   );
 }
 
-export function Aparelho({
+function Aparelho({
   rotulo,
   selo,
   apagado = false,
