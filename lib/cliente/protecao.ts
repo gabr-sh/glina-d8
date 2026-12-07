@@ -4,9 +4,8 @@
 // Toda mudança na conta é autorizada por uma chave da própria conta (este aparelho).
 
 import type { Address, Hex } from 'viem';
-import { createWebAuthnCredential } from 'viem/account-abstraction';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
-import { adotarAcesso, assinar, lerAcesso, postar, ErroApi, type AcessoLocal } from './acesso';
+import { adotarAcesso, assinar, lerAcesso, novaPasskey, postar, ErroApi, type AcessoLocal } from './acesso';
 import { chaveDoAparelho } from './aparelho';
 import { embalarKit, linkDoKit } from './kit';
 import { TIPOS_RECUPERACAO, pedidoDosTermos, type DominioRecuperacao, type TermosRecuperacao } from '../rede/tipos-recuperacao';
@@ -68,7 +67,7 @@ export async function mudarConta(mudanca: Mudanca, acesso: AcessoLocal | null = 
  * oferece "usar outro aparelho" e mostra um QR code para o celular que vai guardar a chave.
  */
 export async function cadastrarOutroAparelho(rotulo: string) {
-  const cred = await createWebAuthnCredential({ name: 'Investidor Glina · ' + rotulo, rp: { id: window.location.hostname, name: 'Glina' } });
+  const cred = await novaPasskey(rotulo);
   return mudarConta({ tipo: 'dispositivo', credencialId: cred.id, chavePublica: cred.publicKey, tipoChave: 'passkey', rotulo });
 }
 
@@ -130,7 +129,7 @@ export async function pedirRecuperacao(chaveDoKit: Hex, comBiometria: boolean, s
   const kit = privateKeyToAccount(chaveDoKit);
   let acesso: AcessoLocal;
   if (comBiometria) {
-    const cred = await createWebAuthnCredential({ name: 'Investidor Glina', rp: { id: window.location.hostname, name: 'Glina' } });
+    const cred = await novaPasskey('recuperada');
     acesso = { tipo: 'passkey', credencialId: cred.id, chavePublica: cred.publicKey };
   } else {
     const chavePrivada = generatePrivateKey();

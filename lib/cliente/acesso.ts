@@ -82,12 +82,26 @@ export class ErroApi extends Error {
   }
 }
 
+/**
+ * Cria uma passkey NOVA, que nunca substitui outra já salva no aparelho. O Chaves do iCloud e o
+ * Gerenciador de Senhas do Google trocam a passkey antiga quando a nova tem o mesmo usuário (mesmo
+ * user.id no mesmo site). Sem um id próprio, a biblioteca deriva o id do nome; com o nome fixo
+ * "Investidor Glina", criar um acesso numa aba anônima apagava a passkey da conta que tinha as cotas.
+ * Por isso cada passkey ganha um id aleatório e um nome com data, que aparece no seletor do aparelho.
+ */
+export function novaPasskey(rotulo?: string) {
+  const quando = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const name = `Investidor Glina${rotulo ? ' · ' + rotulo : ''} · ${quando}`;
+  return createWebAuthnCredential({
+    name,
+    rp: { id: window.location.hostname, name: 'Glina' },
+    user: { id: crypto.getRandomValues(new Uint8Array(16)), name, displayName: name },
+  });
+}
+
 /** Cria a passkey (um toque no Face ID) e registra a chave pública no servidor. */
 export async function criarAcessoComBiometria(sessao?: string | null) {
-  const cred = await createWebAuthnCredential({
-    name: 'Investidor Glina',
-    rp: { id: window.location.hostname, name: 'Glina' },
-  });
+  const cred = await novaPasskey();
   const acesso: AcessoLocal = { tipo: 'passkey', credencialId: cred.id, chavePublica: cred.publicKey };
   await postar('/api/sessao/registrar', { credencialId: cred.id, chavePublica: cred.publicKey, tipo: 'passkey', sessao });
   salvarAcesso(acesso);
